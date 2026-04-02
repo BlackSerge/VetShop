@@ -1,5 +1,13 @@
+import { ChangeEvent, InputHTMLAttributes } from 'react';
 import { useThemeStore } from '@/shared'; 
 
+interface AdminFormCheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'type'> {
+  label: string;
+  name: string;
+  checked: boolean;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  disabled?: boolean;
+}
 
 export default function AdminFormCheckbox({
   label,
@@ -8,16 +16,14 @@ export default function AdminFormCheckbox({
   onChange,
   disabled = false,
   ...props
-}) {
-  const theme = useThemeStore((state) => state.theme);
+}: AdminFormCheckboxProps): JSX.Element {
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
- 
   const checkboxBaseClasses = `h-4 w-4 rounded focus:ring-purple-500`;
   const checkboxThemeClasses = isDark ? 'border-gray-600 bg-gray-700 text-purple-400' : 'border-gray-300 bg-white text-purple-600';
   const disabledClasses = disabled ? 'opacity-75 cursor-not-allowed' : '';
   const labelColor = isDark ? 'text-gray-200' : 'text-gray-700';
-
 
   return (
     <div className="relative flex items-start">

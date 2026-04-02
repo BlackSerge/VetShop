@@ -1,12 +1,6 @@
-"""
-productos/services.py
-
-Capa de servicios para el módulo de productos.
-Toda la lógica de negocio centralizada aquí.
-"""
 
 from __future__ import annotations
-from typing import Optional, Dict, List, Tuple
+from typing import Optional
 from decimal import Decimal
 from django.db import transaction
 from django.contrib.auth import get_user_model
@@ -25,7 +19,7 @@ from .exceptions import (
     InvalidRatingError,
     ImageUploadError,
     DuplicateCategoryError,
-    DuplicateProductError,
+    
 )
 from . import selectors
 
@@ -33,7 +27,6 @@ CustomUser = get_user_model()
 
 
 class CategoryService:
-    """Servicio para operaciones de categorías."""
 
     @staticmethod
     @transaction.atomic
@@ -43,44 +36,26 @@ class CategoryService:
         slug: Optional[str] = None,
         parent_id: Optional[int] = None,
     ) -> Categoria:
-        """
-        Crea una nueva categoría.
-        
-        Args:
-            nombre: Nombre de la categoría
-            descripcion: Descripción
-            slug: URL slug (se genera automáticamente si no se proporciona)
-            parent_id: ID de la categoría padre para subcategorías
-            
-        Returns:
-            Categoria creada
-            
-        Raises:
-            DuplicateCategoryError: Si el nombre o slug ya existen
-            CategoryNotFoundError: Si la categoría padre no existe
-        """
-        # Validar que no exista
+       
         if selectors.category_exists(nombre=nombre):
             raise DuplicateCategoryError("nombre", nombre)
 
-        # Generar slug si no se proporciona
+      
         if not slug:
             slug = slugify(nombre)
         else:
             slug = slugify(slug)
 
-        # Validar slug único
         if selectors.category_exists(slug=slug):
             raise DuplicateCategoryError("slug", slug)
 
-        # Validar categoría padre
+       
         parent = None
         if parent_id:
             parent = selectors.get_category_by_id(parent_id)
             if not parent:
                 raise CategoryNotFoundError(f"parent_id={parent_id}")
 
-        # Crear categoría
         category = Categoria.objects.create(
             nombre=nombre,
             slug=slug,
@@ -100,7 +75,7 @@ class CategoryService:
         slug: Optional[str] = None,
         is_active: Optional[bool] = None,
     ) -> Categoria:
-        """Actualiza una categoría existente."""
+        
         category = selectors.get_category_by_id(category_id)
         if not category:
             raise CategoryNotFoundError(f"id={category_id}")
@@ -127,11 +102,10 @@ class CategoryService:
 
 
 class ProductService:
-    """Servicio para operaciones de productos."""
 
     @staticmethod
     def validate_price(price: Decimal | float) -> None:
-        """Valida que el precio sea positivo."""
+        
         try:
             price_val = Decimal(str(price))
             if price_val <= 0:
@@ -141,7 +115,7 @@ class ProductService:
 
     @staticmethod
     def validate_stock(stock: int) -> None:
-        """Valida que el stock no sea negativo."""
+       
         if not isinstance(stock, int) or stock < 0:
             raise InvalidStockError(stock)
 
@@ -159,51 +133,24 @@ class ProductService:
         tipo_mascota: Optional[str] = None,
         is_featured: bool = False,
     ) -> Producto:
-        """
-        Crea un nuevo producto.
-        
-        Args:
-            nombre: Nombre del producto
-            precio: Precio base
-            categoria_id: ID de la categoría
-            descripcion_corta: Descripción corta
-            descripcion_larga: Descripción completa
-            precio_oferta: Precio en oferta (opcional)
-            stock: Cantidad en stock
-            marca: Marca del producto
-            tipo_mascota: Tipo de mascota ('perro', 'gato', etc.)
-            is_featured: Si se destaca en home
-            
-        Returns:
-            Producto creado
-            
-        Raises:
-            InvalidPriceError: Si el precio no es válido
-            InvalidStockError: Si el stock es negativo
-            DuplicateProductError: Si el slug ya existe
-            CategoryNotFoundError: Si la categoría no existe
-        """
-        # Validaciones
+      
         ProductService.validate_price(precio)
         ProductService.validate_stock(stock)
 
         if precio_oferta:
             ProductService.validate_price(precio_oferta)
 
-        # Validar categoría
         categoria = None
         if categoria_id:
             categoria = selectors.get_category_by_id(categoria_id)
             if not categoria:
                 raise CategoryNotFoundError(f"id={categoria_id}")
 
-        # Generar slug
         slug = slugify(nombre)
         if selectors.product_exists(slug=slug):
-            # Agregar UUID para hacerlo único
+        
             slug = f"{slug}-{str(uuid.uuid4().hex)[:6]}"
 
-        # Crear producto
         product = Producto.objects.create(
             nombre=nombre,
             slug=slug,
@@ -237,12 +184,11 @@ class ProductService:
         is_featured: Optional[bool] = None,
         is_active: Optional[bool] = None,
     ) -> Producto:
-        """Actualiza un producto existente."""
+        
         product = selectors.get_product_by_id(product_id)
         if not product:
             raise ProductNotFoundError(f"id={product_id}")
 
-        # Validaciones
         if precio is not None:
             ProductService.validate_price(precio)
             product.precio = Decimal(str(precio))
@@ -258,7 +204,6 @@ class ProductService:
             ProductService.validate_stock(stock)
             product.stock = stock
 
-        # Validar categoría
         if categoria_id is not None:
             if categoria_id:
                 categoria = selectors.get_category_by_id(categoria_id)
@@ -268,7 +213,6 @@ class ProductService:
             else:
                 product.categoria = None
 
-        # Actualizaciones simples
         if nombre is not None:
             product.nombre = nombre
         if descripcion_corta is not None:
@@ -289,20 +233,7 @@ class ProductService:
 
     @staticmethod
     def decrease_stock(product_id: int, quantity: int) -> Producto:
-        """
-        Disminuye el stock de un producto.
-        
-        Args:
-            product_id: ID del producto
-            quantity: Cantidad a disminuir
-            
-        Returns:
-            Producto actualizado
-            
-        Raises:
-            ProductNotFoundError: Si el producto no existe
-            InsufficientStockError: Si no hay stock suficiente
-        """
+     
         product = selectors.get_product_by_id(product_id)
         if not product:
             raise ProductNotFoundError(f"id={product_id}")
@@ -320,7 +251,7 @@ class ProductService:
 
     @staticmethod
     def increase_stock(product_id: int, quantity: int) -> Producto:
-        """Incrementa el stock de un producto."""
+        
         product = selectors.get_product_by_id(product_id)
         if not product:
             raise ProductNotFoundError(f"id={product_id}")
@@ -331,11 +262,10 @@ class ProductService:
 
 
 class ReviewService:
-    """Servicio para operaciones de reviews."""
-
+  
     @staticmethod
     def validate_rating(rating: int) -> None:
-        """Valida que la calificación esté entre 1 y 5."""
+        
         if not isinstance(rating, int) or rating < 1 or rating > 5:
             raise InvalidRatingError(rating)
 
@@ -347,36 +277,16 @@ class ReviewService:
         rating: int,
         comment: str = "",
     ) -> Review:
-        """
-        Crea un nuevo review.
-        
-        Args:
-            user_id: ID del usuario
-            product_id: ID del producto
-            rating: Calificación (1-5)
-            comment: Comentario opcional
-            
-        Returns:
-            Review creado
-            
-        Raises:
-            InvalidRatingError: Si la calificación no es válida
-            ProductNotFoundError: Si el producto no existe
-            DuplicateReviewError: Si el usuario ya opinó
-        """
-        # Validar rating
+      
         ReviewService.validate_rating(rating)
 
-        # Validar producto
         product = selectors.get_product_by_id(product_id)
         if not product:
             raise ProductNotFoundError(f"id={product_id}")
 
-        # Validar que no exista review anterior
         if selectors.user_has_reviewed_product(user_id, product_id):
             raise DuplicateReviewError(product.nombre)
 
-        # Crear review
         user = CustomUser.objects.get(id=user_id)
         review = Review.objects.create(
             user=user,
@@ -394,7 +304,7 @@ class ReviewService:
         rating: Optional[int] = None,
         comment: Optional[str] = None,
     ) -> Review:
-        """Actualiza un review existente."""
+      
         review = Review.objects.filter(id=review_id).first()
         if not review:
             raise ProductNotFoundError(f"review_id={review_id}")
@@ -411,8 +321,7 @@ class ReviewService:
 
 
 class ImageService:
-    """Servicio para operaciones de imágenes de productos."""
-
+  
     @staticmethod
     def get_next_image_order(product_id: int) -> int:
         max_order = ImagenProducto.objects.filter(
@@ -429,38 +338,20 @@ class ImageService:
         alt_text: str = "",
         is_feature: bool = False,
     ) -> ImagenProducto:
-        """
-        Sube una imagen para un producto.
-        
-        Args:
-            product_id: ID del producto
-            imagen: Archivo de imagen
-            alt_text: Texto alternativo
-            is_feature: Si es la imagen destacada
-            
-        Returns:
-            ImagenProducto creado
-            
-        Raises:
-            ProductNotFoundError: Si el producto no existe
-            ImageUploadError: Si hay error al subir
-        """
+       
         try:
             product = selectors.get_product_by_id(product_id)
             if not product:
                 raise ProductNotFoundError(f"id={product_id}")
 
-            # Si es feature, desactivar otros
             if is_feature:
                 ImagenProducto.objects.filter(
                     producto=product,
                     is_feature=True
                 ).update(is_feature=False)
 
-            # Obtener siguiente orden
             order = ImageService.get_next_image_order(product_id)
 
-            # Crear imagen
             image = ImagenProducto.objects.create(
                 producto=product,
                 imagen=imagen,
@@ -484,7 +375,7 @@ class ImageService:
         is_feature: Optional[bool] = None,
         order: Optional[int] = None,
     ) -> ImagenProducto:
-        """Actualiza propiedades de una imagen."""
+        
         image = ImagenProducto.objects.filter(id=image_id).first()
         if not image:
             raise ImageUploadError(f"Imagen {image_id} no encontrada")
@@ -493,7 +384,7 @@ class ImageService:
             image.alt_text = alt_text
 
         if is_feature and is_feature != image.is_feature:
-            # Desactivar otros
+      
             ImagenProducto.objects.filter(
                 producto=image.producto,
                 is_feature=True,

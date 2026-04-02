@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { 
-  Sun, Moon, ShoppingCart, User, LogOut, UserPlus, 
+  Sun, Moon, ShoppingCart, User, LogOut,
   Settings, Menu, X, ShoppingBag 
 } from "lucide-react";
 
@@ -52,13 +52,12 @@ export default function Header() {
   const closeMenu = () => setIsMobileMenuOpen(false);
 
   return (
-    // PY-4 y px-3 en móvil para pegar iconos a la derecha
+   
     <header
       className={`${headerBgClass} text-white shadow-2xl sticky top-0 z-50 border-b transition-colors duration-500`}
     >
       <div className="container mx-auto flex justify-between items-center py-4 px-3 md:py-4 md:px-6 relative">
         
-        {/* LOGO GIGANTE */}
         <Link
           to="/"
           className="text-3xl md:text-2xl font-black tracking-tighter hover:text-yellow-300 transition-all flex items-center gap-2 transform active:scale-95"
@@ -68,7 +67,6 @@ export default function Header() {
           <span>VetShop</span>
         </Link>
 
-        {/* DESKTOP NAV */}
         <nav className="hidden lg:flex items-center space-x-6">
           <Link
             to="/products"
@@ -147,10 +145,8 @@ export default function Header() {
           </button>
         </nav>
 
-        {/* MOBILE CONTROLS — GRANDES Y TOTALMENTE A LA DERECHA */}
         <div className="flex items-center gap-5 lg:hidden ml-auto">
           
-          {/* TEMA - ICONO GRANDE */}
           <button
             onClick={toggleTheme}
             className="text-white/90 hover:text-white transition-transform active:rotate-45"
@@ -158,7 +154,6 @@ export default function Header() {
             {isDark ? <Moon className="w-7 h-7" /> : <Sun className="w-7 h-7" />}
           </button>
 
-          {/* CARRITO - ICONO GRANDE */}
           <Link
             to="/cart"
             className={`relative ${isAnimating ? "animate-bounce" : ""}`}
@@ -172,7 +167,6 @@ export default function Header() {
             )}
           </Link>
 
-          {/* HAMBURGUESA - ICONO GRANDE */}
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="focus:outline-none transition-transform active:scale-90"
@@ -185,7 +179,6 @@ export default function Header() {
           </button>
         </div>
 
-        {/* MOBILE MENU - INMERSIVO Y CORTO */}
         {isMobileMenuOpen && (
           <div
             className={`absolute top-full left-0 w-full h-auto rounded-b-3xl shadow-2xl border-t-2 ${

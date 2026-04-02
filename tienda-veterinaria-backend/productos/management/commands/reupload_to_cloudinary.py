@@ -16,17 +16,13 @@ class Command(BaseCommand):
                 continue
 
             try:
-                # Ruta local absoluta
                 local_path = img.imagen.path
 
                 if not os.path.exists(local_path):
                     self.stdout.write(f"Archivo no encontrado: {local_path}")
                     continue
 
-                # Subir a Cloudinary
                 result = upload(local_path, folder="productos")
-
-                # Guardar la nueva URL en el campo imagen
                 
                 img.imagen = result["secure_url"]
                 img.save(update_fields=['imagen'])

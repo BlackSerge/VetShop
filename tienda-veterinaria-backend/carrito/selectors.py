@@ -18,10 +18,6 @@ import uuid
 User = get_user_model()
 
 
-# ========================
-# CART SELECTORS
-# ========================
-
 
 def get_cart_by_id(cart_id: int) -> Optional[Cart]:
     """Obtiene un carrito por ID con items prefetched."""
@@ -97,9 +93,6 @@ def get_cart_total_price(cart_id: int) -> float:
     return result["total"] or Decimal("0.00")
 
 
-# ========================
-# CART ITEM SELECTORS
-# ========================
 
 
 def get_cart_item_by_id(item_id: int, cart_id: int) -> Optional[CartItem]:

@@ -1,5 +1,4 @@
-// src/pages/admin/AdminProductFormPage.jsx
-import  { useState, useEffect } from 'react';
+import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
@@ -8,8 +7,9 @@ import AdminFormInput from '../components/AdminFormInput';
 import AdminFormSelect from '../components/AdminFormSelect';
 import AdminFormCheckbox from '../components/AdminFormCheckbox';
 import { LoadingSpinner } from '@/shared';
+import type { ProductFormState, ProductSubmitData, SelectOption, FormError, Categoria } from '../types';
 
-const PET_TYPE_OPTIONS = [
+const PET_TYPE_OPTIONS: SelectOption[] = [
   { value: '', label: '— Seleccionar —' },
   { value: 'perro', label: 'Perro' },
   { value: 'gato', label: 'Gato' },
@@ -19,19 +19,19 @@ const PET_TYPE_OPTIONS = [
   { value: 'otros', label: 'Otros' },
 ];
 
-export default function AdminProductFormPage() {
-  const { slug } = useParams(); // Para modo edición
+export default function AdminProductFormPage(): JSX.Element {
+  const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state) => state.theme);
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
-  const [productData, setProductData] = useState({
+  const [productData, setProductData] = useState<ProductFormState>({
     nombre: '',
     descripcion_corta: '',
     descripcion_larga: '',
     precio: '',
     precio_oferta: '',
-    categoria: '', // ID de la categoría
+    categoria: '',
     sku: '',
     stock: '',
     is_active: true,
@@ -41,8 +41,8 @@ export default function AdminProductFormPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-  const [categoriesOptions, setCategoriesOptions] = useState([]);
+  const [error, setError] = useState<string | null>(null);
+  const [categoriesOptions, setCategoriesOptions] = useState<SelectOption[]>([]);
 
   const isEditing = !!slug;
 
@@ -50,13 +50,17 @@ export default function AdminProductFormPage() {
   const btnSecondary = isDark ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800';
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchData = async (): Promise<void> => {
       try {
-        const allCategoriesResponse = await adminService.getCategories(); // Obtener respuesta completa
-        const categoriesData = allCategoriesResponse.results || allCategoriesResponse;
-        setCategoriesOptions([{ value: '', label: '— Seleccionar —' }, ...categoriesData.map(cat => ({ value: cat.id, label: cat.nombre }))]);
+        const allCategoriesResponse = await adminService.getCategories();
+        const categoriesData = allCategoriesResponse.results || [];
+        const options: SelectOption[] = [
+          { value: '', label: '— Seleccionar —' },
+          ...categoriesData.map((cat: Categoria) => ({ value: cat.id, label: cat.nombre }))
+        ];
+        setCategoriesOptions(options);
 
-        if (isEditing) {
+        if (isEditing && slug) {
           const data = await adminService.getProduct(slug);
           setProductData({
             nombre: data.nombre,
@@ -67,8 +71,8 @@ export default function AdminProductFormPage() {
             categoria: data.categoria || '',
             sku: data.sku || '',
             stock: data.stock || '',
-            is_active: data.is_active,
-            is_featured: data.is_featured,
+            is_active: data.is_active ?? true,
+            is_featured: data.is_featured ?? false,
             marca: data.marca || '',
             tipo_mascota: data.tipo_mascota || '',
           });
@@ -85,48 +89,65 @@ export default function AdminProductFormPage() {
     fetchData();
   }, [slug, isEditing]);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>): void => {
+    const { name, type } = e.target;
+    const value = type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
+
     setProductData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: value,
     }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     setSaving(true);
     setError(null);
 
-    const dataToSend = { ...productData };
-    // Asegurarse de enviar null si no hay categoria seleccionada
-    if (dataToSend.categoria === '') {
-      dataToSend.categoria = null;
-    }
-    // Convertir precios y stock a números si vienen como string del input
-    dataToSend.precio = parseFloat(dataToSend.precio);
-    dataToSend.precio_oferta = dataToSend.precio_oferta ? parseFloat(dataToSend.precio_oferta) : null;
-    dataToSend.stock = parseInt(dataToSend.stock);
+    const dataToSend: ProductSubmitData = {
+      nombre: productData.nombre,
+      descripcion_corta: productData.descripcion_corta,
+      descripcion_larga: productData.descripcion_larga,
+      precio: String(productData.precio), 
+      precio_oferta: productData.precio_oferta ? String(productData.precio_oferta) : null,
+      categoria: 
+        productData.categoria === '' || productData.categoria === '0' || productData.categoria === null
+          ? null
+          : Number(productData.categoria),
+      sku: productData.sku,
+      stock: Number(productData.stock), 
+      is_active: productData.is_active,
+      is_featured: productData.is_featured,
+      marca: productData.marca,
+      tipo_mascota: productData.tipo_mascota,
+    };
 
     try {
-      if (isEditing) {
-        await adminService.updateProduct(slug, dataToSend);
+      if (isEditing && slug) {
+        await adminService.updateProduct(slug, dataToSend as any);
         toast.success("Producto actualizado con éxito!");
       } else {
-        await adminService.createProduct(dataToSend);
+        await adminService.createProduct(dataToSend as any);
         toast.success("Producto creado con éxito!");
       }
       navigate('/admin-panel/productos');
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving product:", err.response?.data || err.message);
-      const errMessages = err.response?.data;
+      const errMessages = err.response?.data as FormError;
       let displayError = "Error al guardar el producto.";
+      
       if (errMessages) {
-          if (errMessages.nombre) displayError = `Nombre: ${errMessages.nombre[0]}`;
-          else if (errMessages.precio) displayError = `Precio: ${errMessages.precio[0]}`;
-          else if (errMessages.stock) displayError = `Stock: ${errMessages.stock[0]}`;
-          else if (errMessages.sku) displayError = `SKU: ${errMessages.sku[0]}`;
-          else if (errMessages.detail) displayError = errMessages.detail;
+        if (Array.isArray(errMessages.nombre)) {
+          displayError = `Nombre: ${errMessages.nombre[0]}`;
+        } else if (Array.isArray(errMessages.precio)) {
+          displayError = `Precio: ${errMessages.precio[0]}`;
+        } else if (Array.isArray(errMessages.stock)) {
+          displayError = `Stock: ${errMessages.stock[0]}`;
+        } else if (Array.isArray(errMessages.sku)) {
+          displayError = `SKU: ${errMessages.sku[0]}`;
+        } else if (errMessages.detail) {
+          displayError = errMessages.detail;
+        }
       }
       setError(displayError);
       toast.error(`Error: ${displayError}`);
@@ -189,7 +210,7 @@ export default function AdminProductFormPage() {
             label="Precio de Oferta (opcional)"
             name="precio_oferta"
             type="number"
-            value={productData.precio_oferta}
+            value={productData.precio_oferta ?? ''}
             onChange={handleChange}
             placeholder="0.00"
             step="0.01"
@@ -200,7 +221,7 @@ export default function AdminProductFormPage() {
                 label="Categoría"
                 name="categoria"
                 options={categoriesOptions}
-                value={productData.categoria}
+                value={productData.categoria ?? ''}
                 onChange={handleChange}
             />
             <AdminFormInput

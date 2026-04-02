@@ -22,27 +22,21 @@ import {
   AdminLayout
 } from './features/admin';
 
-// Layouts & Components
+
 import { Header, Footer, ScrollToTop, useThemeStore } from './shared';
 import { useCartStore } from './features/cart';
 
 
-
-
-
-// --- CONFIGURACIÓN REACT QUERY ---
-// Se define fuera del componente para evitar recreación en re-renders
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false, // Evita recargas molestas al cambiar de ventana en desarrollo
-      staleTime: 1000 * 60 * 5,    // Los datos se consideran frescos por 5 minutos (Caché agresivo)
-      retry: 1,                    // Si falla, reintenta 1 vez antes de dar error
+      refetchOnWindowFocus: false, 
+      staleTime: 1000 * 60 * 5,    
+      retry: 1,             
     },
   },
 });
 
-// Layout Wrapper para asegurar que el Footer quede al final
 interface LayoutProps {
   children: React.ReactNode;
 }
@@ -62,7 +56,6 @@ const App = () => {
   
   const isDark = theme === 'dark';
 
-  // INICIALIZACIÓN DE LA APP
   useEffect(() => {
     checkAuth();
     fetchCart();
@@ -94,7 +87,6 @@ const App = () => {
           <Route element={<PrivateRoute />}>
               <Route path="/profile" element={<LayoutWithHeader><ProfilePage /></LayoutWithHeader>} />
               <Route path="/change-password" element={<LayoutWithHeader><ChangePasswordPage /></LayoutWithHeader>} />
-              {/* Rutas de Pago (Sin Header para evitar distracciones) */}
               <Route path="/checkout" element={<CheckoutPage />} /> 
               <Route path="/success" element={<SuccessPage />} />
           </Route>
@@ -127,7 +119,7 @@ const App = () => {
               </Route>
           </Route>
           
-          {/* --- 404 NOT FOUND (Cualquier ruta no definida) --- */}
+          {/* --- 404 NOT FOUND  --- */}
           <Route path="*" element={<LayoutWithHeader><NotFoundPage /></LayoutWithHeader>} />
 
         </Routes>

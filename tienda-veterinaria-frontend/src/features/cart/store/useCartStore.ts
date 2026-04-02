@@ -12,7 +12,6 @@ interface CartState {
   isAnimating: boolean; 
   cartId: number | null;
   
-  // Acciones
   fetchCart: () => Promise<void>;
   addItem: (product: Product, quantity?: number) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
@@ -32,7 +31,6 @@ export const useCartStore = create<CartState>((set, get) => ({
  
 
 setCart: (cart: Cart) => {
-    // Protección: Si cart es null o items es undefined, usa array vacío
     const items = cart?.items || []; 
     const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
     
@@ -55,14 +53,14 @@ setCart: (cart: Cart) => {
       get().setCart(data);
     } catch (error) {
       console.error("Error fetching cart", error);
-      // No mostramos toast aquí porque puede ser la carga inicial silenciosa
+ 
     } finally {
       set({ isLoading: false });
     }
   },
 
   addItem: async (product: Product, quantity: number = 1) => {
-    // Optimistic UI Update (Opcional, por ahora hacemos fetch tras post)
+
     try {
       const data = await cartService.addItem({
         product_id: product.id,
@@ -70,10 +68,9 @@ setCart: (cart: Cart) => {
       });
       get().setCart(data);
       toast.success(`${product.nombre} añadido al carrito`);
-          // Activar animación
+         
       set({ isAnimating: true });
       
-      // Desactivar después de 500ms
       setTimeout(() => set({ isAnimating: false }), 2000);
 
     } catch (error: any) {
@@ -106,16 +103,16 @@ setCart: (cart: Cart) => {
     }
   },
 
-  clearCart: async (silent = false) => { // Nuevo parámetro
+  clearCart: async (silent = false) => { 
     try {
       const data = await cartService.clearCart();
       get().setCart(data);
       
-      if (!silent) { // Solo muestra toast si no es silencioso
+      if (!silent) { 
           toast.info("Carrito vaciado");
       }
     } catch (error) {
-      // ...
+      
     }
   
   }

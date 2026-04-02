@@ -1,5 +1,4 @@
-// src/pages/admin/AdminProductImageManagerPage.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Image as ImageIcon, Plus, ArrowLeft, UploadCloud, Trash2 } from 'lucide-react';
@@ -9,46 +8,57 @@ import { LoadingSpinner } from '@/shared';
 import ImageUploader from '../components/ImageUploader';
 import AdminFormInput from '../components/AdminFormInput';
 import { ConfirmModal } from '@/shared';
+import type { ProductoCreateUpdate, ImagenProductoAdmin } from '../types';
 
-export default function AdminProductImageManagerPage() {
-  const { slug } = useParams();
-  const theme = useThemeStore((state) => state.theme);
+interface ProductWithImages extends ProductoCreateUpdate {
+  imagenes?: ImagenProductoAdmin[];
+}
+
+export default function AdminProductImageManagerPage(): JSX.Element {
+  const { slug } = useParams<{ slug?: string }>();
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
-  const [product, setProduct] = useState(null);
-  const [featuredImage, setFeaturedImage] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [product, setProduct] = useState<ProductWithImages | null>(null);
+  const [featuredImage, setFeaturedImage] = useState<ImagenProductoAdmin | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Estado Formulario
-  const [newImageFile, setNewImageFile] = useState(null);
-  const [newImageAltText, setNewImageAltText] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
+  const [newImageFile, setNewImageFile] = useState<File | null>(null);
+  const [newImageAltText, setNewImageAltText] = useState<string>('');
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [imageToDelete, setImageToDelete] = useState<ImagenProductoAdmin | null>(null);
 
-  // Estado Modal Eliminación
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [imageToDelete, setImageToDelete] = useState(null);
-
-  // Estilos
   const cardBgClass = isDark ? 'bg-gray-800' : 'bg-white';
   const btnPrimary = isDark ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-purple-700 hover:bg-purple-800 text-white';
-  const borderClass = isDark ? 'border-gray-700' : 'border-gray-200';
-  const imageContainerStyle = isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'; 
+  const borderClass = isDark ? 'border-gray-700' : 'border-gray-200'; 
 
 
-  const fetchProductAndImage = useCallback(async () => {
+  const fetchProductAndImage = useCallback(async (): Promise<void> => {
     if (!slug) return;
     setLoading(true);
     try {
-      const productData = await adminService.getProduct(slug);
-      setProduct(productData);
+      // Fetch product and images in parallel
+      const [productData, imagesResponse] = await Promise.all([
+        adminService.getProduct(slug),
+        adminService.getProductImages(slug)
+      ]);
       
-      const images = productData.imagenes || [];
-      let mainImg = images.find(img => img.is_feature);
+      // Combine product data with images
+      const productWithImages: ProductWithImages = {
+        ...productData,
+        imagenes: imagesResponse.results || []
+      };
+      
+      setProduct(productWithImages);
+      
+      const images = productWithImages.imagenes || [];
+      let mainImg = images.find((img: ImagenProductoAdmin) => img.is_feature);
       if (!mainImg && images.length > 0) {
-          mainImg = images.sort((a, b) => b.id - a.id)[0];
+          mainImg = images.sort((a: ImagenProductoAdmin, b: ImagenProductoAdmin) => b.id - a.id)[0];
       }
-      setFeaturedImage(mainImg);
+      setFeaturedImage(mainImg || null);
 
     } catch (err) {
       console.error("Error fetching product:", err);
@@ -62,16 +72,24 @@ export default function AdminProductImageManagerPage() {
     fetchProductAndImage();
   }, [fetchProductAndImage]);
 
-  const handleUploadImage = async (e) => {
+  const handleUploadImage = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
-    if (!newImageFile) return toast.error("Selecciona una imagen.");
-    if (!product?.id) return toast.error("Error de ID.");
+    
+    if (!newImageFile) {
+      toast.error("Selecciona una imagen.");
+      return;
+    }
+    
+    if (!product?.id) {
+      toast.error("Error de ID.");
+      return;
+    }
 
     setIsUploading(true);
     try {
       const formData = new FormData();
       formData.append('imagen', newImageFile);
-      formData.append('producto', product.id);
+      formData.append('producto', String(product.id));
       formData.append('is_feature', 'true');
       
       if (newImageAltText) formData.append('alt_text', newImageAltText);
@@ -91,8 +109,7 @@ export default function AdminProductImageManagerPage() {
     }
   };
 
-  // --- LÓGICA DE ELIMINACIÓN ---
-  const handleDeleteClick = (image) => {
+  const handleDeleteClick = (image: ImagenProductoAdmin | null): void => {
     if (!image) return;
     setImageToDelete(image);
     setIsModalOpen(true);
@@ -103,8 +120,8 @@ export default function AdminProductImageManagerPage() {
       try {
         await adminService.deleteProductImage(imageToDelete.id);
         toast.success("Imagen eliminada.");
-        setFeaturedImage(null); // Limpiar vista inmediatamente
-        await fetchProductAndImage(); // Recargar
+        setFeaturedImage(null); 
+        await fetchProductAndImage(); 
       } catch (err) {
         toast.error("Error al eliminar imagen.");
       } finally {
@@ -120,7 +137,6 @@ export default function AdminProductImageManagerPage() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      {/* Header */}
       <div className="flex items-center mb-8 border-b pb-4 dark:border-gray-700">
         <Link to="/admin-panel/productos" className="mr-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
             <ArrowLeft size={24} />
@@ -132,20 +148,19 @@ export default function AdminProductImageManagerPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-        
-        {/* 1. VISUALIZACIÓN IMAGEN ACTUAL */}
+
         <div className={`p-6 rounded-xl shadow-lg ${cardBgClass} border ${borderClass} flex flex-col items-center text-center relative group`}>
             <h2 className="text-lg font-semibold mb-4 text-gray-500 uppercase tracking-wider text-xs">Foto Actual</h2>
             
-            <div className="relative w-full aspect-square max-w-xs rounded-lg overflow-hidden border-2 border-dashed flex items-center justify-center mb-4 group-hover:border-purple-400 transition-colors ${imageContainerStyle}">
-                {featuredImage ? (
+            <div className={`relative w-full aspect-square max-w-xs rounded-lg overflow-hidden border-2 border-dashed flex items-center justify-center mb-4 group-hover:border-purple-400 transition-colors ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
+                {featuredImage && featuredImage.imagen ? (
                     <>
                         <img 
                             src={featuredImage.imagen} 
                             alt={featuredImage.alt_text || "Imagen del producto"} 
                             className="w-full h-full object-contain p-2"
                         />
-                        {/* Botón Eliminar Flotante (Sobre la imagen) */}
+                        
                         <button
                             onClick={() => handleDeleteClick(featuredImage)}
                             className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-red-700 transform hover:scale-110"
@@ -162,14 +177,13 @@ export default function AdminProductImageManagerPage() {
                 )}
             </div>
 
-            {featuredImage && (
+            {featuredImage && featuredImage.imagen && (
                 <div className="w-full flex justify-between items-center mt-2 p-3 bg-gray-50 dark:bg-gray-700/50 rounded text-sm">
                     <div className="text-left overflow-hidden pr-2">
                         <p className="truncate font-medium">{featuredImage.imagen.split('/').pop()}</p>
                         <p className="text-xs text-gray-500 truncate">{featuredImage.alt_text || "Sin descripción"}</p>
                     </div>
                     
-                    {/* Botón Eliminar Texto (Accesible) */}
                     <button 
                         onClick={() => handleDeleteClick(featuredImage)}
                         className="text-red-500 hover:text-red-700 text-xs font-bold uppercase flex items-center gap-1 px-2 py-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
@@ -180,7 +194,6 @@ export default function AdminProductImageManagerPage() {
             )}
         </div>
 
-        {/* 2. FORMULARIO DE CAMBIO (SUBIDA) */}
         <div className={`p-6 rounded-xl shadow-lg ${cardBgClass} border ${borderClass}`}>
             <h2 className="text-lg font-bold mb-6 flex items-center gap-2">
                 <UploadCloud size={20} className="text-purple-500" /> Cambiar Imagen
@@ -190,13 +203,16 @@ export default function AdminProductImageManagerPage() {
                 <ImageUploader
                     onImageSelect={setNewImageFile}
                     onImageRemove={() => setNewImageFile(null)}
+                    currentImageUrl={featuredImage?.imagen || null}
                     label="Seleccionar nuevo archivo"
+                    error={null}
                 />
                 
                 <AdminFormInput
                     label="Texto Alternativo (SEO)"
+                    name="alt_text"
                     value={newImageAltText}
-                    onChange={(e) => setNewImageAltText(e.target.value)}
+                    onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setNewImageAltText(e.target.value)}
                     placeholder="Descripción de la imagen..."
                 />
 
@@ -216,7 +232,6 @@ export default function AdminProductImageManagerPage() {
 
       </div>
 
-      {/* MODAL DE CONFIRMACIÓN */}
       <ConfirmModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}

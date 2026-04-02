@@ -1,4 +1,3 @@
-// src/pages/admin/AdminUserListPage.jsx
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { Edit, Trash2, UserCheck, UserX, Shield, ShieldOff, Crown } from 'lucide-react';
@@ -12,15 +11,13 @@ export default function AdminUserListPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const PAGE_SIZE = 10;
 
-  // Modals state
   const [modalConfig, setModalConfig] = useState({ 
     isOpen: false, 
-    type: null, // 'delete', 'vip', 'staff', 'status'
+    type: null, 
     user: null 
   });
 
@@ -54,7 +51,6 @@ export default function AdminUserListPage() {
     fetchUsers();
   }, [fetchUsers]);
 
-  // --- ACTIONS ---
   const handleAction = async () => {
       const { type, user } = modalConfig;
       if (!user) return;
@@ -85,7 +81,7 @@ export default function AdminUserListPage() {
       setModalConfig({ isOpen: true, type, user });
   };
 
-  // --- TABLE CONFIG ---
+
   const headers = [
       { field: 'id', label: 'ID' },
       { field: 'username', label: 'Usuario' },
@@ -122,7 +118,6 @@ export default function AdminUserListPage() {
 
   const renderActions = (user) => (
       <div className="flex gap-2 justify-end">
-          {/* VIP BUTTON */}
           <button 
             onClick={() => openModal('vip', user)} 
             className={`p-2 rounded-xl transition-all border ${user.is_vip 
@@ -136,7 +131,6 @@ export default function AdminUserListPage() {
               <Crown size={18} />
           </button>
           
-          {/* STAFF BUTTON */}
           <button 
             onClick={() => openModal('staff', user)} 
             className={`p-2 rounded-xl transition-all border ${user.is_staff 
@@ -150,7 +144,6 @@ export default function AdminUserListPage() {
               {user.is_staff ? <Shield size={18} /> : <ShieldOff size={18} />}
           </button>
           
-          {/* STATUS BUTTON */}
           <button 
             onClick={() => openModal('status', user)} 
             className={`p-2 rounded-xl transition-all border ${user.is_active 
@@ -162,7 +155,6 @@ export default function AdminUserListPage() {
               {user.is_active ? <UserCheck size={18} /> : <UserX size={18} />}
           </button>
           
-          {/* DELETE BUTTON */}
           <button 
             onClick={() => openModal('delete', user)} 
             className={`p-2 rounded-xl transition-all border ${isDark 

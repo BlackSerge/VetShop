@@ -1,4 +1,4 @@
-import  { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -6,26 +6,27 @@ import adminService from '../services/adminService';
 import AdminTable from '../components/AdminTable';
 import { ConfirmModal } from '@/shared';
 import { useThemeStore } from '@/shared';
+import type { Categoria } from '../types';
 
-export default function AdminCategoriesPage() {
+export default function AdminCategoriesPage(): JSX.Element {
   const navigate = useNavigate();
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState<Categoria[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<Categoria | null>(null);
 
-  const theme = useThemeStore((state) => state.theme);
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === "dark";
 
   useEffect(() => {
     fetchCategories();
   }, []);
 
-  const fetchCategories = async () => {
+  const fetchCategories = async (): Promise<void> => {
     setIsLoading(true);
     try {
       const response = await adminService.getCategories();
-      const data = response.results || response;
+      const data = response.results || [];
       setCategories(data);
     } catch (error) {
       console.error("Error fetching categories", error);
@@ -35,24 +36,24 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleDeleteClick = (category) => {
-      setCategoryToDelete(category);
-      setIsModalOpen(true);
+  const handleDeleteClick = (category: Categoria): void => {
+    setCategoryToDelete(category);
+    setIsModalOpen(true);
   };
 
-  const confirmDelete = async () => {
-      if (!categoryToDelete) return;
-      try {
-          await adminService.deleteCategory(categoryToDelete.slug);
-          toast.success("Categoría eliminada correctamente.");
-          fetchCategories();
-      } catch (error) {
-          console.error("Error deleting category", error);
-          toast.error("No se pudo eliminar la categoría.");
-      } finally {
-          setIsModalOpen(false);
-          setCategoryToDelete(null);
-      }
+  const confirmDelete = async (): Promise<void> => {
+    if (!categoryToDelete?.slug) return;
+    try {
+      await adminService.deleteCategory(categoryToDelete.slug);
+      toast.success("Categoría eliminada correctamente.");
+      fetchCategories();
+    } catch (error) {
+      console.error("Error deleting category", error);
+      toast.error("No se pudo eliminar la categoría.");
+    } finally {
+      setIsModalOpen(false);
+      setCategoryToDelete(null);
+    }
   };
 
   const headers = [
@@ -62,24 +63,27 @@ export default function AdminCategoriesPage() {
     { label: "Activa", field: "is_active" },
   ];
 
-  const renderActions = (row) => (
-      <div className="flex gap-2 justify-end">
-          <button 
-            onClick={() => navigate(`/admin-panel/categorias/edit/${row.slug}`)}
-            className={`p-2 rounded-xl transition-colors ${isDark ? 'bg-blue-500/10 text-blue-400 hover:bg-blue-500/20' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`}
-            title="Editar categoría"
-          >
-              <Edit size={16} />
-          </button>
-          <button 
-            onClick={() => handleDeleteClick(row)}
-            className={`p-2 rounded-xl transition-colors ${isDark ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
-            title="Eliminar categoría"
-          >
-              <Trash2 size={16} />
-          </button>
-      </div>
-  );
+  const renderActions = (row: Record<string, any>): JSX.Element => {
+    const category = row as Categoria;
+    return (
+    <div className="flex gap-2 justify-end">
+        <button 
+          onClick={() => navigate(`/admin-panel/categorias/edit/${category.slug}`)}
+          className={`p-2 rounded-xl transition-colors ${isDark ? 'bg-blue-500/10 text-blue-400 hover:bg-blue-500/20' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`}
+          title="Editar categoría"
+        >
+            <Edit size={16} />
+        </button>
+        <button 
+          onClick={() => handleDeleteClick(category)}
+          className={`p-2 rounded-xl transition-colors ${isDark ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
+          title="Eliminar categoría"
+        >
+            <Trash2 size={16} />
+        </button>
+    </div>
+    );
+  };
 
   return (
     <div className="w-full space-y-8 animate-fadeIn min-h-screen">

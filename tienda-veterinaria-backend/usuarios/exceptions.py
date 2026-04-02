@@ -1,13 +1,5 @@
-"""
-usuarios/exceptions.py
-
-Excepciones personalizadas para la capa de servicios del módulo de usuarios.
-Permite un manejo centralizado y tipado de errores de negocio.
-"""
-
 
 class UserServiceError(Exception):
-    """Excepción base para errores en el servicio de usuarios."""
 
     def __init__(self, message: str, code: str | None = None):
         self.message = message
@@ -16,7 +8,6 @@ class UserServiceError(Exception):
 
 
 class UserAlreadyExistsError(UserServiceError):
-    """Se intenta crear un usuario con email o username que ya existe."""
 
     def __init__(self, field: str, value: str):
         message = f"Ya existe un usuario con {field}: {value}"
@@ -24,7 +15,6 @@ class UserAlreadyExistsError(UserServiceError):
 
 
 class UserNotFoundError(UserServiceError):
-    """Usuario no encontrado en la base de datos."""
 
     def __init__(self, identifier: str):
         message = f"Usuario no encontrado: {identifier}"
@@ -32,7 +22,6 @@ class UserNotFoundError(UserServiceError):
 
 
 class InvalidPasswordError(UserServiceError):
-    """La contraseña proporcionada no es válida."""
 
     def __init__(self, reason: str = ""):
         message = f"Contraseña inválida. {reason}" if reason else "Contraseña inválida"
@@ -40,7 +29,6 @@ class InvalidPasswordError(UserServiceError):
 
 
 class PasswordMismatchError(UserServiceError):
-    """Las contraseñas no coinciden (nuevo vs confirmación)."""
 
     def __init__(self):
         message = "Las contraseñas no coinciden"
@@ -48,7 +36,6 @@ class PasswordMismatchError(UserServiceError):
 
 
 class InvalidCredentialsError(UserServiceError):
-    """Credenciales de login inválidas."""
 
     def __init__(self):
         message = "Las credenciales proporcionadas no son válidas"
@@ -56,7 +43,6 @@ class InvalidCredentialsError(UserServiceError):
 
 
 class PasswordResetTokenExpiredError(UserServiceError):
-    """El token de restablecimiento de contraseña ha expirado."""
 
     def __init__(self):
         message = "El token de restablecimiento ha expirado"
@@ -64,7 +50,6 @@ class PasswordResetTokenExpiredError(UserServiceError):
 
 
 class PasswordResetTokenInvalidError(UserServiceError):
-    """El token de restablecimiento de contraseña es inválido."""
 
     def __init__(self):
         message = "El token de restablecimiento es inválido"
@@ -72,7 +57,6 @@ class PasswordResetTokenInvalidError(UserServiceError):
 
 
 class EmailNotConfirmedError(UserServiceError):
-    """El email del usuario no ha sido confirmado."""
 
     def __init__(self):
         message = "El email no ha sido confirmado"
@@ -80,7 +64,6 @@ class EmailNotConfirmedError(UserServiceError):
 
 
 class UserInactiveError(UserServiceError):
-    """El usuario está inactivo."""
 
     def __init__(self):
         message = "La cuenta de usuario está inactiva"
@@ -88,7 +71,6 @@ class UserInactiveError(UserServiceError):
 
 
 class InsufficientPermissionsError(UserServiceError):
-    """El usuario no tiene permisos para realizar la acción."""
 
     def __init__(self):
         message = "Permisos insuficientes para realizar esta acción"

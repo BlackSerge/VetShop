@@ -1,9 +1,3 @@
-"""
-usuarios/views.py
-
-Vistas (controllers) delgadas que manejan solo el ruteo HTTP y la validación.
-Toda la lógica de negocio está en services.py
-"""
 
 from typing import Optional
 from rest_framework import generics, status, filters
@@ -47,19 +41,7 @@ from carrito.views import CART_SESSION_KEY_HEADER
 import uuid
 
 
-# --- Utilidades Privadas ---
-
 def _merge_anonymous_cart(request, user: CustomUser) -> Optional[dict]:
-    """
-    Fusiona un carrito anónimo con el carrito del usuario autenticado.
-    
-    Args:
-        request: HttpRequest
-        user: CustomUser autenticado
-        
-    Returns:
-        Dict con datos del carrito fusionado o None
-    """
     anon_session_key_str = request.headers.get(CART_SESSION_KEY_HEADER)
     if not anon_session_key_str:
         return None
@@ -71,10 +53,8 @@ def _merge_anonymous_cart(request, user: CustomUser) -> Optional[dict]:
             user__isnull=True
         )
 
-        # Obtener o crear carrito del usuario
         user_cart, _ = Cart.objects.get_or_create(user=user)
 
-        # Fusionar items
         for anon_item in anonymous_cart.items.all():
             existing_item = user_cart.items.filter(product=anon_item.product).first()
 
@@ -105,23 +85,10 @@ def _merge_anonymous_cart(request, user: CustomUser) -> Optional[dict]:
 
 
 def _get_client_ip(request) -> str:
-    """
-    Extrae la IP del cliente de la request.
-    
-    Args:
-        request: HttpRequest
-        
-    Returns:
-        IP como string
-    """
+ 
     return UserService.get_user_ip(request)
 
-
-# --- Vistas (Thin Controllers) ---
-
 class UserRegistrationView(generics.CreateAPIView):
-    """Registra un nuevo usuario."""
-
     queryset = CustomUser.objects.all()
     permission_classes = (AllowAny,)
     serializer_class = UserRegistrationSerializer
@@ -140,7 +107,6 @@ class UserRegistrationView(generics.CreateAPIView):
                 last_name=serializer.validated_data.get("last_name", ""),
             )
 
-            # Registrar IP
             ip_address = _get_client_ip(request)
             UserService.log_activity(
                 user,
@@ -149,10 +115,8 @@ class UserRegistrationView(generics.CreateAPIView):
                 ip_address=ip_address,
             )
 
-            # Generar tokens
             tokens = UserService.generate_tokens(user)
 
-            # Fusionar carrito anónimo
             merged_cart_data = _merge_anonymous_cart(request, user)
 
             response_data = {
@@ -184,12 +148,6 @@ class UserRegistrationView(generics.CreateAPIView):
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
-    """
-    Login personalizado que incluye:
-    - Tokens JWT
-    - Datos del usuario
-    - Fusión de carrito anónimo
-    """
 
     def post(self, request, *args, **kwargs):
         
@@ -225,7 +183,6 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
-    """Obtiene y actualiza el perfil del usuario autenticado."""
 
     serializer_class = CustomUserSerializer
     permission_classes = (IsAuthenticated,)
@@ -282,7 +239,6 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class ChangePasswordView(APIView):
-    """Cambia la contraseña del usuario autenticado."""
 
     permission_classes = (IsAuthenticated,)
     serializer_class = PasswordChangeSerializer
@@ -332,7 +288,6 @@ class ChangePasswordView(APIView):
 
 
 class RequestPasswordResetAPIView(APIView):
-    """Solicita un correo para restablecimiento de contraseña."""
 
     permission_classes = (AllowAny,)
     serializer_class = PasswordResetRequestSerializer
@@ -352,7 +307,6 @@ class RequestPasswordResetAPIView(APIView):
 
         try:
             UserService.request_password_reset(email)
-            # Por seguridad, siempre devolver el mismo mensaje
             return Response(
                 {
                     "message": "Si el email existe en nuestro sistema, "
@@ -361,7 +315,6 @@ class RequestPasswordResetAPIView(APIView):
                 status=status.HTTP_200_OK,
             )
         except UserNotFoundError:
-            # Por seguridad, no revelar si el email existe
             return Response(
                 {
                     "message": "Si el email existe en nuestro sistema, "
@@ -377,7 +330,6 @@ class RequestPasswordResetAPIView(APIView):
 
 
 class ConfirmPasswordResetAPIView(APIView):
-    """Confirma el restablecimiento de contraseña con token."""
 
     permission_classes = (AllowAny,)
     serializer_class = PasswordResetConfirmSerializer
@@ -442,8 +394,7 @@ class ConfirmPasswordResetAPIView(APIView):
 
 
 class UserAdminListAPIView(generics.ListCreateAPIView):
-    """Administración: lista todos los usuarios."""
-
+  
     permission_classes = [IsAdminUser]
     serializer_class = AdminUserSerializer
     pagination_class = None
@@ -455,8 +406,7 @@ class UserAdminListAPIView(generics.ListCreateAPIView):
 
 
 class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIView):
-    """Administración: detalle, edición y eliminación de usuarios."""
-
+  
     permission_classes = [IsAdminUser]
     lookup_field = "pk"
 
@@ -480,7 +430,6 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
 
 
 class LogoutView(APIView):
-    """Registra un logout del usuario."""
 
     permission_classes = (IsAuthenticated,)
     serializer_class = MessageResponseSerializer

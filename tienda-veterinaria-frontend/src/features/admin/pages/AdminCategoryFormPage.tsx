@@ -1,4 +1,4 @@
-import  { useState, useEffect, } from 'react';
+import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
@@ -6,14 +6,15 @@ import AdminFormInput from '../components/AdminFormInput';
 import AdminFormCheckbox from '../components/AdminFormCheckbox';
 import { LoadingSpinner } from '@/shared';
 import { useThemeStore } from '@/shared';
+import type { CategoryFormState, FormError } from '../types';
 
-export default function AdminCategoryFormPage() {
-  const { slug } = useParams(); 
+export default function AdminCategoryFormPage(): JSX.Element {
+  const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state) => state.theme);
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
-  const [categoryData, setCategoryData] = useState({
+  const [categoryData, setCategoryData] = useState<CategoryFormState>({
     nombre: '',
     slug: '',
     descripcion: '',
@@ -21,7 +22,7 @@ export default function AdminCategoryFormPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const isEditing = !!slug;
 
@@ -29,21 +30,20 @@ export default function AdminCategoryFormPage() {
   const btnSecondary = isDark ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800';
 
   useEffect(() => {
-    const fetchCategoryData = async () => {
+    const fetchCategoryData = async (): Promise<void> => {
       try {
-
-        if (isEditing) {
+        if (isEditing && slug) {
           const data = await adminService.getCategory(slug);
           setCategoryData({
             nombre: data.nombre,
-            slug: data.slug,
+            slug: data.slug || '',
             descripcion: data.descripcion || '',
-            is_active: data.is_active,
+            is_active: data.is_active ?? true,
           });
         }
       } catch (err) {
         console.error("Error fetching category data:", err);
-        setError("No se pudo cargar la categoría o las opciones de padre.");
+        setError("No se pudo cargar la categoría.");
         toast.error("Error al cargar datos.");
       } finally {
         setLoading(false);
@@ -53,15 +53,17 @@ export default function AdminCategoryFormPage() {
     fetchCategoryData();
   }, [slug, isEditing]);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+    const { name, type } = e.target;
+    const value = type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
+
     setCategoryData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: value,
     }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     setSaving(true);
     setError(null);
@@ -69,7 +71,7 @@ export default function AdminCategoryFormPage() {
     const dataToSend = { ...categoryData };
 
     try {
-      if (isEditing) {
+      if (isEditing && slug) {
         await adminService.updateCategory(slug, dataToSend);
         toast.success("Categoría actualizada con éxito!");
       } else {
@@ -77,9 +79,21 @@ export default function AdminCategoryFormPage() {
         toast.success("Categoría creada con éxito!");
       }
       navigate('/admin-panel/categorias');
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving category:", err.response?.data || err.message);
-      const errMessage = err.response?.data?.nombre?.[0] || err.response?.data?.slug?.[0] || err.response?.data?.detail || "Error al guardar la categoría.";
+      const errData = err.response?.data as FormError;
+      let errMessage = "Error al guardar la categoría.";
+      
+      if (errData) {
+        if (Array.isArray(errData.nombre)) {
+          errMessage = errData.nombre[0];
+        } else if (Array.isArray(errData.slug)) {
+          errMessage = errData.slug[0];
+        } else if (typeof errData.detail === 'string') {
+          errMessage = errData.detail;
+        }
+      }
+      
       setError(errMessage);
       toast.error(`Error: ${errMessage}`);
     } finally {

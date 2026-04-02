@@ -1,8 +1,3 @@
-"""
-pedidos/views.py
-
-Vistas thin (controladores HTTP) que delegan lógica a servicios.
-"""
 
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
@@ -12,7 +7,6 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, inline_serializer 
 from rest_framework import serializers
-from .models import Order
 from .serializers import OrderSerializer
 from .services import PaymentService, OrderService
 from .exceptions import (
@@ -29,11 +23,7 @@ from usuarios.models import CustomUser
 from productos import selectors as product_selectors
 
 
-# ==============================================================================
-# VISTA 1: CREAR INTENTO DE PAGO
-# ==============================================================================
 class CreatePaymentIntentView(APIView):
-    """Crea un PaymentIntent en Stripe para iniciar el checkout."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -80,13 +70,9 @@ class CreatePaymentIntentView(APIView):
             )
 
 
-# ==============================================================================
-# VISTA 2: WEBHOOK DE STRIPE
-# ==============================================================================
 @method_decorator(csrf_exempt, name="dispatch")
 class StripeWebhookView(APIView):
-    """Procesa eventos de Stripe (pagos exitosos, etc.)."""
-
+  
     permission_classes = [permissions.AllowAny]
     
     @extend_schema(
@@ -117,12 +103,11 @@ class StripeWebhookView(APIView):
 
     def post(self, request, *args, **kwargs):
         try:
-            # 1. Verificar firma del webhook
+           
             event = PaymentService.verify_webhook_signature(
                 request.body, request.META.get("HTTP_STRIPE_SIGNATURE")
             )
 
-            # 2. Procesar evento "pago exitoso"
             if event["type"] == "payment_intent.succeeded":
                 payment_intent = event["data"]["object"]
 
@@ -131,19 +116,18 @@ class StripeWebhookView(APIView):
 
                 if user_id and cart_id:
                     try:
-                        # Crear orden desde el pago
+                    
                         order = OrderService.create_order_from_payment(
                             int(user_id), int(cart_id), payment_intent
                         )
 
-                        # Enviar confirmación (non-blocking)
                         OrderService.send_order_confirmation_email(order.id)
 
                     except (DuplicateOrderError, OrderNotFoundError):
-                        # Ignorar duplicados y órdenes no encontradas
+                    
                         pass
                     except Exception as e:
-                        # Loguear pero no fallar el webhook
+               
                         pass
 
             return HttpResponse(status=200)
@@ -152,11 +136,7 @@ class StripeWebhookView(APIView):
             return HttpResponse(status=400)
 
 
-# ==============================================================================
-# VISTA 3: LISTAR TODOS LOS PEDIDOS (ADMIN)
-# ==============================================================================
 class OrderListAPIView(generics.ListAPIView):
-    """Lista todos los pedidos (solo admin)."""
 
     serializer_class = OrderSerializer
     permission_classes = [permissions.IsAdminUser]
@@ -174,12 +154,8 @@ class OrderListAPIView(generics.ListAPIView):
             return selectors.get_all_orders()
 
 
-# ==============================================================================
-# VISTA 4: LISTAR MIS PEDIDOS (USER AUTENTICADO)
-# ==============================================================================
 class MyOrderListAPIView(generics.ListAPIView):
-    """Lista los pedidos del usuario autenticado."""
-
+   
     serializer_class = OrderSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = None
@@ -193,12 +169,8 @@ class MyOrderListAPIView(generics.ListAPIView):
             return selectors.get_user_orders(self.request.user.id)
 
 
-# ==============================================================================
-# VISTA 5: ESTADÍSTICAS DASHBOARD (ADMIN)
-# ==============================================================================
 class AdminDashboardStatsView(APIView):
-    """Retorna estadísticas de ventas para el dashboard admin."""
-
+   
     permission_classes = [permissions.IsAdminUser]
     serializer_class = inline_serializer(
         name='AdminDashboardStatsQuery',
@@ -231,8 +203,7 @@ class AdminDashboardStatsView(APIView):
 
     def get(self, request):
         period = request.query_params.get("period", "30d")
-        
-        # Mapeo de periodos a días
+ 
         period_map = {
             "7d": 7,
             "30d": 30,
@@ -240,8 +211,6 @@ class AdminDashboardStatsView(APIView):
             "1y": 365
         }
         days = period_map.get(period, 30)
-
-        # Obtener métricas del periodo
         analytics = selectors.get_dashboard_analytics(days)
         trends = selectors.get_dashboard_trends(days)
         

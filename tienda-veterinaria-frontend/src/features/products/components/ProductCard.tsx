@@ -1,4 +1,3 @@
-// src/components/ProductCard.jsx
 import { Link } from "react-router-dom";
 import { useThemeStore } from "@/shared/store/useThemeStore";
 import { ShoppingCart, MessageCircle } from "lucide-react";
@@ -12,24 +11,19 @@ export default function ProductCard({ product, onAdd }) {
 
   if (!product) return null;
 
-  // Datos
   const featuredImage = product.imagenes?.find(img => img.is_feature) || product.imagenes?.[0];
   const imageUrl = featuredImage?.imagen || '/placeholder.jpg';
   const altText = featuredImage?.alt_text || product.nombre;
   const productBadges = product.is_featured ? ["Destacado"] : [];
   const productRating = product.rating || 0;
-  
-  // --- WHATSAPP MEJORADO ---
-  const MY_PHONE_NUMBER = "5358430189"; // Reemplazar con tu número real
+  const MY_PHONE_NUMBER = import.meta.env.VITE_WHATSAPP_PHONE || "5358430189";
   const message = `Hola, estoy interesado en el producto: ${product.nombre}. `;
   const whatsappUrl = `https://wa.me/${MY_PHONE_NUMBER}?text=${encodeURIComponent(message)}`;
-
-  // --- ESTILOS ---
   const cardBg = isDark ? "bg-gray-900 border-gray-700 text-white" : "bg-white border-gray-100 text-gray-900";
   const titleColor = isDark ? "text-gray-100" : "text-gray-800";
   const mutedTextColor = isDark ? "text-gray-400" : "text-gray-500";
   const badgeBg = isDark ? "bg-purple-900/50 text-purple-200 border border-purple-700" : "bg-purple-50 text-purple-700 border border-purple-100";
-  
+
   const btnAddToCart = "bg-purple-600 hover:bg-purple-700 text-white shadow-md hover:shadow-lg transition-all active:scale-95";
   
   const btnWhatsApp = isDark 
@@ -39,7 +33,6 @@ export default function ProductCard({ product, onAdd }) {
   return (
     <div className={`group relative flex flex-col justify-between h-full rounded-2xl border transition-all duration-300 hover:shadow-2xl ${cardBg}`}>
       
-      {/* 1. IMAGEN (Clean) */}
       <Link to={`/products/${product.slug}`} className="block relative w-full aspect-[4/3] overflow-hidden rounded-t-2xl p-4 cursor-pointer">
         <img
           src={imageUrl}
@@ -59,7 +52,6 @@ export default function ProductCard({ product, onAdd }) {
         )}
       </Link>
 
-      {/* 2. INFO */}
       <div className="flex flex-col flex-grow p-4 pt-2">
         <div className="mb-1 flex justify-between items-start">
             {product.categoria_info && (
@@ -93,7 +85,6 @@ export default function ProductCard({ product, onAdd }) {
         </div>
       </div>
 
-      {/* 3. BOTONES */}
       <div className="p-4 pt-0 grid grid-cols-5 gap-2">
         <button
           onClick={() => { if (onAdd) onAdd(product); }}

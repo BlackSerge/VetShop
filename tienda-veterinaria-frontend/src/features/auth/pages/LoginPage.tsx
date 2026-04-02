@@ -5,8 +5,6 @@ import { LoadingSpinner } from '@/shared';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { User, Lock, PawPrint, ArrowRight } from 'lucide-react';
-
-// Zustand Stores
 import { useAuthStore } from '../store/useAuthStore';
 import { useThemeStore } from '@/shared';
 
@@ -20,9 +18,6 @@ export default function LoginPage() {
   const theme = useThemeStore((state) => state.theme);
   const navigate = useNavigate();
 
-  // -----------------------------------------------------------------------
-  // LOGIC: TOAST HANDLING & REDIRECT
-  // -----------------------------------------------------------------------
   useEffect(() => {
     const savedError = sessionStorage.getItem('pendingToastMessage');
     if (savedError) {
@@ -39,12 +34,7 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, navigate]);
 
-  // -----------------------------------------------------------------------
-  // STYLES & THEME
-  // -----------------------------------------------------------------------
   const isDark = theme === 'dark';
-  
-  // Inputs style
   const inputContainerClass = isDark 
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/80 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
@@ -54,24 +44,24 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
-      toast.warning('⚠️ Por favor completa todos los campos.');
+      toast.warning(' Por favor completa todos los campos.');
       return;
     }
     setLoading(true);
     try {
       await login(username, password);
-      toast.success(`¡Hola de nuevo, ${username}! 👋`);
+      toast.success(`¡Hola de nuevo, ${username}! `);
     } catch (err) {
       console.error("Login error object:", err);
-      let msg = '❌ Error inesperado. Intenta de nuevo.';
+      let msg = ' Error inesperado. Intenta de nuevo.';
       if (err.response) {
         const status = err.response.status;
-        if (status === 401 || status === 400) msg = '❌ Credenciales incorrectas.';
-        else if (status === 404) msg = '❌ El usuario no existe.';
-        else if (status === 429) msg = '⏱️ Demasiados intentos.';
-        else msg = `❌ Error del servidor (${status}).`;
+        if (status === 401 || status === 400) msg = ' Credenciales incorrectas.';
+        else if (status === 404) msg = ' El usuario no existe.';
+        else if (status === 429) msg = ' Demasiados intentos.';
+        else msg = ` Error del servidor (${status}).`;
       } else if (err.request) {
-        msg = '🌐 No se pudo conectar con el servidor.';
+        msg = ' No se pudo conectar con el servidor.';
       }
       sessionStorage.setItem('pendingToastMessage', msg);
       window.location.reload(); 
@@ -86,13 +76,11 @@ export default function LoginPage() {
         <title>Iniciar Sesión | VetShop</title>
       </Helmet>
       
-      {/* --- BACKGROUNDS ANIMADOS --- */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
       <div 
         className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}
       ></div>
 
-      {/* Elementos decorativos flotantes (Patas) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
           <motion.div 
             animate={{ y: [0, -20, 0], opacity: [0.1, 0.3, 0.1] }} 
@@ -110,7 +98,6 @@ export default function LoginPage() {
           </motion.div>
       </div>
 
-      {/* --- CONTENIDO PRINCIPAL --- */}
       <motion.div 
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
@@ -124,7 +111,7 @@ export default function LoginPage() {
                 : "bg-white/70 border-white/50 shadow-purple-200/50"
             }
         `}>
-            {/* Header Login */}
+
             <div className="text-center mb-8">
                 <Link to="/" className="inline-block mb-4 transform transition-transform hover:scale-105">
                     <div className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center shadow-lg mb-3 ${isDark ? 'bg-indigo-600' : 'bg-white'}`}>
@@ -141,7 +128,6 @@ export default function LoginPage() {
 
             <form className="space-y-6" onSubmit={handleSubmit}>
                 
-                {/* Input Usuario */}
                 <div className={`flex items-center gap-4 px-5 py-4 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <User className={`w-6 h-6 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
@@ -160,7 +146,6 @@ export default function LoginPage() {
                     </div>
                 </div>
 
-                {/* Input Password */}
                 <div className={`flex items-center gap-4 px-5 py-4 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Lock className={`w-6 h-6 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
@@ -185,7 +170,6 @@ export default function LoginPage() {
                     </Link>
                 </div>
 
-                {/* Botón Grande */}
                 <button
                     type="submit"
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xl shadow-lg shadow-purple-500/30 transform transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"

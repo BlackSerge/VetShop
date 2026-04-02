@@ -4,7 +4,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Helmet } from 'react-helmet-async';
 import { ShoppingBag, CreditCard, ShieldCheck, ArrowLeft, Lock, Truck, PawPrint, WifiOff, RefreshCw } from 'lucide-react';
-
 import { usePaymentIntent } from "../hooks/usePaymentIntent";
 import CheckoutForm from "../components/CheckoutForm";
 import SkeletonLoader from "../../products/components/ProductCardSkeleton";
@@ -12,7 +11,6 @@ import { useCartStore } from "../store/useCartStore";
 import { useThemeStore } from "@/shared/store/useThemeStore";
 import { formatPrice } from '@/utils/format';
 
-// Inicializar Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
 
 export default function CheckoutPage() {
@@ -20,15 +18,13 @@ export default function CheckoutPage() {
   const storeTotal = useCartStore((state) => state.totalPrice);
   const cartId = useCartStore((state) => state.cartId);
   const theme = useThemeStore((state) => state.theme);
-
   const isDark = theme === "dark";
   const navigate = useNavigate();
 
   const cartTotal = storeTotal || cartItems.reduce((acc, item) => acc + (Number(item.effective_price || item.price) * (item.quantity || 1)), 0);
 
   const { clientSecret, error, fetchPaymentIntent } = usePaymentIntent(cartId, cartItems.length);
-
-  // --- CONFIGURACIÓN VISUAL DE STRIPE ---
+  
   const appearance = { 
     theme: isDark ? 'night' : 'stripe', 
     variables: {
@@ -61,12 +57,10 @@ export default function CheckoutPage() {
   
   const options = { clientSecret, appearance };
 
-  // --- STYLES ---
   const glassContainer = isDark 
     ? "bg-gray-900/60 border-gray-700/50 shadow-black/40 backdrop-blur-xl" 
     : "bg-white/80 border-white/60 shadow-purple-200/50 backdrop-blur-xl";
   
-  // CARRITO VACÍO
   if (cartItems.length === 0) {
     return (
         <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 text-center overflow-hidden relative font-sans">
@@ -95,11 +89,8 @@ export default function CheckoutPage() {
         <title>Finalizar Compra | VetShop</title>
       </Helmet>
 
-      {/* BACKGROUNDS */}
       <div className="fixed inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 -z-50"></div>
       <div className={`fixed inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black transition-opacity duration-700 ease-in-out -z-50 ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-
-      {/* DECORACIÓN FONDO */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-40">
             <motion.div 
                 animate={{ y: [0, -30, 0], opacity: [0.05, 0.15, 0.05] }} 
@@ -118,8 +109,6 @@ export default function CheckoutPage() {
       </div>
 
       <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6">
-        
-        {/* HEADER */}
         <div className="flex items-center gap-4 mb-8">
             <button 
                 onClick={() => navigate(-1)} 
@@ -137,7 +126,6 @@ export default function CheckoutPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
-            {/* --- RESUMEN (IZQUIERDA) --- */}
             <motion.div 
                 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }}
                 className="lg:col-span-5 space-y-6 order-2 lg:order-1"
@@ -199,7 +187,6 @@ export default function CheckoutPage() {
                     </div>
                 </div>
 
-                {/* Security Badge */}
                 <div className={`flex items-center justify-center gap-3 p-4 rounded-2xl border ${isDark ? 'bg-green-900/10 border-green-900/30 text-green-400' : 'bg-green-50 border-green-200 text-green-700'}`}>
                     <ShieldCheck size={24} />
                     <div className="flex flex-col">
@@ -209,7 +196,6 @@ export default function CheckoutPage() {
                 </div>
             </motion.div>
 
-            {/* --- FORMULARIO DE PAGO (DERECHA) --- */}
             <motion.div 
                 initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.2 }}
                 className="lg:col-span-7 order-1 lg:order-2"
@@ -230,7 +216,7 @@ export default function CheckoutPage() {
                             <CheckoutForm />
                         </Elements>
                     ) : error ? (
-                        // MOSTRAR ERROR SI FALLA LA CARGA DEL PAYMENT INTENT
+                
                         <div className="flex flex-col items-center justify-center py-12 text-center">
                             <div className="p-4 bg-red-100 dark:bg-red-900/30 text-red-500 rounded-full mb-4">
                                 <WifiOff size={40} />
@@ -247,7 +233,7 @@ export default function CheckoutPage() {
                             </button>
                         </div>
                     ) : (
-                        // SKELETON LOADER
+                        
                         <div className="flex flex-col gap-6 py-8">
                             <SkeletonLoader type="text" className="h-12 w-full rounded-xl" />
                             <SkeletonLoader type="text" className="h-24 w-full rounded-xl" />

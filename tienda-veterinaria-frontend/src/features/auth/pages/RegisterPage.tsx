@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify'; 
 import { LoadingSpinner } from '@/shared';
@@ -18,11 +18,7 @@ export default function RegisterPage() {
   const { register } = useAuthStore();
   const navigate = useNavigate();
   const theme = useThemeStore((state) => state.theme);
-
   const isDark = theme === 'dark';
-
-  // --- STYLES ---
-  // Estilos de Inputs (Coincidentes con Login Page para consistencia)
   const inputContainerClass = isDark 
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/60 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
@@ -43,7 +39,7 @@ export default function RegisterPage() {
           toast.success('¡Registro exitoso! Bienvenido.');
       } catch (err) {
           console.error(err);
-          // Helper de error existente
+
           const msg = getErrorMessage(err);
           toast.error(msg); 
       } finally {
@@ -57,13 +53,11 @@ export default function RegisterPage() {
             <title>Crear Cuenta | VetShop</title>
       </Helmet>
 
-      {/* --- BACKGROUNDS ANIMADOS --- */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
       <div 
         className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}
       ></div>
 
-      {/* Elementos decorativos flotantes (Patas) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
           <motion.div 
             animate={{ y: [0, -20, 0], opacity: [0.1, 0.3, 0.1] }} 
@@ -94,7 +88,7 @@ export default function RegisterPage() {
                 : "bg-white/70 border-white/50 shadow-purple-200/50"
             }
         `}>
-            {/* Header */}
+        
             <div className="text-center mb-6">
                 <Link to="/" className="inline-block mb-4 transform transition-transform hover:scale-105">
                      <div className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center shadow-lg mb-2 ${isDark ? 'bg-indigo-600' : 'bg-white'}`}>
@@ -111,7 +105,6 @@ export default function RegisterPage() {
 
             <form className="space-y-4" onSubmit={handleSubmit}>
                 
-                {/* Username */}
                 <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <User className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
@@ -124,7 +117,6 @@ export default function RegisterPage() {
                     </div>
                 </div>
 
-                {/* Email */}
                 <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Mail className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
@@ -137,7 +129,6 @@ export default function RegisterPage() {
                     </div>
                 </div>
 
-                {/* Password */}
                 <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Lock className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
@@ -150,7 +141,7 @@ export default function RegisterPage() {
                     </div>
                 </div>
 
-                {/* Confirm Password */}
+
                 <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Lock className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">

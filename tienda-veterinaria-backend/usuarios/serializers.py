@@ -3,10 +3,9 @@ from decimal import Decimal
 from typing import Optional
 from rest_framework import serializers
 from .models import CustomUser , UserActivityLog
-from django.contrib.auth.password_validation import validate_password # Para validación de contraseña
+from django.contrib.auth.password_validation import validate_password 
 from .validators import validate_no_numeric_only
 from django.db.models import Sum
-
 
 
 class CustomUserSerializer(serializers.ModelSerializer):
@@ -14,8 +13,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
         model = CustomUser
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'date_joined','is_staff', 
             'is_superuser', 'is_vip')
-        read_only_fields = ('username', 'date_joined', 'email' ,'is_staff', 'is_superuser', 'is_vip') # Email no editable, es el identificador principal
-
+        read_only_fields = ('username', 'date_joined', 'email' ,'is_staff', 'is_superuser', 'is_vip')
 class UserRegistrationSerializer(serializers.ModelSerializer):
     username = serializers.CharField(validators=[validate_no_numeric_only])
     first_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
@@ -25,7 +23,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CustomUser
-        fields = ('username', 'email', 'password', 'password2', 'first_name', 'last_name') # Puedes añadir first_name, last_name
+        fields = ('username', 'email', 'password', 'password2', 'first_name', 'last_name') 
         extra_kwargs = {'password': {'write_only': True}}
 
     def validate(self, data):
@@ -34,7 +32,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
-        validated_data.pop('password2') # Eliminar el campo de confirmación de contraseña
+        validated_data.pop('password2')
         user = CustomUser.objects.create_user(**validated_data)
         return user
     
@@ -46,9 +44,7 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = CustomUser
-        # Devolvemos username y roles para que el frontend no pierda datos
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_vip')
-        # username y roles son solo lectura aquí
         read_only_fields = ('id', 'username', 'is_staff', 'is_vip')
 
         
@@ -90,20 +86,13 @@ class AdminUserSerializer(serializers.ModelSerializer):
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'date_joined', 'is_vip')
         read_only_fields = ('date_joined',)
 
-
-# --- SERIALIZER PARA LOGS ---
 class UserActivityLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserActivityLog
         fields = ('id', 'action', 'details', 'ip_address', 'timestamp')
 
-# --- SERIALIZER PARA DETALLE DE ADMIN (Completo) ---
-# backend/usuarios/serializers.py
-
 class AdminUserDetailSerializer(serializers.ModelSerializer):
     activity_logs = UserActivityLogSerializer(many=True, read_only=True)
-    
-    # Campos Calculados (Estadísticas)
     total_orders = serializers.SerializerMethodField()
     total_spent = serializers.SerializerMethodField()
     last_order_date = serializers.SerializerMethodField()
@@ -119,13 +108,11 @@ class AdminUserDetailSerializer(serializers.ModelSerializer):
         read_only_fields = ('date_joined', 'last_login', 'activity_logs')
 
     def get_total_orders(self, obj) -> int:
-        # Cuenta todas las órdenes asociadas al usuario
         return obj.orders.count()
 
     def get_total_spent(self, obj) -> Decimal:
-        # Suma el total solo de las órdenes PAGADAS ('PAID')
         total = obj.orders.filter(status='PAID').aggregate(Sum('total'))['total__sum']
-        return total or 0.00 # Devuelve 0 si es None
+        return total or 0.00 
 
     def get_last_order_date(self, obj) -> Optional[datetime]:
         last_order = obj.orders.order_by('-created_at').first()

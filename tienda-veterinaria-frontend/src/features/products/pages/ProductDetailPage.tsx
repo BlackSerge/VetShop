@@ -3,10 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, ArrowLeft, Check, AlertCircle, Truck, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Helmet } from 'react-helmet-async';
-
-// Queries
 import { useProductDetail } from '../hooks/useProductQueries';
-
 import { LoadingSpinner } from '@/shared';
 import ProductReviews from '../components/ProductReviews';
 import { useCartStore } from '../../cart';
@@ -23,19 +20,13 @@ export default function ProductDetailPage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [imageLoaded, setImageLoaded] = useState(false);
-
-  // --- REACT QUERY ---
   const { data: product, isLoading, isError, refetch } = useProductDetail(id);
-
-  // Estilos
   const bgPage = isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
   const cardBg = isDark ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200";
   const textMuted = isDark ? "text-gray-400" : "text-gray-500";
 
-  // Efecto para setear imagen inicial cuando llega el producto
   useEffect(() => {
     if (product) {
-        // Encontra la imagen destacada o la primera disponible
         const mainImg = (product.imagenes && product.imagenes.find(img => img.is_feature)) || 
                         (product.imagenes && product.imagenes[0]);
         
@@ -51,7 +42,6 @@ export default function ProductDetailPage() {
       setImageLoaded(false);
   }, [selectedImage]);
 
-  // Manejo de error
   useEffect(() => {
       if (isError) {
           toast.error("Producto no encontrado.");
@@ -67,7 +57,6 @@ export default function ProductDetailPage() {
   if (isLoading) return <div className={`min-h-screen flex justify-center items-center ${bgPage}`}><LoadingSpinner /></div>;
   if (!product) return null;
 
-  // Adaptación de datos
   const stock = product.stock !== undefined ? product.stock : 50;
   const isOutOfStock = stock <= 0;
   const currentPrice = product.effective_price || product.get_precio_actual || product.precio;
@@ -91,8 +80,7 @@ export default function ProductDetailPage() {
         </div>
 
         <div className={`grid grid-cols-1 lg:grid-cols-2 gap-12 p-6 md:p-10 rounded-3xl shadow-xl border ${cardBg}`}>
-            
-            {/* COLUMNA IZQUIERDA: IMAGEN PRINCIPAL (Sin Galería) */}
+
             <div className="flex items-center justify-center">
                 <div className="w-full rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 relative min-h-[300px] bg-gray-100 dark:bg-gray-700/50 flex items-center justify-center shadow-inner">
                     
@@ -111,7 +99,6 @@ export default function ProductDetailPage() {
                 </div>
             </div>
 
-            {/* COLUMNA DERECHA: INFO */}
             <div>
                 {categoryName && (
                     <span className="text-purple-600 font-bold text-sm tracking-wider uppercase bg-purple-100 dark:bg-purple-900/30 px-3 py-1 rounded-full">
@@ -186,7 +173,7 @@ export default function ProductDetailPage() {
                 <ProductReviews 
                    productId={product.id} 
                    reviews={product.reviews} 
-                   onReviewAdded={refetch} // React Query refetch
+                   onReviewAdded={refetch} 
                 /> 
 
             </div>

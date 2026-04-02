@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import  { useState } from "react";
 import {
   PaymentElement,
   LinkAuthenticationElement,
@@ -19,11 +19,8 @@ export default function CheckoutForm() {
   const navigate = useNavigate(); 
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === "dark";
-
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  
-  // Estados de carga individual
   const [readyStates, setReadyStates] = useState({
     payment: false,
     address: false,
@@ -45,8 +42,6 @@ export default function CheckoutForm() {
     setMessage(null);
 
     try {
-        // Redirección manual: "if_required" evita que Stripe redirija si no es necesario
-        // Usamos return_url como fallback
         const { error, paymentIntent } = await stripe.confirmPayment({
           elements,
           confirmParams: {
@@ -64,7 +59,6 @@ export default function CheckoutForm() {
             toast.error("Error inesperado.");
           }
         } else if (paymentIntent && paymentIntent.status === "succeeded") {
-          // ÉXITO: Navegar manualmente a la Success Page
           navigate(`/success?payment_intent=${paymentIntent.id}&redirect_status=succeeded`);
         }
     } catch (err) {
@@ -76,15 +70,13 @@ export default function CheckoutForm() {
     setIsLoading(false);
   };
 
-  // Estilos
   const btnClass = "w-full py-4 rounded-xl font-bold text-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 mt-6";
   const btnPrimary = "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-purple-500/30";
   const btnDisabled = "bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed opacity-70";
 
   return (
     <form id="payment-form" onSubmit={handleSubmit} className="w-full relative min-h-[400px]">
-      
-      {/* SKELETON LOADING */}
+
       {!isFullyReady && (
         <div className="absolute inset-0 z-20 space-y-6 bg-transparent">
             <SkeletonLoader type="text" className="h-12 w-full rounded-xl" />
@@ -100,7 +92,6 @@ export default function CheckoutForm() {
         </div>
       )}
 
-      {/* CONTENIDO REAL */}
       <div className={`transition-opacity duration-500 ${isFullyReady ? 'opacity-100 relative z-10' : 'opacity-0 absolute top-0 left-0 w-full pointer-events-none'}`}>
         
         <div className="space-y-6">
@@ -128,7 +119,6 @@ export default function CheckoutForm() {
             </div>
         </div>
 
-        {/* MENSAJE DE ERROR CON ALTO CONTRASTE EN LIGHT MODE */}
         {message && (
             <motion.div 
                 initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}

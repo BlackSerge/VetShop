@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { CheckCircle, Package, ArrowRight, Home, Copy } from 'lucide-react';
+import { CheckCircle, Package,  Home, Copy } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useCartStore } from '../store/useCartStore';
 import { useThemeStore } from '@/shared';
@@ -12,26 +12,24 @@ export default function SuccessPage() {
   const [searchParams] = useSearchParams();
   const paymentIntent = searchParams.get('payment_intent');
   const redirectStatus = searchParams.get('redirect_status');
-  
+
   const { clearCart } = useCartStore();
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
   const navigate = useNavigate();
-  
-  // --- STYLES ---
   const glassCard = isDark 
     ? "bg-gray-900/60 border-gray-700/50 shadow-black/40 backdrop-blur-xl" 
     : "bg-white/70 border-white/50 shadow-purple-200/50 backdrop-blur-xl";
 
   useEffect(() => {
-    // 1. PROTECCIÓN DE RUTA: Si no hay payment_intent, expulsar.
+  
     if (!paymentIntent) {
         toast.error("No se detectó un pago válido.");
         navigate('/');
         return;
     }
 
-    // 2. Limpiar carrito y lanzar confeti solo si es válido
+  
     clearCart(true);
     
     const duration = 3000;
@@ -66,7 +64,6 @@ export default function SuccessPage() {
       }
   };
 
-  // Si no hay paymentIntent (y el useEffect aún no redirige), no renderizar nada o un loader
   if (!paymentIntent) return null;
 
   return (
@@ -75,7 +72,6 @@ export default function SuccessPage() {
             <title>¡Compra Exitosa! | VetShop</title>
       </Helmet>
 
-      {/* --- BACKGROUNDS --- */}
       <div className="absolute inset-0 bg-gradient-to-br from-green-50 via-blue-50 to-purple-100 z-0"></div>
       <div className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-gray-800 to-black z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
 

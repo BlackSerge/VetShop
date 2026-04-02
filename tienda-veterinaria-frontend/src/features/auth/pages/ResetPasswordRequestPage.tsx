@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import  { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import authService from '../services/authService';
@@ -16,7 +16,6 @@ export default function ResetPasswordRequestPage() {
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
-  // --- STYLES ---
   const inputContainerClass = isDark 
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/60 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
@@ -28,12 +27,10 @@ export default function ResetPasswordRequestPage() {
     setLoading(true);
     try {
       await authService.requestPasswordReset(email);
-      // Mostramos éxito visualmente
       setIsSent(true);
       toast.success('Si el email existe, recibirás un enlace.');
       setEmail('');
     } catch (err) {
-      // Por seguridad, mostramos el mismo mensaje
       toast.success('Si el email existe, recibirás un enlace.');
       setIsSent(true);
     } finally {
@@ -47,11 +44,8 @@ export default function ResetPasswordRequestPage() {
         <title>Recuperar Contraseña | VetShop</title>
       </Helmet>
       
-      {/* BACKGROUNDS */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
       <div className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-
-      {/* FLOATING DECORATION */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
           <motion.div 
             animate={{ y: [0, -20, 0], opacity: [0.1, 0.3, 0.1] }} 

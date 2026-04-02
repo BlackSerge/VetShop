@@ -1,23 +1,21 @@
 import axios from 'axios';
 import { toast } from 'react-toastify';
 
-// --- 1. FUNCIÓN PARA OBTENER LA URL DEL BACKEND ---
 const getBaseUrl = () => {
     let url = '';
     
-    // A. Si existe la variable de entorno (Vercel)
     if (import.meta.env.VITE_API_BASE_URL) {
         url = import.meta.env.VITE_API_BASE_URL;
     } 
-    // B. Entorno Localhost (PC)
+
     else if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
         url = 'http://127.0.0.1:8000/api';
     } 
-    // C. Entorno Red Local (Móvil en WiFi)
+   
     else if (/^(\d{1,3}\.){3}\d{1,3}$/.test(window.location.hostname)) {
         url = `http://${window.location.hostname}:8000/api`;
     } 
-    // D. Fallback
+  
     else {
         url = '/api';
     }
@@ -26,18 +24,13 @@ const getBaseUrl = () => {
 };
 
 const BASE_URL = getBaseUrl();
-
-console.log(`🔌 [AXIOS] Conectando a: ${BASE_URL}`);
-
 const TOAST_ID_NETWORK = "network-error";
 const TOAST_ID_AUTH = "auth-error";
 
-// --- 2. INSTANCIA ---
 const api = axios.create({
   baseURL: BASE_URL,
 });
 
-// --- 3. INTERCEPTOR REQUEST ---
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('access_token');
@@ -53,7 +46,6 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// --- 4. INTERCEPTOR RESPONSE ---
 api.interceptors.response.use(
   (response) => {
     const incomingSessionKey = response.headers['x-cart-session'];
@@ -68,15 +60,10 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // --- MOCKING PARA DEMO (SI EL BACKEND NO ESTÁ CORRIENDO) ---
-    // Si la petición falla por red (backend no encontrado), devolvemos datos falsos
-    // para que la UI funcione y se vea bien.
     if (!error.response && error.code !== "ERR_CANCELED") {
         
         const url = originalRequest.url || "";
 
-        // A. DETALLE DE PRODUCTO: /productos/items/5/
-        // Detecta un número al final de la URL
         const detailMatch = url.match(/\/productos\/items\/(\d+)\/?$/);
         if (detailMatch) {
             const id = detailMatch[1];
@@ -99,7 +86,7 @@ api.interceptors.response.use(
             };
         }
 
-        // B. LISTA DE PRODUCTOS: /productos/items/
+       
         if (url.includes('/productos/items')) {
             return {
                 data: {
@@ -117,7 +104,7 @@ api.interceptors.response.use(
             };
         }
 
-        // C. CATEGORÍAS
+    
         if (url.includes('/productos/categorias')) {
              return {
                 data: [
@@ -128,12 +115,12 @@ api.interceptors.response.use(
              };
         }
         
-        // D. MARCAS
+   
         if (url.includes('/productos/brands')) {
             return { data: ['Royal Canin', 'Pro Plan', 'Whiskas', 'Pedigree'] };
         }
 
-        // Si no es un endpoint mockeado, mostrar error de red
+    
         if (!toast.isActive(TOAST_ID_NETWORK)) {
             let msg = "No se puede conectar con el servidor.";
             if (url?.includes('create-payment-intent')) {
@@ -144,9 +131,7 @@ api.interceptors.response.use(
         return Promise.reject(error);
     }
 
-    // --- MANEJO DE ERRORES REALES (SI HAY RESPUESTA DEL SERVER) ---
 
-    // Token Expirado (401)
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       const refreshToken = localStorage.getItem('refresh_token');

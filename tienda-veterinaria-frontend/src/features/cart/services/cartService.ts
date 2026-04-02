@@ -1,4 +1,3 @@
-// src/services/cartService.ts
 import { api } from '@/shared';
 import { Cart, AddToCartRequest, UpdateCartItemRequest } from '../types';
 

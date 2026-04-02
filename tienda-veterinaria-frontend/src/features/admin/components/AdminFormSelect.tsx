@@ -2,7 +2,7 @@ import React from 'react';
 import { useThemeStore } from '@/shared';
 
 interface SelectOption {
-  value: string;
+  value: string | number;
   label: string;
 }
 

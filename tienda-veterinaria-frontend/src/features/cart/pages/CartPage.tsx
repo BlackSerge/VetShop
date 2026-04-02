@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import  { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Plus, Minus, ShoppingBag, Trash2, ArrowRight, ArrowLeft, Package, CreditCard, PawPrint } from 'lucide-react';
+import { Plus, Minus, ShoppingBag, Trash2, ArrowLeft, Package, CreditCard, PawPrint } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
-
-// Stores
 import { useCartStore } from '../store/useCartStore';
 import { useThemeStore } from '@/shared';
 import { LoadingSpinner } from '@/shared';
@@ -13,28 +11,21 @@ import { formatPrice } from '@/utils/format';
 
 export default function CartPage() {
   const navigate = useNavigate();
-  
-  // Zustand Cart
   const cartItems = useCartStore((state) => state.items);
   const cartTotalPrice = useCartStore((state) => state.totalPrice);
   const loadingCart = useCartStore((state) => state.isLoading);
   const updateItemQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
   const clearCart = useCartStore((state) => state.clearCart);
-
-  // Zustand Theme
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
-  // --- MODAL STATES ---
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
-  // --- ORDENAR ITEMS ---
   const sortedItems = [...cartItems].sort((a, b) => a.id - b.id);
 
-  // --- STYLES (Glassmorphism más transparente para que se note el fondo) ---
   const glassContainer = isDark 
     ? "bg-gray-900/60 border-gray-700/50 shadow-black/40 backdrop-blur-xl" 
     : "bg-white/60 border-white/60 shadow-purple-200/50 backdrop-blur-xl";
@@ -47,7 +38,6 @@ export default function CartPage() {
     ? "border-gray-600 text-gray-300 hover:bg-gray-700 hover:text-white" 
     : "border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900";
 
-  // --- HANDLERS ---
   const handleUpdateQuantity = async (itemId, currentQuantity, change) => {
     const newQuantity = currentQuantity + change;
     if (newQuantity <= 0) {
@@ -87,15 +77,11 @@ export default function CartPage() {
     );
   }
 
-  // --- EMPTY CART STATE ---
   if (cartItems.length === 0) {
     return (
         <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 text-center overflow-hidden relative font-sans">
-             {/* BACKGROUNDS (z-0 para sobreescribir el fondo de App) */}
              <div className="fixed inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
              <div className={`fixed inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black transition-opacity duration-700 ease-in-out z-0 ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-             
-             {/* Decoración Flotante */}
              <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
                 <motion.div 
                     animate={{ y: [0, -20, 0], opacity: [0.1, 0.3, 0.1] }} 
@@ -140,11 +126,8 @@ export default function CartPage() {
             <title>Mi Carrito | VetShop</title>
         </Helmet>
 
-        {/* BACKGROUNDS (z-0 para que se vean sobre el bg de App) */}
         <div className="fixed inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
         <div className={`fixed inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black transition-opacity duration-700 ease-in-out z-0 ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-
-        {/* Elementos Decorativos Flotantes */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
             <motion.div 
                 animate={{ y: [0, -30, 0], opacity: [0.05, 0.15, 0.05] }} 
@@ -161,11 +144,8 @@ export default function CartPage() {
                 <PawPrint size={250} className="opacity-5 -rotate-12" />
             </motion.div>
         </div>
-
-        {/* CONTENEDOR FLUIDO (z-10 para estar sobre el fondo) */}
         <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6">
             
-            {/* Header */}
             <div className="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
                 <div className="flex items-center gap-3">
                     <div className={`p-3 rounded-2xl ${isDark ? 'bg-gray-800 text-purple-400' : 'bg-white text-purple-600 shadow-sm'}`}>
@@ -182,7 +162,6 @@ export default function CartPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
-                {/* --- CART ITEMS LIST --- */}
                 <motion.div 
                     initial={{ opacity: 0, x: -20 }} 
                     animate={{ opacity: 1, x: 0 }} 
@@ -199,7 +178,6 @@ export default function CartPage() {
                                 exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
                                 className={`group relative flex flex-row items-center gap-4 p-4 rounded-3xl border backdrop-blur-md transition-all shadow-sm ${itemCardClass}`}
                             >
-                                {/* Imagen */}
                                 <div className={`w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden flex-shrink-0 border ${isDark ? 'border-gray-700 bg-gray-900' : 'border-gray-100 bg-white'}`}>
                                     <img
                                         src={item.product_main_image || '/placeholder.jpg'}
@@ -228,9 +206,7 @@ export default function CartPage() {
                                         </button>
                                     </div>
                                     
-                                    {/* Bottom Row */}
                                     <div className="flex flex-wrap items-end justify-between gap-4 mt-3">
-                                        {/* Quantity Controls */}
                                         <div className={`flex items-center rounded-xl p-1 border shadow-sm ${isDark ? 'bg-gray-900/50 border-gray-700' : 'bg-white border-gray-200'}`}>
                                             <button
                                                 onClick={() => handleUpdateQuantity(item.id, item.quantity, -1)}
@@ -257,7 +233,6 @@ export default function CartPage() {
                                             </button>
                                         </div>
 
-                                        {/* Subtotal */}
                                         <div className="text-right">
                                             <span className={`text-xs block font-bold uppercase tracking-wider mb-0.5 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Total</span>
                                             <span className={`text-xl font-black ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
@@ -271,7 +246,6 @@ export default function CartPage() {
                     </AnimatePresence>
                 </motion.div>
 
-                {/* --- SUMMARY CARD --- */}
                 <motion.div 
                     initial={{ opacity: 0, x: 20 }} 
                     animate={{ opacity: 1, x: 0 }} 
@@ -328,8 +302,7 @@ export default function CartPage() {
 
             </div>
         </div>
-
-        {/* --- MODALS --- */}
+        
         <ConfirmModal 
             isOpen={isDeleteModalOpen}
             onClose={() => setIsDeleteModalOpen(false)}

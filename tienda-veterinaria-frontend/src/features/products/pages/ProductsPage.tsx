@@ -3,40 +3,29 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, X, Search, Filter, ChevronLeft, ChevronRight, SlidersHorizontal, ArrowRightFromLine } from "lucide-react";
 import { Helmet } from 'react-helmet-async';
-
-// --- STORES ---
 import { useCartStore } from "../../cart";
 import { useThemeStore } from "@/shared";
-
-// --- API & HOOKS ---
 import { productService } from "../services/productService";
 import { useProducts, useCategories, useBrands } from "../hooks/useProductQueries";
-
-// --- COMPONENTS ---
 import ProductCard from "../components/ProductCard";
 import ProductCardSkeleton from "../components/ProductCardSkeleton";
 import AdminFormSelect from "@/features/admin/components/AdminFormSelect";
 
 export default function ProductsPage() {
   const navigate = useNavigate();
-  
-  // --- ZUSTAND ---
   const addItem = useCartStore((state: any) => state.addItem);
   const cartCount = useCartStore((state: any) => state.count);
   const theme = useThemeStore((state: any) => state.theme);
   const isDark = theme === 'dark';
 
-  // --- STATES DE UI ---
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [animateCart, setAnimateCart] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // --- PAGINACIÓN ---
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 12;
 
-  // --- FILTROS ACTIVOS (React Query) ---
   const [activeFilters, setActiveFilters] = useState({
     categorySlug: "todos",
     search: "",
@@ -47,7 +36,6 @@ export default function ProductsPage() {
     sort: "",
   });
 
-  // --- FILTROS SIDEBAR (Estado local) ---
   const [priceMinInput, setPriceMinInput] = useState("");
   const [priceMaxInput, setPriceMaxInput] = useState("");
   const [selectedBrandInput, setSelectedBrandInput] = useState("Todas");
@@ -58,16 +46,12 @@ export default function ProductsPage() {
   const searchContainerRef = useRef(null);
   const searchQueryTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // --- REACT QUERY DATA FETCHING ---
-  // 1. Categorías
   const { data: categoriesData } = useCategories();
   const categories = [{ id: "all", nombre: "Todos", slug: "todos" }, ...(categoriesData || [])];
 
-  // 2. Marcas
   const { data: brandsData } = useBrands();
   const availableBrands = ["Todas", ...(brandsData || []).filter(brand => brand && brand.trim() !== "")];
 
-  // 3. Productos
   const { 
     data: productsData, 
     isLoading: loading, 
@@ -78,7 +62,6 @@ export default function ProductsPage() {
   const productsCount = productsData?.count || 0;
   const totalPages = Math.ceil(productsCount / PAGE_SIZE);
 
-  // --- STYLE HELPERS ---
   const colors = {
     bg: isDark ? "bg-gray-900" : "bg-gray-50",
     cardBg: isDark ? "bg-gray-800" : "bg-white",
@@ -103,8 +86,6 @@ export default function ProductsPage() {
     { value: "otros", label: "Otros" },
   ];
 
-  // --- HANDLERS ---
-  
   const handleMinPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     if (value === "" || Number(value) >= 0) setPriceMinInput(value);
@@ -243,7 +224,6 @@ export default function ProductsPage() {
 
       <div className="container mx-auto px-4 flex flex-col lg:flex-row gap-6 relative">
         
-        {/* --- MOBILE TOGGLE BAR --- */}
         <div className="lg:hidden flex items-center justify-between mb-4">
              <div className="flex-1">
                  <h1 className={`text-2xl font-bold ${colors.text}`}>Tienda</h1>
@@ -257,7 +237,6 @@ export default function ProductsPage() {
             </button>
         </div>
 
-        {/* --- SIDEBAR --- */}
         <AnimatePresence>
             {sidebarOpen && (
                 <motion.div
@@ -293,7 +272,7 @@ export default function ProductsPage() {
                 </div>
 
                 <div className="space-y-6">
-                    {/* Categories */}
+                    
                     <div>
                         <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Categoría</label>
                         <AdminFormSelect
@@ -305,7 +284,6 @@ export default function ProductsPage() {
                         />
                     </div>
 
-                    {/* Price Range */}
                     <div className="space-y-2">
                         <p className={`font-semibold text-xs uppercase tracking-wide mb-1 ${textTitle}`}>Precio</p>
                         <div className="flex items-center gap-3">
@@ -337,7 +315,6 @@ export default function ProductsPage() {
                         </div>
                     </div>
 
-                    {/* Brand */}
                     <div>
                         <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Marca</label>
                         <AdminFormSelect
@@ -349,7 +326,6 @@ export default function ProductsPage() {
                         />
                     </div>
 
-                    {/* Pet Type */}
                     <div>
                         <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Tipo de Mascota</label>
                         <AdminFormSelect
@@ -361,7 +337,6 @@ export default function ProductsPage() {
                         />
                     </div>
 
-                    {/* Sort */}
                     <div>
                         <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Ordenar por</label>
                         <AdminFormSelect
@@ -389,7 +364,6 @@ export default function ProductsPage() {
             </div>
         </motion.aside>
 
-        {/* --- MAIN CONTENT --- */}
         <div className="flex-1 min-w-0" ref={searchContainerRef}>
           
           <div className="mb-8 space-y-6">
@@ -408,7 +382,7 @@ export default function ProductsPage() {
 
                 <div className="relative w-full max-w-2xl mx-auto">
                     <div className="relative group">
-                        {/* SEARCH INPUT */}
+                        
                         <input
                             type="text"
                             placeholder="Buscar productos..."
@@ -490,7 +464,7 @@ export default function ProductsPage() {
             </AnimatePresence>
 
             <div className="flex items-center gap-3 overflow-x-auto pb-4 pt-1 purple-scrollbar px-1 -mx-4 sm:mx-0 pl-4 sm:pl-0">
-                {/* CATEGORY BUTTONS */}
+
                 {categories.map((cat) => (
                     <button
                         key={cat.id}
@@ -514,7 +488,6 @@ export default function ProductsPage() {
           ) : (
             <>
                 {productos.length > 0 ? (
-                    // MANTENIENDO EL GRID ORIGINAL: 1 col en movil (tarjetas grandes), más cols en desk
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                         <AnimatePresence mode="popLayout">
                             {productos.map((product) => (
@@ -525,7 +498,6 @@ export default function ProductsPage() {
                                     animate={{ opacity: 1, scale: 1 }}
                                     exit={{ opacity: 0, scale: 0.95 }}
                                     transition={{ duration: 0.2 }}
-                                    // Efecto de opacidad si es data vieja (paginación)
                                     className={isPlaceholderData ? 'opacity-50 transition-opacity' : 'opacity-100 transition-opacity'}
                                 >
                                     <ProductCard product={product} onAdd={handleAddToCart} />
@@ -576,7 +548,6 @@ export default function ProductsPage() {
 
         </div>
 
-        {/* --- FLOATING CART --- */}
         <motion.div 
             animate={animateCart ? { scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] } : {}} 
             className="fixed bottom-6 right-6 lg:top-24 lg:right-8 z-50 flex flex-col gap-2"

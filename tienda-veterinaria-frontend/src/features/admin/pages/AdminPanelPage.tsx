@@ -1,9 +1,9 @@
-import  { useState, useEffect } from 'react';
+import  { useState, useEffect, ElementType } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
-    PieChart, Pie, Cell, 
+     Cell, 
 } from 'recharts';
 import { 
     Package, Users, DollarSign, ShoppingBag, TrendingUp, 
@@ -14,41 +14,68 @@ import SkeletonLoader from '@/features/products/components/ProductCardSkeleton';
 import { useThemeStore } from '@/shared';
 import adminService from '../services/adminService';
 import { formatPrice } from '@/utils/format';
+import type { AdminDashboardStatsResponse } from '../types';
 
-export default function AdminPanelPage() {
-  const theme = useThemeStore((state) => state.theme);
+interface ColorClass {
+  bg: string;
+  text: string;
+  bgText: string;
+}
+
+interface StatCardProps {
+  title: string;
+  value: string | number;
+  icon: ElementType;
+  trend?: number;
+  colorClass: ColorClass;
+  subTitle?: string;
+}
+
+interface OrderByStatus {
+  status: string;
+  count: number;
+  total?: number;
+}
+
+interface ProductData {
+  product__nombre: string;
+  total_quantity: number;
+  total_revenue: string | number;
+}
+
+interface SalesByCategory {
+  category: string;
+  total_revenue: number;
+}
+
+export default function AdminPanelPage(): JSX.Element {
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === "dark";
-
-  // Persistent Period Filter
-  const [period, setPeriod] = useState(() => {
+  const [period, setPeriod] = useState<string>(() => {
     return localStorage.getItem('adminDashboardPeriod') || '30d';
   });
   
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
   
-  // Update persistence on change
   useEffect(() => {
     localStorage.setItem('adminDashboardPeriod', period);
   }, [period]);
 
-  // --- REACT QUERY: Dashboard Stats ---
   const { data: stats, isLoading } = useQuery({
     queryKey: ['adminStats', period],
     queryFn: () => adminService.getDashboardStats(period),
     refetchInterval: 30000,
-  });
+  }) as { data?: AdminDashboardStatsResponse; isLoading: boolean };
 
-  // Auto-rotate category highlights every 3 seconds
   useEffect(() => {
-    if (stats?.sales_by_category?.length > 1) {
+    if (stats?.sales_by_category && Array.isArray(stats.sales_by_category) && stats.sales_by_category.length > 1) {
       const interval = setInterval(() => {
-        setActiveIndex((current) => (current + 1) % stats.sales_by_category.length);
+        setActiveIndex((current) => (current + 1) % (stats.sales_by_category?.length || 1));
       }, 3000);
       return () => clearInterval(interval);
     }
   }, [stats?.sales_by_category]);
   
-  // --- GLASS STYLES ---
   const cardStyle = isDark 
     ? "bg-gray-900 border-gray-700/50 shadow-black/20" 
     : "bg-white border-gray-100 shadow-xl shadow-gray-200/50";
@@ -56,8 +83,7 @@ export default function AdminPanelPage() {
   const textTitle = isDark ? "text-white" : "text-gray-900";
   const textMuted = isDark ? "text-gray-400" : "text-gray-600";
 
-  // --- COMPONENTS ---
-  const StatCard = ({ title, value, icon, trend, colorClass, subTitle }) => {
+  const StatCard = ({ title, value, icon, trend, colorClass, subTitle }: StatCardProps): JSX.Element => {
     const IconComponent = icon;
     return (
       <div className={`p-5 sm:p-6 rounded-3xl border flex flex-col justify-between h-40 sm:h-44 relative overflow-hidden transition-all hover:shadow-xl group ${cardStyle}`}>
@@ -99,8 +125,7 @@ export default function AdminPanelPage() {
 
   if (!stats) return <div className="p-10 text-center opacity-60">No se pudieron cargar los datos.</div>;
 
-  // Calculate total orders in period to avoid showing empty status summary
-  const totalOrdersInPeriod = stats.orders_by_status?.reduce((acc, curr) => acc + curr.count, 0) || 0;
+  const totalOrdersInPeriod: number = (stats.orders_by_status as OrderByStatus[] || [])?.reduce((acc, curr) => acc + (curr.count || 0), 0) || 0;
 
   return (
       <section className="w-full space-y-8 animate-fadeIn pb-24">
@@ -139,13 +164,12 @@ export default function AdminPanelPage() {
             </div>
         </div>
 
-        {/* 1. KPIs Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             <StatCard 
                 title="Ingresos" 
                 value={formatPrice(stats.period_sales)} 
                 icon={DollarSign} 
-                trend={stats.trends?.sales_trend}
+                trend={stats.trends?.sales_trend as number | undefined}
                 subTitle={`Últimos ${stats.period_days} días`}
                 colorClass={{ bg: 'bg-green-500/10', text: 'text-green-600 dark:text-green-400', bgText: 'text-green-500' }}
             />
@@ -153,7 +177,7 @@ export default function AdminPanelPage() {
                 title="Pedidos" 
                 value={stats.period_orders} 
                 icon={ShoppingBag} 
-                trend={stats.trends?.items_trend}
+                trend={stats.trends?.items_trend as number | undefined}
                 subTitle="Unidades vendidas"
                 colorClass={{ bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', bgText: 'text-blue-500' }}
             />
@@ -161,7 +185,7 @@ export default function AdminPanelPage() {
                 title="Clientes" 
                 value={stats.active_customers} 
                 icon={Users} 
-                trend={stats.trends?.customers_trend}
+                trend={stats.trends?.customers_trend as number | undefined}
                 subTitle="Activos"
                 colorClass={{ bg: 'bg-orange-500/10', text: 'text-orange-600 dark:text-orange-400', bgText: 'text-orange-500' }}
             />
@@ -175,24 +199,21 @@ export default function AdminPanelPage() {
             />
         </div>
 
-        {/* 2. Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-            
-            {/* Main Chart: Sales Over Time */}
             <div className={`lg:col-span-2 p-6 rounded-3xl border shadow-lg ${cardStyle}`}>
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
                     <div>
                         <h3 className={`text-xl font-bold ${textTitle}`}>Resumen de Ingresos</h3>
                         <p className={`text-xs uppercase tracking-wider font-bold ${textMuted}`}>Evolución en el periodo</p>
                     </div>
-                    <div className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg border ${stats.trends?.sales_trend >= 0 ? (isDark ? 'bg-green-900/20 text-green-300 border-green-800' : 'bg-green-50 text-green-600 border-green-100') : (isDark ? 'bg-red-900/20 text-red-300 border-red-800' : 'bg-red-50 text-red-600 border-red-100')}`}>
-                        <TrendingUp size={14} className={stats.trends?.sales_trend < 0 ? 'rotate-180' : ''} /> {stats.trends?.sales_trend}% Crecimiento
+                    <div className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg border ${((stats.trends?.sales_trend as number | undefined) || 0) >= 0 ? (isDark ? 'bg-green-900/20 text-green-300 border-green-800' : 'bg-green-50 text-green-600 border-green-100') : (isDark ? 'bg-red-900/20 text-red-300 border-red-800' : 'bg-red-50 text-red-600 border-red-100')}`}>
+                        <TrendingUp size={14} className={((stats.trends?.sales_trend as number | undefined) || 0) < 0 ? 'rotate-180' : ''} /> {stats.trends?.sales_trend as number | undefined}% Crecimiento
                     </div>
                 </div>
                 
                 <div className="h-64 sm:h-80 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={stats.chart_data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                        <AreaChart data={(stats.chart_data as unknown as any[]) || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <defs>
                                 <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="#9333ea" stopOpacity={0.4}/>
@@ -240,15 +261,14 @@ export default function AdminPanelPage() {
                 </div>
             </div>
 
-            {/* Side Panel: Top Products */}
             <div className={`p-6 rounded-3xl border shadow-lg flex flex-col ${cardStyle}`}>
                 <h3 className={`text-lg font-bold mb-6 flex items-center gap-2 ${textTitle}`}>
                     <Package size={20} className="text-purple-500" /> Productos Top
                 </h3>
                 
                 <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-4 max-h-80 lg:max-h-none">
-                    {stats.top_products && stats.top_products.length > 0 ? (
-                        stats.top_products.map((prod, index) => (
+                    {stats.top_products && Array.isArray(stats.top_products) && stats.top_products.length > 0 ? (
+                        stats.top_products.map((prod: any, index: number) => (
                             <div key={index} className={`flex items-center gap-4 group p-3 rounded-2xl transition-colors ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}>
                                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shadow-sm ${
                                     index === 0 ? 'bg-yellow-100 text-yellow-700' :
@@ -260,14 +280,14 @@ export default function AdminPanelPage() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <p className={`text-sm font-bold truncate ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                                        {prod.product__nombre}
+                                        {(prod as ProductData).product__nombre}
                                     </p>
                                     <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>
-                                        {prod.total_quantity} ventas
+                                        {(prod as ProductData).total_quantity} ventas
                                     </p>
                                 </div>
                                 <div className={`text-sm font-black ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                                    {formatPrice(prod.total_revenue)}
+                                    {formatPrice((prod as ProductData).total_revenue)}
                                 </div>
                             </div>
                         ))
@@ -285,7 +305,6 @@ export default function AdminPanelPage() {
             </div>
         </div>
 
-        {/* 3. Sales by Category Bar Chart - Auto Rotating */}
         <div className={`p-6 rounded-3xl border shadow-lg ${cardStyle}`}>
             <div className="flex justify-between items-center mb-6">
                 <div>
@@ -331,7 +350,7 @@ export default function AdminPanelPage() {
                                 radius={[0, 20, 20, 0]} 
                                 barSize={14} 
                             >
-                                {stats.sales_by_category.map((entry, index) => (
+                                {(stats.sales_by_category as SalesByCategory[]).map((_entry: any, index: number) => (
                                     <Cell 
                                         key={`cell-${index}`} 
                                         fill={index === activeIndex ? '#8b5cf6' : (isDark ? '#4b5563' : '#f3f4f6')} 
@@ -349,10 +368,9 @@ export default function AdminPanelPage() {
                 )}
             </div>
 
-            {/* Resumen de Estados (Mini List) - Only visible if there are orders in THIS period */}
-            {totalOrdersInPeriod > 0 && stats.orders_by_status?.length > 0 && (
+            {totalOrdersInPeriod > 0 && (stats.orders_by_status as OrderByStatus[] | undefined)?.length && (stats.orders_by_status as OrderByStatus[]).length > 0 && (
                 <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center px-2 animate-in fade-in slide-in-from-bottom-2 duration-1000">
-                    {stats.orders_by_status.map((status, i) => (
+                    {(stats.orders_by_status as OrderByStatus[]).map((status: OrderByStatus, i: number) => (
                         <div key={i} className="text-center group cursor-help" title={`Total bruto: ${formatPrice(status.total)}`}>
                             <p className={`text-[10px] font-bold uppercase tracking-widest ${textMuted}`}>{status.status}</p>
                             <p className={`text-base font-black ${

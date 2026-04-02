@@ -19,7 +19,6 @@ export default function ConfirmModal({  isOpen, onClose, onConfirm, message, tit
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-        {/* Backdrop con Blur intenso */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -28,7 +27,6 @@ export default function ConfirmModal({  isOpen, onClose, onConfirm, message, tit
           onClick={onClose}
         />
 
-        {/* Modal Card */}
         <motion.div
           initial={{ scale: 0.9, opacity: 0, y: 20 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -40,7 +38,7 @@ export default function ConfirmModal({  isOpen, onClose, onConfirm, message, tit
           }`}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Header decorativo opcional */}
+  
           <div className="h-2 bg-gradient-to-r from-red-500 via-purple-500 to-red-500 animate-gradient-x" />
           
           <div className="p-8">

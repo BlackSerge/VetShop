@@ -1,4 +1,3 @@
-// src/hooks/useFeaturedProducts.ts
 import { useState, useEffect, useCallback } from "react";
 import { productService } from "../services/productService";
 import { Product } from "../types";

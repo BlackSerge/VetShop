@@ -11,7 +11,6 @@ export interface ProductFilters {
   sort?: string;
 }
 
-// --- HOOK: LISTA DE PRODUCTOS CON FILTROS ---
 export const useProducts = (filters: ProductFilters, page: number, pageSize: number) => {
   return useQuery({
     queryKey: ['products', filters, page], 
@@ -47,12 +46,11 @@ export const useProducts = (filters: ProductFilters, page: number, pageSize: num
 
       return await productService.getProducts(params.toString());
     },
-    placeholderData: keepPreviousData, // Mantiene los datos anteriores para paginación suave
-    staleTime: 1000 * 60 * 2, // 2 minutos
+    placeholderData: keepPreviousData, 
+    staleTime: 1000 * 60 * 2, 
   });
 };
 
-// --- HOOK: DETALLE DE PRODUCTO ---
 export const useProductDetail = (id: string | number | undefined | null) => {
   return useQuery({
     queryKey: ['product', id],
@@ -65,7 +63,6 @@ export const useProductDetail = (id: string | number | undefined | null) => {
   });
 };
 
-// --- HOOK: CATEGORÍAS ---
 export const useCategories = () => {
   return useQuery({
     queryKey: ['categories'],
@@ -76,7 +73,6 @@ export const useCategories = () => {
   });
 };
 
-// --- HOOK: MARCAS ---
 export const useBrands = () => {
   return useQuery({
     queryKey: ['brands'],

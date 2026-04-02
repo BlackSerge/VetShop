@@ -1,4 +1,3 @@
-// src/services/orderService.ts
 import { api } from '@/shared';
 
 export const orderService = {

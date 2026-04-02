@@ -1,4 +1,3 @@
-// src/hooks/usePaymentIntent.ts
 import { useState, useEffect, useCallback } from "react";
 import { orderService } from "../services/orderService";
 

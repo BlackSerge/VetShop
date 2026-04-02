@@ -13,8 +13,6 @@ const authService = {
     },
 
     logout: async (): Promise<void> => {
-        // Opcional: Llamada al backend si existe endpoint de blacklist
-        // await api.post('/cuentas/logout/');
     },
 
     getProfile: async (): Promise<User> => {

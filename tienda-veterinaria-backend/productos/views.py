@@ -1,10 +1,3 @@
-"""
-productos/views.py
-
-Vistas (controllers) delgadas para el módulo de productos.
-Toda la lógica de negocio está en services.py
-"""
-
 from typing import Optional
 from rest_framework import generics, filters, permissions, serializers, status
 from rest_framework.pagination import PageNumberPagination
@@ -13,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
-from .models import Categoria, Producto, ImagenProducto, Review
+from .models import Categoria, Producto, ImagenProducto
 from .serializers import (
     CategoriaSerializer,
     ProductoSerializer,
@@ -23,12 +16,10 @@ from .serializers import (
 )
 from .services import CategoryService, ProductService, ReviewService, ImageService
 from .exceptions import (
-    ProductServiceError,
     CategoryNotFoundError,
     ProductNotFoundError,
     InvalidPriceError,
     InvalidStockError,
-    InsufficientStockError,
     DuplicateReviewError,
     InvalidRatingError,
     ImageUploadError,
@@ -37,21 +28,12 @@ from .exceptions import (
 )
 from . import selectors
 
-
-# --- Configuración de Paginación ---
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 12
     page_size_query_param = "page_size"
     max_page_size = 100
 
-
-# ========================
-# CATEGORÍA VIEWS
-# ========================
-
 class CategoriaListAPIView(generics.ListAPIView):
-    """Lista categorías activas (público)."""
-
     queryset = Categoria.objects.filter(is_active=True)
     serializer_class = CategoriaSerializer
     permission_classes = [permissions.AllowAny]
@@ -61,8 +43,6 @@ class CategoriaListAPIView(generics.ListAPIView):
 
 
 class CategoriaDetailAPIView(generics.RetrieveAPIView):
-    """Detalle de categoría (público)."""
-
     queryset = Categoria.objects.filter(is_active=True)
     serializer_class = CategoriaSerializer
     permission_classes = [permissions.AllowAny]
@@ -70,8 +50,6 @@ class CategoriaDetailAPIView(generics.RetrieveAPIView):
 
 
 class CategoriaAdminListCreateAPIView(generics.ListCreateAPIView):
-    """Admin: lista y crea categorías."""
-
     permission_classes = [permissions.IsAdminUser]
     serializer_class = CategoriaSerializer
     pagination_class = StandardResultsSetPagination
@@ -109,21 +87,14 @@ class CategoriaAdminListCreateAPIView(generics.ListCreateAPIView):
 class CategoriaAdminRetrieveUpdateDestroyAPIView(
     generics.RetrieveUpdateDestroyAPIView
 ):
-    """Admin: ve, edita y elimina categorías."""
-
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
     permission_classes = [permissions.IsAdminUser]
     lookup_field = "slug"
 
 
-# ========================
-# PRODUCTO VIEWS
-# ========================
 
 class ProductoListAPIView(generics.ListAPIView):
-    """Lista productos públicos con filtros y búsqueda."""
-
     serializer_class = ProductoSerializer
     permission_classes = [permissions.AllowAny]
     pagination_class = StandardResultsSetPagination
@@ -138,7 +109,6 @@ class ProductoListAPIView(generics.ListAPIView):
     ordering_fields = ["nombre", "precio", "created_at", "stock"]
 
     def get_queryset(self):
-        # Extraer parámetros de filtro
         categoria_slug = self.request.query_params.get("categoria")
         is_featured = self.request.query_params.get("featured")
         price_min = self.request.query_params.get("priceMin")
@@ -148,7 +118,6 @@ class ProductoListAPIView(generics.ListAPIView):
         search = self.request.query_params.get("search")
         order_by = self.request.query_params.get("ordering", "-created_at")
 
-        # Convertir parámetros al tipo esperado
         featured_bool = None
         if is_featured == "true":
             featured_bool = True
@@ -165,7 +134,6 @@ class ProductoListAPIView(generics.ListAPIView):
         except ValueError:
             pass
 
-        # Usar selector con todos los filtros
         return selectors.get_filtered_products(
             is_active=True,
             categoria_slug=categoria_slug,
@@ -180,8 +148,6 @@ class ProductoListAPIView(generics.ListAPIView):
 
 
 class ProductoDetailAPIView(generics.RetrieveAPIView):
-    """Detalle de producto (público)."""
-
     serializer_class = ProductoSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = "slug"
@@ -191,7 +157,6 @@ class ProductoDetailAPIView(generics.RetrieveAPIView):
 
 
 class BrandListAPIView(APIView):
-    """Lista todas las marcas únicas."""
 
     permission_classes = [permissions.AllowAny]
 
@@ -207,8 +172,6 @@ class BrandListAPIView(APIView):
 
 
 class ProductoAdminListCreateAPIView(generics.ListCreateAPIView):
-    """Admin: lista y crea productos."""
-
     permission_classes = [permissions.IsAdminUser]
     serializer_class = ProductoCreateUpdateSerializer
     pagination_class = StandardResultsSetPagination
@@ -263,7 +226,6 @@ class ProductoAdminListCreateAPIView(generics.ListCreateAPIView):
 class ProductoAdminRetrieveUpdateDestroyAPIView(
     generics.RetrieveUpdateDestroyAPIView
 ):
-    """Admin: ve, edita y elimina productos."""
 
     queryset = Producto.objects.all()
     permission_classes = [permissions.IsAdminUser]
@@ -310,13 +272,7 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
             )
 
 
-# ========================
-# IMAGEN VIEWS
-# ========================
-
 class ImagenProductoAdminListCreateAPIView(generics.ListCreateAPIView):
-    """Admin: lista y crea (sube) imágenes."""
-
     permission_classes = [permissions.IsAdminUser]
     serializer_class = ImagenProductoAdminSerializer
     parser_classes = [MultiPartParser, FormParser]
@@ -371,8 +327,6 @@ class ImagenProductoAdminListCreateAPIView(generics.ListCreateAPIView):
 class ImagenProductoAdminRetrieveUpdateDestroyAPIView(
     generics.RetrieveUpdateDestroyAPIView
 ):
-    """Admin: ve, edita y elimina imágenes."""
-
     queryset = ImagenProducto.objects.all()
     serializer_class = ImagenProductoAdminSerializer
     permission_classes = [permissions.IsAdminUser]
@@ -406,12 +360,7 @@ class ImagenProductoAdminRetrieveUpdateDestroyAPIView(
             )
 
 
-# ========================
-# REVIEW VIEWS
-# ========================
-
 class CreateReviewAPIView(generics.CreateAPIView):
-    """Crea un review para un producto."""
 
     serializer_class = ReviewSerializer
     permission_classes = [permissions.IsAuthenticated]

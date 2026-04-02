@@ -2,7 +2,6 @@
 import { create } from 'zustand';
 import authService from '../services/authService';
 import { User } from '../types';
-import { Cart } from '../../cart/types';
 import { useCartStore } from '../../cart'; 
 
 interface AuthState {
@@ -11,10 +10,9 @@ interface AuthState {
   isStaff: boolean;
   isLoading: boolean;
   
-  // Acciones
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string, password2: string) => Promise<void>;
-  logout: () => Promise<void>; // <--- OJO: Ahora es Promise porque hace petición async
+  logout: () => Promise<void>; 
   checkAuth: () => void; 
   updateProfileLocal: (user: User) => void;
 }
@@ -79,14 +77,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  // --- LOGOUT MEJORADO CON AUDITORÍA ---
   logout: async () => {
     try {
         await authService.logout(); 
     } catch (e) {
         console.warn("No se pudo registrar el logout en backend (pero cerramos sesión local)", e);
     } finally {
-        // Limpieza local SIEMPRE ocurre, falle o no el backend
         localStorage.removeItem('access_token');
         localStorage.removeItem('refresh_token');
         localStorage.removeItem('user');
@@ -95,7 +91,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         set({ user: null, isAuthenticated: false, isStaff: false });
         
         useCartStore.getState().clearLocalCart(); 
-        useCartStore.getState().fetchCart(); // Obtener nuevo carrito anónimo
+        useCartStore.getState().fetchCart();
     }
   },
 

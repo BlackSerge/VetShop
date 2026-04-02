@@ -1,34 +1,31 @@
-// src/pages/admin/AdminUserDetailPage.jsx
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { 
-    ArrowLeft, User, Mail, Shield, Activity, Clock, MapPin, 
+    ArrowLeft, User, Shield, Clock, MapPin, 
     ShoppingBag, DollarSign, Calendar, Package 
-} from 'lucide-react'; // <--- AÑADIDO: Package icon
+} from 'lucide-react'; 
 import adminService from '../services/adminService';
 import { LoadingSpinner, useThemeStore } from '@/shared';
+import type { AdminUserDetail, Order } from '../types';
 
-export default function AdminUserDetailPage() {
-  const { id } = useParams();
+export default function AdminUserDetailPage(): JSX.Element {
+  const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state: any) => state.theme);
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<AdminUserDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('activity');
-  
-  // --- NUEVO ESTADO PARA PEDIDOS ---
-  const [orders, setOrders] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'activity' | 'orders'>('activity');
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
 
-  // Estilos
   const cardBg = isDark ? "bg-gray-800 border-gray-700 text-white" : "bg-white border-gray-200 text-gray-900";
   const subText = isDark ? "text-gray-400" : "text-gray-500";
   const statCardBg = isDark ? "bg-gray-700" : "bg-blue-50";
 
-  const fetchUser = useCallback(async () => {
+  const fetchUser = useCallback(async (): Promise<void> => {
     try {
       const data = await adminService.getUser(id);
       setUser(data);
@@ -45,22 +42,18 @@ export default function AdminUserDetailPage() {
     fetchUser();
   }, [fetchUser]);
 
-  // --- NUEVA LÓGICA: CARGAR PEDIDOS AL CAMBIAR DE TAB ---
-  const fetchOrders = useCallback(async () => {
-    // Solo cargamos si estamos en la tab 'orders' y no tenemos datos aún
+  const fetchOrders = useCallback(async (): Promise<void> => {
     if (activeTab === 'orders' && orders.length === 0) {
-        setLoadingOrders(true);
-        try {
-            const data = await adminService.getUserOrders(id);
-            // Manejar si viene paginado o array directo
-            const ordersData = data.results || data || [];
-            setOrders(ordersData);
-        } catch (err) {
-            console.error("Error pedidos:", err);
-            // No bloqueamos la UI con toast, solo log
-        } finally {
-            setLoadingOrders(false);
-        }
+      setLoadingOrders(true);
+      try {
+        const data = await adminService.getUserOrders(id);
+        const ordersData = data.results || [];
+        setOrders(ordersData);
+      } catch (err) {
+        console.error("Error fetching orders:", err);
+      } finally {
+        setLoadingOrders(false);
+      }
     }
   }, [activeTab, id, orders.length]);
 
@@ -68,13 +61,11 @@ export default function AdminUserDetailPage() {
     fetchOrders();
   }, [fetchOrders]);
 
-
   if (loading) return <div className="min-h-screen flex justify-center items-center"><LoadingSpinner /></div>;
-  if (!user) return null;
+  if (!user) return <div className="p-6 text-center text-red-500">Error al cargar usuario</div>;
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      {/* Header */}
       <div className="flex items-center mb-8">
         <Link to="/admin-panel/usuarios" className="mr-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
             <ArrowLeft size={24} />
@@ -88,7 +79,6 @@ export default function AdminUserDetailPage() {
         </div>
       </div>
 
-      {/* KPIs / Métricas */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className={`p-6 rounded-xl border shadow-sm flex items-center gap-4 ${cardBg}`}>
               <div className={`p-3 rounded-full ${statCardBg} text-blue-600`}>
@@ -121,7 +111,6 @@ export default function AdminUserDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
-        {/* COLUMNA IZQUIERDA: Perfil */}
         <div className="lg:col-span-1 space-y-6">
             <div className={`p-6 rounded-xl shadow-md border ${cardBg}`}>
                 <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><User size={20}/> Perfil</h2>
@@ -135,7 +124,7 @@ export default function AdminUserDetailPage() {
                         <label className={`text-xs uppercase font-bold ${subText}`}>Rol</label>
                         <p className="flex items-center gap-2">
                             <Shield size={14}/> 
-                            {user.is_superuser ? "Super Admin" : user.is_staff ? "Staff" : "Cliente"}
+                            {user.is_staff ? "Staff" : "Cliente"}
                         </p>
                     </div>
                     <div>
@@ -152,9 +141,8 @@ export default function AdminUserDetailPage() {
             </div>
         </div>
 
-        {/* COLUMNA DERECHA: Pestañas */}
         <div className="lg:col-span-2">
-            {/* Tabs Header */}
+
             <div className="flex gap-4 mb-4 border-b border-gray-200 dark:border-gray-700">
                 <button 
                     onClick={() => setActiveTab('activity')}
@@ -172,7 +160,6 @@ export default function AdminUserDetailPage() {
 
             <div className={`p-6 rounded-xl shadow-md border ${cardBg} min-h-[400px]`}>
                 
-                {/* TAB ACTIVIDAD */}
                 {activeTab === 'activity' && (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
@@ -200,7 +187,7 @@ export default function AdminUserDetailPage() {
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan="4" className="py-12 text-center text-gray-500">No hay actividad registrada.</td>
+                                        <td colSpan={4} className="py-12 text-center text-gray-500">No hay actividad registrada.</td>
                                     </tr>
                                 )}
                             </tbody>
@@ -208,7 +195,6 @@ export default function AdminUserDetailPage() {
                     </div>
                 )}
 
-                {/* --- NUEVA TAB PEDIDOS (IMPLEMENTADA) --- */}
                 {activeTab === 'orders' && (
                     <div className="space-y-4">
                         {loadingOrders ? (
@@ -241,7 +227,6 @@ export default function AdminUserDetailPage() {
                                         </div>
                                     </div>
                                     
-                                    {/* Lista breve de items */}
                                     <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600 text-sm">
                                         <p className={`text-xs uppercase font-bold mb-2 ${subText}`}>Productos:</p>
                                         <ul className="space-y-1">

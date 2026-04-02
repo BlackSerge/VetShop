@@ -1,9 +1,26 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { useThemeStore } from '@/shared';
 import SkeletonLoader from '@/features/products/components/ProductCardSkeleton';
 
-export default function AdminTable({ headers, data, renderRowActions, isLoading }) {
-  const theme = useThemeStore((state) => state.theme);
+interface TableHeader {
+  field: string;
+  label: string;
+}
+
+interface AdminTableProps {
+  headers: TableHeader[];
+  data: Record<string, any>[];
+  renderRowActions?: (row: Record<string, any>) => ReactNode;
+  isLoading?: boolean;
+}
+
+export default function AdminTable({ 
+  headers, 
+  data, 
+  renderRowActions, 
+  isLoading = false 
+}: AdminTableProps): JSX.Element {
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
   const tableContainerClass = isDark 
     ? 'bg-gray-900 border-gray-700 shadow-xl shadow-black/20' 
@@ -56,11 +73,11 @@ export default function AdminTable({ headers, data, renderRowActions, isLoading 
                     {headerConfig.label || headerConfig.field}
                   </th>
                 ))}
-                {renderRowActions && (
+                {renderRowActions ? (
                   <th scope="col" className="px-6 py-5 text-right text-xs font-black uppercase tracking-wider whitespace-nowrap last:pr-8">
                     Acciones
                   </th>
-                )}
+                ) : null}
               </tr>
             </thead>
             <tbody className={`divide-y ${dividerColor} ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
@@ -94,11 +111,11 @@ export default function AdminTable({ headers, data, renderRowActions, isLoading 
                       </td>
                     );
                   })}
-                  {renderRowActions && (
+                  {renderRowActions ? (
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2 last:pr-8">
                       {renderRowActions(row)}
                     </td>
-                  )}
+                  ) : null}
                 </tr>
               ))}
             </tbody>

@@ -13,7 +13,6 @@ export default function NotFoundPage() {
         <title>Página no encontrada | VetShop</title>
       </Helmet>
       
-      {/* Ilustración */}
       <div className="text-9xl mb-6 animate-bounce">
         🐶❓
       </div>

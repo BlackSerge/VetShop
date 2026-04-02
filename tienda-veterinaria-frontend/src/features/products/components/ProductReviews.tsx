@@ -1,4 +1,3 @@
-// src/components/ProductReviews.tsx
 import { useProductReview } from '../hooks/useProductReview';
 import { Star } from 'lucide-react';
 import { useAuthStore } from '@/features/auth';
@@ -17,7 +16,6 @@ export default function ProductReviews({ productId, reviews = [], onReviewAdded 
     submitReview();
   };
 
-  // Estilos
   const cardBg = isDark ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200";
   const textTitle = isDark ? "text-white" : "text-gray-900";
   const inputBg = isDark ? "bg-gray-900 border-gray-600 text-white focus:border-purple-500" : "bg-white border-gray-300 text-gray-900 focus:border-purple-500";
@@ -27,7 +25,6 @@ export default function ProductReviews({ productId, reviews = [], onReviewAdded 
     <div className={`mt-12 p-6 md:p-8 rounded-2xl border shadow-sm ${cardBg}`}>
       <div className="flex items-center justify-between mb-8">
         <h3 className={`text-2xl font-bold ${textTitle}`}>Opiniones ({reviews.length})</h3>
-        {/* Promedio visual rápido */}
         {reviews.length > 0 && (
             <div className="flex items-center gap-1 text-yellow-500 font-bold bg-yellow-500/10 px-3 py-1 rounded-full">
                 <Star size={16} fill="currentColor" />
@@ -38,7 +35,6 @@ export default function ProductReviews({ productId, reviews = [], onReviewAdded 
         )}
       </div>
 
-      {/* LISTA DE RESEÑAS */}
       <div className="space-y-6 mb-10 max-h-96 overflow-y-auto custom-scrollbar pr-2">
         {reviews.length === 0 ? (
             <div className="text-center py-8 opacity-60">
@@ -70,7 +66,6 @@ export default function ProductReviews({ productId, reviews = [], onReviewAdded 
         )}
       </div>
 
-      {/* FORMULARIO */}
       {isAuthenticated ? (
           <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-700/30 border-gray-600' : 'bg-gray-50 border-gray-100'}`}>
               <h4 className={`text-lg font-bold mb-4 ${textTitle}`}>Escribir una reseña</h4>

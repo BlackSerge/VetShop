@@ -6,8 +6,6 @@ import authService from '../services/authService';
 import { LoadingSpinner } from '@/shared';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
-
-// ZUSTAND
 import { useAuthStore } from '../store/useAuthStore';
 import { useThemeStore } from '@/shared';
 
@@ -20,21 +18,14 @@ export default function ChangePasswordPage() {
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // --- STYLES ---
   const isDark = theme === 'dark';
-  
-  // Glassmorphism Card
   const glassCard = isDark 
     ? "bg-gray-900/60 border-gray-700/50 shadow-black/40 backdrop-blur-xl" 
     : "bg-white/70 border-white/50 shadow-purple-200/50 backdrop-blur-xl";
-
-  // Inputs Style (Consistent with Login/Register)
   const inputContainerClass = isDark 
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/60 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
-    
   const inputTextClass = isDark ? "text-white placeholder-gray-500" : "text-gray-900 placeholder-gray-400";
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -85,7 +76,6 @@ export default function ChangePasswordPage() {
         <title>Cambiar Contraseña | VetShop</title>
       </Helmet>
       
-      {/* --- BACKGROUNDS --- */}
       <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-purple-50 to-indigo-100 z-0"></div>
       <div className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-slate-800 to-gray-900 z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
 
@@ -108,7 +98,6 @@ export default function ChangePasswordPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Old Password */}
             <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                 <Lock className={`w-5 h-5 flex-shrink-0 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                 <div className="flex-1 min-w-0">
@@ -125,8 +114,6 @@ export default function ChangePasswordPage() {
             </div>
 
             <div className="border-t border-gray-200 dark:border-gray-700 my-2 opacity-50"></div>
-
-            {/* New Password */}
             <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                 <Lock className={`w-5 h-5 flex-shrink-0 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                 <div className="flex-1 min-w-0">
@@ -142,7 +129,6 @@ export default function ChangePasswordPage() {
                 </div>
             </div>
 
-            {/* Confirm New Password */}
             <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                 <Lock className={`w-5 h-5 flex-shrink-0 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                 <div className="flex-1 min-w-0">

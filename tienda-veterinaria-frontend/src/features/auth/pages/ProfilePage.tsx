@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { 
-    User, Mail, Save, Key, Package, Calendar, ChevronRight, 
+    User, Mail, Save, Key, Package, Calendar,
     Trash2, AlertTriangle, ShoppingBag, ChevronDown 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -31,11 +31,8 @@ export default function ProfilePage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  
-  // Modal Eliminar Cuenta
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  // --- LOGIC ---
   useEffect(() => {
     if (user) {
       setProfileData({
@@ -108,15 +105,10 @@ export default function ProfilePage() {
       }
   };
 
-  // --- STYLES ---
   const isDark = theme === 'dark';
-
-  // Glassmorphism Container
   const glassContainer = isDark 
     ? "bg-gray-900/60 border-gray-700/50 shadow-black/40" 
     : "bg-white/80 border-white/50 shadow-purple-200/50";
-
-  // Input Styles (Matching Login Page)
   const inputContainerClass = isDark 
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/60 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
@@ -132,7 +124,6 @@ export default function ProfilePage() {
             <title>Mi Perfil | VetShop</title>
         </Helmet>
       
-      {/* Backgrounds */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 z-0"></div>
       <div className={`absolute inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
 
@@ -144,8 +135,6 @@ export default function ProfilePage() {
       >
         
         <div className={`rounded-3xl border overflow-hidden backdrop-blur-xl ${glassContainer}`}>
-            
-            {/* HEADER PERFIL */}
             <div className={`p-8 flex flex-col md:flex-row items-center gap-6 border-b transition-colors duration-500 ${isDark ? 'border-gray-700' : 'border-gray-100'}`}>
                 <div className="relative group">
                     <div className="w-28 h-28 bg-gradient-to-br from-purple-600 to-indigo-600 text-white rounded-full flex items-center justify-center text-4xl font-bold uppercase shadow-xl ring-4 ring-white/20 dark:ring-black/20 transform transition-transform group-hover:scale-105">
@@ -172,10 +161,8 @@ export default function ProfilePage() {
                 </div>
             </div>
 
-            {/* CUERPO DE LA TARJETA */}
             <div className="p-6 md:p-8">
-                
-                {/* Tabs Modernas */}
+
                 <div className={`flex p-1 rounded-xl mb-8 max-w-md mx-auto md:mx-0 ${isDark ? 'bg-gray-800/50' : 'bg-white border border-gray-200 shadow-sm'}`}>
                     <button 
                         onClick={() => setActiveTab('profile')} 
@@ -200,7 +187,6 @@ export default function ProfilePage() {
                 </div>
 
                 <AnimatePresence mode="wait">
-                    {/* CONTENIDO TAB PERFIL */}
                     {activeTab === 'profile' && (
                         <motion.div 
                             key="profile"
@@ -211,7 +197,7 @@ export default function ProfilePage() {
                         >
                             <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl mx-auto">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    {/* Nombre */}
+                
                                     <div className={`flex items-center gap-4 px-4 py-3 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                                         <User className={`w-5 h-5 ${isDark ? "text-gray-400" : "text-gray-400"}`} />
                                         <div className="flex-1">
@@ -226,7 +212,7 @@ export default function ProfilePage() {
                                             />
                                         </div>
                                     </div>
-                                    {/* Apellido */}
+
                                     <div className={`flex items-center gap-4 px-4 py-3 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                                         <User className={`w-5 h-5 ${isDark ? "text-gray-400" : "text-gray-400"}`} />
                                         <div className="flex-1">
@@ -243,7 +229,6 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
-                                {/* Email */}
                                 <div className={`flex items-center gap-4 px-4 py-3 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                                     <Mail className={`w-5 h-5 ${isDark ? "text-gray-400" : "text-gray-400"}`} />
                                     <div className="flex-1">
@@ -277,7 +262,6 @@ export default function ProfilePage() {
                                 </div>
                             </form>
 
-                            {/* --- ZONA DE PELIGRO --- */}
                             <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
                                 <h3 className={`text-sm font-bold uppercase tracking-widest mb-4 flex items-center gap-2 ${isDark ? "text-red-400" : "text-red-600"}`}>
                                     <AlertTriangle size={16} /> Zona de Peligro
@@ -297,7 +281,6 @@ export default function ProfilePage() {
                         </motion.div>
                     )}
 
-                    {/* CONTENIDO TAB PEDIDOS */}
                     {activeTab === 'orders' && (
                         <motion.div 
                             key="orders"

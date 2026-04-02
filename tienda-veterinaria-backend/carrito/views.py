@@ -1,9 +1,3 @@
-"""
-carrito/views.py
-
-Vistas (controllers) delgadas para el módulo de carrito.
-Toda la lógica de negocio está en services.py
-"""
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -19,16 +13,16 @@ from .exceptions import (
     InsufficientStockError,
     ProductNotFoundError,
     EmptyCartError,
-    InvalidSessionKeyError,
-)
-from . import selectors
 
-# Nombre de cabecera HTTP para session_key del carrito anónimo
+)
+
+
+
 CART_SESSION_KEY_HEADER = "X-Cart-Session"
 
 
 class CartView(APIView):
-    """API para gestionar carritos de compras (autenticados y anónimos)."""
+    
 
     permission_classes = [permissions.AllowAny]
     serializer_class = CartSerializer
@@ -40,25 +34,25 @@ class CartView(APIView):
 
 
     def _get_cart_from_request(self, request):
-        """Obtiene carrito del usuario autenticado o por session_key."""
+       
         return CartService.get_cart(
             user=request.user,
             session_key=request.headers.get(CART_SESSION_KEY_HEADER),
         )
 
     def _set_cart_session_header(self, response, cart_session_key):
-        """Añade session_key a headers de respuesta si es carrito anónimo."""
+       
         if cart_session_key:
             response[CART_SESSION_KEY_HEADER] = str(cart_session_key)
 
     @extend_schema(responses={200: CartSerializer, 201: CartSerializer})
     def get(self, request, *args, **kwargs):
-        """Recupera el carrito actual o crea uno anónimo."""
+ 
         try:
             cart = self._get_cart_from_request(request)
 
             if not cart:
-                # Crear carrito anónimo si no existe
+               
                 cart = CartService.create_anonymous_cart()
                 response_status = status.HTTP_201_CREATED
             else:
@@ -86,7 +80,7 @@ class CartView(APIView):
     )
 
     def post(self, request, *args, **kwargs):
-        """Añade un producto al carrito."""
+      
         product_id = request.data.get("product_id")
         quantity = request.data.get("quantity")
 
@@ -97,15 +91,14 @@ class CartView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Obtener o crear carrito
+       
             cart = self._get_cart_from_request(request)
             if not cart:
                 cart = CartService.create_anonymous_cart()
 
-            # Añadir producto al carrito
+            
             CartService.add_product_to_cart(cart.id, product_id, quantity)
 
-            # Devolver carrito actualizado
             cart.refresh_from_db()
             serializer = CartSerializer(cart, context={"request": request})
             response = Response(serializer.data, status=status.HTTP_200_OK)
@@ -147,7 +140,7 @@ class CartView(APIView):
     )
 
     def put(self, request, *args, **kwargs):
-        """Actualiza la cantidad de un ítem en el carrito."""
+     
         item_id = request.data.get("item_id")
         quantity = request.data.get("quantity")
 
@@ -158,7 +151,6 @@ class CartView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Obtener carrito
             cart = self._get_cart_from_request(request)
             if not cart:
                 response = Response(
@@ -167,10 +159,8 @@ class CartView(APIView):
                 )
                 return response
 
-            # Actualizar cantidad del ítem
             CartService.update_cart_item(cart.id, item_id, quantity)
 
-            # Devolver carrito actualizado
             cart.refresh_from_db()
             serializer = CartSerializer(cart, context={"request": request})
             response = Response(serializer.data, status=status.HTTP_200_OK)
@@ -211,9 +201,9 @@ class CartView(APIView):
 
     @extend_schema(responses={200: CartSerializer})
     def delete(self, request, item_id=None, *args, **kwargs):
-        """Elimina un ítem del carrito o vacía todo el carrito."""
+        
         try:
-            # Obtener carrito
+         
             cart = self._get_cart_from_request(request)
             if not cart:
                 response = Response(
@@ -223,13 +213,12 @@ class CartView(APIView):
                 return response
 
             if item_id:
-                # Eliminar un ítem específico
+               
                 CartService.remove_item_from_cart(cart.id, item_id)
             else:
-                # Vaciar todo el carrito
+   
                 CartService.clear_cart(cart.id)
 
-            # Devolver carrito actualizado
             cart.refresh_from_db()
             serializer = CartSerializer(cart, context={"request": request})
             response = Response(serializer.data, status=status.HTTP_200_OK)

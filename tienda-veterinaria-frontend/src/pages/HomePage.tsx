@@ -1,12 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Truck, ShieldCheck, HeartHandshake, AlertTriangle, ChevronDown } from "lucide-react";
+import { ArrowRight, Truck, ShieldCheck, HeartHandshake, AlertTriangle } from "lucide-react";
 import { useThemeStore, LoadingSpinner } from "../shared";
 import { useCartStore } from "../features/cart";
 import { useFeaturedProducts, ProductCard, Product } from "../features/products";
 import { Helmet } from 'react-helmet-async';
 
-// --- Components ---
 interface FeatureCardProps {
     icon: React.ReactNode;
     title: string;
@@ -32,7 +31,6 @@ export default function Home() {
 
   const { featuredProducts, loading, error, fetchFeatured } = useFeaturedProducts();
 
-  // --- VARIABLES DE DISEÑO ---
   const gradientLight = "bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600";
   const gradientDark = "bg-gradient-to-r from-indigo-950 via-purple-950 to-slate-900";
   const productsSectionClass = isDark ? "bg-gray-900" : "bg-white";
@@ -40,7 +38,7 @@ export default function Home() {
   
   const ctaBtnBg = "bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold shadow-xl shadow-yellow-400/20";
 
-  const MY_PHONE_NUMBER = "5358430189";
+  const MY_PHONE_NUMBER = import.meta.env.VITE_WHATSAPP_PHONE || "5358430189";
   const homeMessage = "Hola, tengo una consulta sobre la tienda VetShop.";
   const homeWhatsappUrl = `https://wa.me/${MY_PHONE_NUMBER}?text=${encodeURIComponent(homeMessage)}`;
 
@@ -69,8 +67,7 @@ export default function Home() {
           animation-play-state: paused;
         }
       `}</style>
-      
-      {/* 1. HERO SUPERIOR - SIGNIFICANTLY REDUCED HEIGHT */}
+ 
       <section id="home" className="relative text-center py-10 md:py-20 text-white overflow-hidden">
          <div className={`absolute inset-0 ${gradientLight} z-0`}></div>
          <div className={`absolute inset-0 ${gradientDark} z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
@@ -93,7 +90,6 @@ export default function Home() {
          </div>
       </section>
 
-      {/* 2. CARRUSEL PRODUCTOS */}
       <section className={`py-10 md:py-20 ${productsSectionClass} overflow-hidden transition-colors duration-500`}>
           <div className="container mx-auto px-6 mb-6 text-center">
               <h2 className={`text-2xl md:text-5xl font-bold ${textTitle} mb-1`}>Destacados</h2>
@@ -141,7 +137,6 @@ export default function Home() {
           </div>
       </section>
 
-      {/* 3. CARACTERÍSTICAS */}
       <section className="relative text-white py-16 md:py-24 overflow-hidden">
         <div className={`absolute inset-0 ${gradientLight} z-0`}></div>
         <div className={`absolute inset-0 ${gradientDark} z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
@@ -178,7 +173,6 @@ export default function Home() {
         </div>
       </section>
       
-      {/* WhatsApp */}
       <a 
         href={homeWhatsappUrl} 
         target="_blank" 

@@ -11,10 +11,9 @@ export default defineConfig({
     },
   },
 
-  // CONFIGURACIÓN DEL SERVIDOR (ESTO ES LO QUE FALTA)
   server: {
-    host: true, // Permite acceso por IP
-    allowedHosts: true, // Permite todos los hosts (incluido ngrok)
+    host: true, 
+    allowedHosts: true, 
   },
 
   test: {

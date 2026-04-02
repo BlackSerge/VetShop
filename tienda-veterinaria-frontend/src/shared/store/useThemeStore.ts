@@ -9,11 +9,11 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: 'light', // Valor inicial por defecto
+      theme: 'light', 
       toggleTheme: () =>
         set((state) => {
           const newTheme = state.theme === 'light' ? 'dark' : 'light';
-          // Actualizar el DOM directamente para Tailwind
+          
           if (newTheme === 'dark') {
             document.documentElement.classList.add('dark');
           } else {
@@ -25,7 +25,7 @@ export const useThemeStore = create<ThemeState>()(
     {
       name: 'theme-storage', // Nombre en localStorage
       onRehydrateStorage: () => (state) => {
-         // Al recargar la página, asegurarnos de que la clase del HTML coincida
+
          if (state?.theme === 'dark') {
              document.documentElement.classList.add('dark');
          } else {

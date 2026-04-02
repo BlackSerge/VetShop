@@ -1,4 +1,3 @@
-// src/hooks/useProductReview.ts
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { productService } from '../services/productService';

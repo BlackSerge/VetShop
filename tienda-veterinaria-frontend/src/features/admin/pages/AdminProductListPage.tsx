@@ -1,60 +1,62 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Edit, Trash2, Plus, Image as ImageIcon, Search, Filter } from 'lucide-react';
+import { Edit, Trash2, Plus, Image as ImageIcon, Search, Settings } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useThemeStore } from '@/shared';
 import adminService from '../services/adminService';
 import AdminTable from '../components/AdminTable';
 import { ConfirmModal } from '@/shared';
+import type { ProductoCreateUpdate, SelectOption, Categoria } from '../types';
 
-export default function AdminProductListPage() {
-  const [products, setProducts] = useState([]);
+interface ProductWithDisplay extends ProductoCreateUpdate {
+  categoria_display_name?: string;
+  precio_formateado?: string;
+  nombre_text?: string; 
+}
+
+export default function AdminProductListPage(): JSX.Element {
+  const [products, setProducts] = useState<ProductWithDisplay[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  
+  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState(null);
-
-  // Filtros y Paginación
+  const [productToDelete, setProductToDelete] = useState<ProductWithDisplay | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
-  const [categoriesOptions, setCategoriesOptions] = useState([]);
+  const [categoriesOptions, setCategoriesOptions] = useState<SelectOption[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [productsCount, setProductsCount] = useState(0);
   
   const PAGE_SIZE = 12;
 
-  const theme = useThemeStore((state) => state.theme);
+  const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 
   const btnAction = isDark ? "bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600" : "bg-white hover:bg-gray-50 text-gray-600 border border-gray-200";
 
-  const fetchProducts = useCallback(async () => {
+  const fetchProducts = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
       const params = {
         page: currentPage,
         page_size: PAGE_SIZE,
-        search: searchQuery,
+        search: searchQuery || undefined,
         categoria: filterCategory === '' ? undefined : filterCategory,
       };
 
       const data = await adminService.getProducts(params);
       
-      let productsArray = [];
+      let productsArray: ProductWithDisplay[] = [];
       let totalCount = 0;
 
       if (data.results && Array.isArray(data.results)) {
         productsArray = data.results;
-        totalCount = data.count;
-        setTotalPages(Math.ceil(data.count / PAGE_SIZE));
+        totalCount = data.count || 0;
+        setTotalPages(Math.ceil((data.count || 0) / PAGE_SIZE));
       } else if (Array.isArray(data)) {
         productsArray = data;
         totalCount = data.length;
         setTotalPages(1);
-      } else {
-        productsArray = [];
       }
 
       setProducts(productsArray);
@@ -74,15 +76,15 @@ export default function AdminProductListPage() {
   }, [fetchProducts]);
 
   useEffect(() => {
-    const fetchCategoriesOptions = async () => {
+    const fetchCategoriesOptions = async (): Promise<void> => {
       try {
         const response = await adminService.getCategories();
-        const categoriesData = response.results || response.data || response; 
-        const list = Array.isArray(categoriesData) ? categoriesData : [];
-        setCategoriesOptions([
+        const categoriesData = response.results || [];
+        const options: SelectOption[] = [
           { value: '', label: 'Todas las categorías' },
-          ...list.map(cat => ({ value: cat.slug, label: cat.nombre }))
-        ]);
+          ...categoriesData.map((cat: Categoria) => ({ value: cat.slug || '', label: cat.nombre }))
+        ];
+        setCategoriesOptions(options);
       } catch (err) {
         console.error("Error fetching categories:", err);
       }
@@ -90,13 +92,13 @@ export default function AdminProductListPage() {
     fetchCategoriesOptions();
   }, []);
 
-  const handleDeleteClick = (product) => {
+  const handleDeleteClick = (product: ProductWithDisplay): void => {
     setProductToDelete(product);
     setIsModalOpen(true);
   };
 
-  const confirmDelete = async () => {
-    if (!productToDelete) return;
+  const confirmDelete = async (): Promise<void> => {
+    if (!productToDelete?.slug) return;
     try {
       await adminService.deleteProduct(productToDelete.slug);
       toast.success(`Producto eliminado correctamente.`);
@@ -110,7 +112,7 @@ export default function AdminProductListPage() {
     }
   };
 
-  const handlePageChange = (newPage) => {
+  const handlePageChange = (newPage: number): void => {
     if (newPage >= 1 && newPage <= totalPages) {
       setCurrentPage(newPage);
     }
@@ -125,7 +127,8 @@ export default function AdminProductListPage() {
     { field: 'is_active', label: 'Estado' },
   ];
 
-  const renderProductActions = (product) => {
+  const renderProductActions = (row: Record<string, any>): JSX.Element => {
+    const product = row as ProductWithDisplay;
     const editLink = `/admin-panel/productos/edit/${product.slug}`;
     const imagesLink = `/admin-panel/productos/${product.slug}/imagenes`;
 
@@ -159,7 +162,6 @@ export default function AdminProductListPage() {
   return (
     <div className="w-full pb-32 animate-fadeIn">
       
-      {/* Header Mobile-First */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
           <div>
             <h1 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-gray-900'}`}>Productos</h1>
@@ -177,7 +179,6 @@ export default function AdminProductListPage() {
 
       {error && <div className="p-4 mb-6 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl">{error}</div>}
 
-      {/* Filters Bar - Fixed Colors */}
       <div className={`p-2 rounded-3xl mb-8 border flex flex-col md:flex-row gap-3 shadow-sm ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'}`}>
           <div className={`flex-1 flex items-center gap-3 p-2 rounded-2xl border transition-all focus-within:ring-2 focus-within:ring-purple-500/20 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-50 shadow-inner'}`}>
               <Search className="text-gray-400 ml-2" size={18} />
@@ -191,7 +192,7 @@ export default function AdminProductListPage() {
           </div>
           
           <div className={`relative md:w-72 flex items-center gap-2 p-2 rounded-2xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-50 shadow-inner'}`}>
-              <Filter className="text-gray-400 ml-2" size={18} />
+              <Settings className="text-gray-400 ml-2" size={18} />
               <select
                   value={filterCategory}
                   onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
@@ -209,32 +210,41 @@ export default function AdminProductListPage() {
 
       <AdminTable
         headers={productHeaders}
-        data={products.map(prod => ({
+        data={products.map(prod => {
+          const precioOferta = prod.precio_oferta ? parseFloat(String(prod.precio_oferta)) : null;
+          const precio = parseFloat(String(prod.precio));
+          const stock = prod.stock || 0;
+          
+          return {
             id: prod.id,
             nombre: (
                 <div className="font-medium">{prod.nombre}</div>
             ),
-            nombre_text: prod.nombre, // <--- Texto plano para el modal
+            nombre_text: prod.nombre,
             categoria_display_name: (
                 <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wide border ${isDark ? 'bg-gray-800 border-gray-600 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-600'}`}>
-                    {prod.categoria_info?.nombre || '—'}
+                    {(prod as any).categoria_info?.nombre || '—'}
                 </span>
             ),
-            precio_formateado: <span className="font-mono font-bold text-purple-500">{`$${(parseFloat(prod.precio_oferta) || parseFloat(prod.precio)).toFixed(2)}`}</span>,
+            precio_formateado: (
+              <span className="font-mono font-bold text-purple-500">
+                ${(precioOferta || precio).toFixed(2)}
+              </span>
+            ),
             stock: (
-                <span className={`font-bold ${prod.stock < 5 ? 'text-red-500' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                    {prod.stock || 0}
+                <span className={`font-bold ${stock < 5 ? 'text-red-500' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                    {stock}
                 </span>
             ),
             is_active: prod.is_active, 
             is_featured: prod.is_featured,
             slug: prod.slug
-        }))}
+          };
+        })}
         renderRowActions={renderProductActions}
         isLoading={loading}
       />
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex justify-center items-center mt-8 gap-3">
           <button

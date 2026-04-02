@@ -1,4 +1,3 @@
-# productos/models.py
 from django.db import models
 from django.utils.text import slugify
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -6,7 +5,6 @@ from django.conf import settings
 from decimal import Decimal
 
 
-# Modelo para Categorías de Productos
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100, unique=True, verbose_name="Nombre de la Categoría")
     slug = models.SlugField(max_length=100, unique=True, blank=True, verbose_name="Slug de la Categoría")
@@ -36,8 +34,6 @@ class Categoria(models.Model):
     
 
 
-
-
 PET_TYPE_CHOICES = [
     ('perro', 'Perro'),
     ('gato', 'Gato'),
@@ -48,7 +44,6 @@ PET_TYPE_CHOICES = [
 ]
 
 
-# Modelo para Productos
 class Producto(models.Model):
     nombre = models.CharField(max_length=255, verbose_name="Nombre del Producto")
     slug = models.SlugField(max_length=255, unique=True, blank=True, verbose_name="Slug del Producto")
@@ -66,7 +61,7 @@ class Producto(models.Model):
     marca = models.CharField(max_length=100, blank=True, null=True, verbose_name="Marca")
     tipo_mascota = models.CharField(
         max_length=50,
-        choices=PET_TYPE_CHOICES, # Usa las opciones definidas
+        choices=PET_TYPE_CHOICES, 
         blank=True,
         null=True,
         verbose_name="Tipo de Mascota")
@@ -104,15 +99,11 @@ class Producto(models.Model):
         return self.reviews.count()
 
 
-
-# Modelo para Imágenes de Productos (Solo el Admin las gestionará)
-# models.py
 from django.db import models
 from cloudinary.models import CloudinaryField
 
 class ImagenProducto(models.Model):
     producto = models.ForeignKey(Producto, related_name='imagenes', on_delete=models.CASCADE)
-    # CloudinaryField en vez de ImageField
     imagen = CloudinaryField('imagen', blank=True, null=True)
     alt_text = models.CharField(max_length=255, blank=True)
     is_feature = models.BooleanField(default=False)

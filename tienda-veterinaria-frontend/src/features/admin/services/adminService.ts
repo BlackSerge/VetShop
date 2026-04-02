@@ -1,7 +1,7 @@
 import { api } from '@/shared';
 
 const adminService = {
-    // --- CATEGORÍAS ---
+
     getCategories: async () => {
         const response = await api.get('/productos/admin/categorias/');
         return response.data;
@@ -23,7 +23,6 @@ const adminService = {
         return true;
     },
 
-    // --- PRODUCTOS ---
     getProducts: async (params: Record<string, any> = {}) => {
         const cleanParams: Record<string, any> = {};
         Object.keys(params).forEach(key => {
@@ -53,7 +52,6 @@ const adminService = {
         return true;
     },
 
-    // --- IMÁGENES DE PRODUCTO ---
     getProductImages: async (productSlug: string) => {
         const response = await api.get(`/productos/admin/imagenes/?product_slug=${productSlug}`); 
         return response.data;
@@ -71,7 +69,7 @@ const adminService = {
         return true;
     },
 
-    // --- USUARIOS ---
+
     getUsers: async (params: Record<string, any> = {}) => {
         const cleanParams: Record<string, any> = {};
         Object.keys(params).forEach(key => {
@@ -99,7 +97,7 @@ const adminService = {
         return true;
     },
 
-    // --- PEDIDOS ---
+
     getUserOrders: async (userId: number | string | undefined) => {
         const response = await api.get(`/pedidos/admin/orders/?user=${userId}`);
         return response.data;

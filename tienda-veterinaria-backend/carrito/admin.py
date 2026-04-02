@@ -1,13 +1,12 @@
 
-# carrito/admin.py
 from django.contrib import admin
 from .models import Cart, CartItem
 
 class CartItemInline(admin.TabularInline):
     model = CartItem
-    extra = 0 # No mostrar ítems vacíos por defecto
+    extra = 0 
     fields = ['product', 'quantity', 'price']
-    readonly_fields = ['price'] # El precio se guarda automáticamente
+    readonly_fields = ['price'] 
 
 @admin.register(Cart)
 class CartAdmin(admin.ModelAdmin):

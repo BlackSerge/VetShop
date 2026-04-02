@@ -1,10 +1,3 @@
-"""
-productos/test_services.py
-
-Tests unitarios e integración para la capa de servicios de productos.
-Sigue el patrón de pytest + Django.
-"""
-
 import pytest
 from decimal import Decimal
 from django.test import TestCase
@@ -22,30 +15,28 @@ from .exceptions import (
     DuplicateReviewError,
     InvalidRatingError,
     DuplicateCategoryError,
-    DuplicateProductError,
 )
-from . import selectors
+
 
 User = get_user_model()
 
 
 @pytest.mark.django_db
 class TestCategoryService:
-    """Tests para CategoryService."""
 
     def test_create_category_success(self):
-        """Crear categoría válida."""
+       
         category = CategoryService.create_category(
             nombre="Alimentos Perros",
             descripcion="Alimentos de calidad para perros",
-            slug=None,  # Se genera automáticamente
+            slug=None,  
         )
         assert category.id is not None
         assert category.nombre == "Alimentos Perros"
         assert category.slug == "alimentos-perros"
 
     def test_create_category_duplicate_error(self):
-        """Crear categoría con nombre duplicado."""
+      
         Categoria.objects.create(
             nombre="Accesorios",
             descripcion="",
@@ -60,7 +51,7 @@ class TestCategoryService:
             )
 
     def test_update_category_success(self):
-        """Actualizar categoría válida."""
+        
         category = Categoria.objects.create(
             nombre="Original", 
             descripcion="", 
@@ -77,7 +68,7 @@ class TestCategoryService:
         assert updated.descripcion == "Nueva descripción"
 
     def test_update_category_not_found(self):
-        """Actualizar categoría inexistente."""
+        
         with pytest.raises(CategoryNotFoundError):
             CategoryService.update_category(
                 category_id=999,
@@ -87,41 +78,40 @@ class TestCategoryService:
 
 @pytest.mark.django_db
 class TestProductService:
-    """Tests para ProductService."""
-
+   
     @pytest.fixture(autouse=True)
     def setup(self):
-        """Setup para cada test."""
+      
         self.category = Categoria.objects.create(
             nombre="Alimentos",
             slug="alimentos"
         )
 
     def test_validate_price_success(self):
-        """Validación de precio correcta."""
-        ProductService.validate_price(Decimal("99.99"))  # No lanza excepción
+        
+        ProductService.validate_price(Decimal("99.99"))  
 
     def test_validate_price_negative(self):
-        """Validación rechaza precio negativo."""
+   
         with pytest.raises(InvalidPriceError):
             ProductService.validate_price(Decimal("-10.00"))
 
     def test_validate_price_zero(self):
-        """Validación rechaza precio cero."""
+    
         with pytest.raises(InvalidPriceError):
             ProductService.validate_price(Decimal("0"))
 
     def test_validate_stock_success(self):
-        """Validación de stock correcta."""
-        ProductService.validate_stock(100)  # No lanza excepción
+        
+        ProductService.validate_stock(100)  
 
     def test_validate_stock_negative(self):
-        """Validación rechaza stock negativo."""
+   
         with pytest.raises(InvalidStockError):
             ProductService.validate_stock(-5)
 
     def test_create_product_success(self):
-        """Crear producto válido."""
+        
         product = ProductService.create_product(
             nombre="Producto Test",
             precio=Decimal("50.00"),
@@ -142,7 +132,6 @@ class TestProductService:
         assert product.marca == "MarcaTest"
 
     def test_create_product_invalid_price(self):
-        """Crear producto con precio negativo."""
         with pytest.raises(InvalidPriceError):
             ProductService.create_product(
                 nombre="Producto Test",
@@ -158,7 +147,7 @@ class TestProductService:
             )
 
     def test_create_product_invalid_stock(self):
-        """Crear producto con stock negativo."""
+   
         with pytest.raises(InvalidStockError):
             ProductService.create_product(
                 nombre="Producto Test",
@@ -174,12 +163,12 @@ class TestProductService:
             )
 
     def test_create_product_category_not_found(self):
-        """Crear producto con categoría inexistente."""
+        
         with pytest.raises(CategoryNotFoundError):
             ProductService.create_product(
                 nombre="Producto Test",
                 precio=Decimal("50.00"),
-                categoria_id=999,  # No existe
+                categoria_id=999,  
                 descripcion_corta="",
                 descripcion_larga="",
                 precio_oferta=None,
@@ -190,7 +179,6 @@ class TestProductService:
             )
 
     def test_update_product_success(self):
-        """Actualizar producto válido."""
         product = Producto.objects.create(
             nombre="Producto Original",
             precio=Decimal("50.00"),
@@ -214,7 +202,6 @@ class TestProductService:
         assert updated.marca == "MarcaNueva"
 
     def test_update_product_not_found(self):
-        """Actualizar producto inexistente."""
         with pytest.raises(ProductNotFoundError):
             ProductService.update_product(
                 product_id=999,
@@ -222,7 +209,6 @@ class TestProductService:
             )
 
     def test_decrease_stock_success(self):
-        """Disminuir stock exitosamente."""
         product = Producto.objects.create(
             nombre="Producto Stock",
             precio=Decimal("50.00"),
@@ -238,7 +224,6 @@ class TestProductService:
         assert updated.stock == 70
 
     def test_decrease_stock_insufficient(self):
-        """Error al disminuir stock por debajo de 0."""
         product = Producto.objects.create(
             nombre="Producto Stock",
             precio=Decimal("50.00"),
@@ -249,11 +234,10 @@ class TestProductService:
         with pytest.raises(InsufficientStockError):
             ProductService.decrease_stock(
                 product_id=product.id,
-                quantity=20  # Más del disponible
+                quantity=20 
             )
 
     def test_increase_stock_success(self):
-        """Aumentar stock exitosamente."""
         product = Producto.objects.create(
             nombre="Producto Stock",
             precio=Decimal("50.00"),
@@ -269,7 +253,6 @@ class TestProductService:
         assert updated.stock == 150
 
     def test_increase_stock_not_found(self):
-        """Error al aumentar stock de producto inexistente."""
         with pytest.raises(ProductNotFoundError):
             ProductService.increase_stock(
                 product_id=999,
@@ -279,11 +262,9 @@ class TestProductService:
 
 @pytest.mark.django_db
 class TestReviewService:
-    """Tests para ReviewService."""
 
     @pytest.fixture(autouse=True)
     def setup(self):
-        """Setup para cada test."""
         self.category = Categoria.objects.create(
             nombre="Alimentos",
             slug="alimentos"
@@ -301,22 +282,18 @@ class TestReviewService:
         )
 
     def test_validate_rating_valid_range(self):
-        """Validar rating con valores válidos."""
         for rating in [1, 2, 3, 4, 5]:
-            ReviewService.validate_rating(rating)  # No lanza excepción
+            ReviewService.validate_rating(rating)  
 
     def test_validate_rating_too_low(self):
-        """Validar rating por debajo del rango."""
         with pytest.raises(InvalidRatingError):
             ReviewService.validate_rating(0)
 
     def test_validate_rating_too_high(self):
-        """Validar rating por encima del rango."""
         with pytest.raises(InvalidRatingError):
             ReviewService.validate_rating(6)
 
     def test_create_review_success(self):
-        """Crear review válido."""
         review = ReviewService.create_review(
             user_id=self.user.id,
             product_id=self.product.id,
@@ -331,7 +308,6 @@ class TestReviewService:
         assert review.comment == "Excelente producto"
 
     def test_create_review_duplicate(self):
-        """Error al crear un segundo review del mismo usuario."""
         Review.objects.create(
             user=self.user,
             product=self.product,
@@ -348,7 +324,6 @@ class TestReviewService:
             )
 
     def test_create_review_invalid_product(self):
-        """Error al crear review para producto inexistente."""
         with pytest.raises(ProductNotFoundError):
             ReviewService.create_review(
                 user_id=self.user.id,
@@ -358,17 +333,15 @@ class TestReviewService:
             )
 
     def test_create_review_invalid_rating(self):
-        """Error al crear review con rating inválido."""
         with pytest.raises(InvalidRatingError):
             ReviewService.create_review(
                 user_id=self.user.id,
                 product_id=self.product.id,
-                rating=10,  # Fuera de rango
+                rating=10, 
                 comment="Test",
             )
 
     def test_update_review_success(self):
-        """Actualizar review existente."""
         review = Review.objects.create(
             user=self.user,
             product=self.product,
@@ -386,7 +359,6 @@ class TestReviewService:
         assert updated.comment == "Excelente"
 
     def test_update_review_invalid_rating(self):
-        """Error al actualizar review con rating inválido."""
         review = Review.objects.create(
             user=self.user,
             product=self.product,
@@ -394,7 +366,6 @@ class TestReviewService:
             comment="Bueno",
         )
 
-        # ReviewService.update_review no lanza error, pero validate_rating sí
         with pytest.raises(InvalidRatingError):
             ReviewService.update_review(
                 review_id=review.id,
@@ -405,8 +376,6 @@ class TestReviewService:
 
 @pytest.mark.django_db
 class TestImageService:
-    """Tests para ImageService."""
-
     @pytest.fixture(autouse=True)
     def setup(self):
         """Setup para cada test."""
@@ -422,12 +391,10 @@ class TestImageService:
         )
 
     def test_get_next_image_order_first_image(self):
-        """Obtener orden para primera imagen."""
         order = ImageService.get_next_image_order(self.product.id)
         assert order == 0
 
     def test_get_next_image_order_multiple_images(self):
-        """Obtener orden para imagen adicional."""
         ImagenProducto.objects.create(
             producto=self.product,
             orden=0,
@@ -443,7 +410,6 @@ class TestImageService:
         assert order == 2
 
     def test_update_image_success(self):
-        """Actualizar imagen exitosamente."""
         image = ImagenProducto.objects.create(
             producto=self.product,
             orden=0,
@@ -461,8 +427,7 @@ class TestImageService:
         assert updated.is_feature is True
 
     def test_update_image_not_found(self):
-        """Error al actualizar imagen inexistente."""
-        with pytest.raises(Exception):  # ImagenProducto.DoesNotExist
+        with pytest.raises(Exception):  
             ImageService.update_image(
                 image_id=999,
                 alt_text="Test",

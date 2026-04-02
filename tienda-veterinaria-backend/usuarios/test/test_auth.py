@@ -5,7 +5,7 @@ from rest_framework import status
 
 User = get_user_model()
 
-@pytest.mark.django_db # Permite acceso a la base de datos de prueba
+@pytest.mark.django_db 
 def test_create_user():
     """Prueba que se puede crear un usuario básico"""
     user = User.objects.create_user(username='testuser', password='password123')

@@ -1,13 +1,7 @@
-"""
-pedidos/exceptions.py
-
-Excepciones custom para el módulo de pedidos.
-Todas las excepciones heredan de OrderServiceError.
-"""
 
 
 class OrderServiceError(Exception):
-    """Excepción base para el servicio de pedidos."""
+ 
 
     def __init__(self, message: str, code: str = "ORDER_ERROR"):
         self.message = message
@@ -16,7 +10,7 @@ class OrderServiceError(Exception):
 
 
 class OrderNotFoundError(OrderServiceError):
-    """La orden no existe."""
+   
 
     def __init__(self, order_id: int):
         message = f"Orden con id={order_id} no encontrada"
@@ -24,7 +18,7 @@ class OrderNotFoundError(OrderServiceError):
 
 
 class CartEmptyError(OrderServiceError):
-    """El carrito está vacío."""
+
 
     def __init__(self):
         message = "El carrito está vacío"
@@ -32,7 +26,7 @@ class CartEmptyError(OrderServiceError):
 
 
 class CartNotFoundError(OrderServiceError):
-    """El carrito no existe."""
+  
 
     def __init__(self, user_id: int):
         message = f"Carrito no encontrado para usuario id={user_id}"
@@ -40,7 +34,7 @@ class CartNotFoundError(OrderServiceError):
 
 
 class InsufficientStockError(OrderServiceError):
-    """Stock insuficiente para uno o más productos."""
+  
 
     def __init__(self, product_name: str):
         message = f"Stock insuficiente para '{product_name}'"
@@ -48,15 +42,14 @@ class InsufficientStockError(OrderServiceError):
 
 
 class InvalidAddressError(OrderServiceError):
-    """Dirección inválida o incompleta."""
-
+   
     def __init__(self, missing_fields: list):
         message = f"Dirección incompleta. Campos faltantes: {', '.join(missing_fields)}"
         super().__init__(message, "INVALID_ADDRESS")
 
 
 class StripePaymentError(OrderServiceError):
-    """Error de pago con Stripe."""
+   
 
     def __init__(self, error_message: str):
         message = f"Error de pago Stripe: {error_message}"
@@ -64,7 +57,7 @@ class StripePaymentError(OrderServiceError):
 
 
 class StripeWebhookError(OrderServiceError):
-    """Error en webhook de Stripe."""
+   
 
     def __init__(self, reason: str):
         message = f"Error en webhook: {reason}"
@@ -72,7 +65,7 @@ class StripeWebhookError(OrderServiceError):
 
 
 class PaymentIntentNotFoundError(OrderServiceError):
-    """PaymentIntent de Stripe no existe."""
+
 
     def __init__(self, intent_id: str):
         message = f"PaymentIntent '{intent_id}' no encontrado en Stripe"
@@ -80,7 +73,7 @@ class PaymentIntentNotFoundError(OrderServiceError):
 
 
 class DuplicateOrderError(OrderServiceError):
-    """Orden duplicada (mismo PaymentIntent ya procesado)."""
+    
 
     def __init__(self, payment_intent_id: str):
         message = f"Orden para PaymentIntent '{payment_intent_id}' ya existe"
@@ -88,7 +81,7 @@ class DuplicateOrderError(OrderServiceError):
 
 
 class InvalidOrderStatusError(OrderServiceError):
-    """Estado de orden inválido para operación."""
+   
 
     def __init__(self, current_status: str, operation: str):
         message = f"Operación '{operation}' no permitida para orden en estado '{current_status}'"
@@ -96,7 +89,7 @@ class InvalidOrderStatusError(OrderServiceError):
 
 
 class EmailNotificationError(OrderServiceError):
-    """Error al enviar email de confirmación."""
+    
 
     def __init__(self, recipient: str):
         message = f"Error al enviar email a '{recipient}'"

@@ -1,19 +1,12 @@
-import React from 'react';
 import { useThemeStore } from '@/shared';
 
-/**
- * Componente Reutilizable de Carga (Skeleton)
- */
 export default function SkeletonLoader({ type = 'product', count = 1, className = "" }) {
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === "dark";
-
-  // Variables de estilo dinámicas - Colores más suaves
   const shimmer = "animate-pulse";
-  const bgBase = isDark ? "bg-gray-700" : "bg-gray-200"; // Más oscuro en dark
+  const bgBase = isDark ? "bg-gray-700" : "bg-gray-200"; 
   const bgCard = isDark ? "bg-gray-800/60 border-gray-700/50" : "bg-white border-gray-100";
   
-  // Renderizadores por tipo
   const renderProduct = (key) => (
     <div key={key} className={`rounded-2xl border p-3 w-full h-full flex flex-col gap-3 ${bgCard} ${className}`}>
       <div className={`aspect-square w-full rounded-xl ${bgBase} ${shimmer} opacity-70`}></div>
@@ -66,7 +59,6 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
      <div key={key} className={`h-4 w-full rounded ${bgBase} ${shimmer} ${className}`}></div>
   );
 
-  // Selector
   return (
     <>
       {Array(count).fill(0).map((_, index) => {
