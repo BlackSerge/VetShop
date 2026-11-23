@@ -397,12 +397,12 @@ class TestImageService:
     def test_get_next_image_order_multiple_images(self):
         ImagenProducto.objects.create(
             producto=self.product,
-            orden=0,
+            order=0,
             alt_text="Imagen 1",
         )
         ImagenProducto.objects.create(
             producto=self.product,
-            orden=1,
+            order=1,
             alt_text="Imagen 2",
         )
 
@@ -412,7 +412,7 @@ class TestImageService:
     def test_update_image_success(self):
         image = ImagenProducto.objects.create(
             producto=self.product,
-            orden=0,
+            order=0,
             alt_text="Original",
             is_feature=False,
         )

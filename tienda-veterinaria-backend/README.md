@@ -102,8 +102,13 @@ Si quieres habilitar documentación automática, recomendación:
 ## Calidad y pruebas
 
 ```bash
-pytest -v    # usa backend.settings.dev (pytest.ini) y SQLite en memoria (conftest.py)
+pytest -v
 ```
+
+`pytest.ini` usa `backend.settings.test`: SQLite en memoria (pytest-django crea y destruye la base de
+datos de test), correo en memoria y credenciales ficticias de Stripe y Cloudinary que sustituyen a las
+del `.env`. Los tests nunca usan la base de datos de `DATABASE_URL` ni servicios externos.
+Detalle de la última revisión de la suite: `docs/fases/FASE-2-tests-y-contrasenas.md`.
 
 Puedes complementar con checks puntuales por módulo:
 

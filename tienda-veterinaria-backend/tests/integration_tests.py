@@ -75,7 +75,7 @@ def test_products(db, test_category):
         p = Producto.objects.create(
             nombre=f"Test Product {i+1}",
             slug=f"test-product-{i+1}",
-            descripcion=f"Test description {i+1}",
+            descripcion_larga=f"Test description {i+1}",
             precio=Decimal("100.00") + (Decimal(i) * Decimal("50.00")),
             precio_oferta=Decimal("80.00") + (Decimal(i) * Decimal("40.00")),
             stock=100,
@@ -122,7 +122,7 @@ def test_user_registration_complete_flow(api_client):
 
     # 2. Login
     login_data = {"username": "newuser123", "password": "StrongPassword123!"}
-    response = api_client.post("/api/cuentas/login/", login_data)
+    response = api_client.post("/api/cuentas/token/", login_data)
     assert response.status_code == status.HTTP_200_OK
     assert "access" in response.data or "token" in response.data
 
@@ -158,7 +158,7 @@ def test_product_with_images_and_reviews(test_category):
     product = Producto.objects.create(
         nombre="Premium Product",
         slug="premium-product",
-        descripcion="Premium product description",
+        descripcion_larga="Premium product description",
         precio=Decimal("200.00"),
         precio_oferta=Decimal("150.00"),
         stock=50,
@@ -176,13 +176,13 @@ def test_product_with_images_and_reviews(test_category):
     # 3. Agregar review
     user = User.objects.create_user(username="reviewer", password="pass123")
     review = Review.objects.create(
-        producto=product,
-        usuario=user,
-        calificacion=5,
-        comentario="Excelente producto",
+        product=product,
+        user=user,
+        rating=5,
+        comment="Excelente producto",
     )
     assert product.reviews.count() == 1
-    assert review.calificacion == 5
+    assert review.rating == 5
 
 
 @pytest.mark.django_db
@@ -207,8 +207,9 @@ def test_product_filtering_and_search(test_products):
 @pytest.mark.django_db
 def test_anonymous_to_authenticated_cart_merge(api_client, test_user, test_products):
     """✓ Test: carrito anónimo → merge cuando usuario se autentica."""
-    # 1. Crear carrito anónimo
-    anonymous_cart = Cart.objects.create(user=None, session_key="test_session_123")
+    # 1. Crear carrito anónimo (session_key es un UUID, como en producción)
+    anonymous_cart = Cart.objects.create(user=None)
+    session_key = anonymous_cart.session_key
     CartItem.objects.create(
         cart=anonymous_cart,
         product=test_products[0],
@@ -216,21 +217,25 @@ def test_anonymous_to_authenticated_cart_merge(api_client, test_user, test_produ
         price=test_products[0].precio_oferta,
     )
 
-    # 2. Usuario se autentica
-    api_client.force_authenticate(user=test_user)
+    # 2. El usuario ya tenía ese mismo producto en su carrito
+    user_cart = cart_services.CartService.create_or_get_user_cart(test_user.id)
+    CartItem.objects.create(
+        cart=user_cart,
+        product=test_products[0],
+        quantity=1,
+        price=test_products[0].precio_oferta,
+    )
 
-    # 3. Verificar que usuario puede tener carrito
-    user_cart = Cart.objects.get_or_create(user=test_user)[0]
-    assert user_cart.user == test_user
+    # 3. Merge real (el mismo servicio que usan login y registro)
+    merged = cart_services.CartService.merge_anonymous_cart_to_user(
+        test_user.id, str(session_key)
+    )
 
-    # 4. Simular merge de carrito anónimo
-    anonymous_cart.user = test_user
-    anonymous_cart.session_key = None
-    anonymous_cart.save()
-
-    # Consolidar items
-    user_cart_items = user_cart.items.count()
-    assert user_cart_items > 0
+    # 4. Los items se consolidan en el carrito del usuario y el anónimo desaparece
+    assert merged.id == user_cart.id
+    assert merged.user == test_user
+    assert merged.items.get(product=test_products[0]).quantity == 3
+    assert not Cart.objects.filter(session_key=session_key).exists()
 
 
 @pytest.mark.django_db

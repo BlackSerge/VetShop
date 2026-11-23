@@ -3,6 +3,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from unittest.mock import Mock, patch
+from .models import UserActivityLog
 from .services import UserService
 from .exceptions import (
     UserAlreadyExistsError,
@@ -30,15 +31,9 @@ class TestUserServicePasswordValidation:
 
 class TestUserServiceRegistration:
 
-    @patch("usuarios.services.selectors.user_exists")
-    @patch("usuarios.services.CustomUser.objects.create_user")
-    def test_register_user_success(self, mock_create, mock_exists):
-        mock_exists.return_value = False
-        mock_user = Mock(spec=CustomUser)
-        mock_user.id = 1
-        mock_user.username = "testuser"
-        mock_create.return_value = mock_user
-
+    @pytest.mark.django_db
+    def test_register_user_success(self):
+        # Sin mocks: el servicio crea el usuario y registra la actividad en BD.
         user = UserService.register_user(
             username="testuser",
             email="test@example.com",
@@ -46,9 +41,14 @@ class TestUserServiceRegistration:
             password_confirm="MyStr0ng!Pass",
         )
 
-        assert user.id == 1
-        mock_exists.assert_called_once()
-        mock_create.assert_called_once()
+        user.refresh_from_db()
+        assert user.pk is not None
+        assert user.username == "testuser"
+        assert user.email == "test@example.com"
+        assert user.password != "MyStr0ng!Pass"
+        assert user.check_password("MyStr0ng!Pass")
+        assert CustomUser.objects.filter(email="test@example.com").count() == 1
+        assert UserActivityLog.objects.filter(user=user, action="REGISTRATION").exists()
 
     def test_register_user_password_mismatch(self):
         with pytest.raises(PasswordMismatchError):
@@ -74,26 +74,37 @@ class TestUserServiceRegistration:
 
 class TestUserServiceAuthentication:
 
-    @patch("usuarios.services.selectors.get_user_by_email")
-    @patch("usuarios.services.RefreshToken.for_user")
-    def test_authenticate_user_success(self, mock_token, mock_get):
-        mock_user = Mock(spec=CustomUser)
-        mock_user.is_active = True
-        mock_user.check_password = Mock(return_value=True)
-
-        mock_get.return_value = mock_user
-        mock_refresh = Mock()
-        mock_refresh.access_token = "access_token_123"
-        mock_token.return_value = mock_refresh
+    @pytest.mark.django_db
+    def test_authenticate_user_success(self):
+        # Sin mocks: usuario real, tokens JWT reales y registro de actividad.
+        created = CustomUser.objects.create_user(
+            username="authuser", email="test@example.com", password="MyStr0ng!Pass"
+        )
 
         user, tokens = UserService.authenticate_user(
-            email="test@example.com",
+            credential="test@example.com",
             password="MyStr0ng!Pass",
         )
 
-        assert user == mock_user
+        assert user == created
         assert "refresh" in tokens
         assert "access" in tokens
+        assert UserActivityLog.objects.filter(user=created, action="LOGIN").exists()
+
+    @pytest.mark.django_db
+    def test_authenticate_user_with_username(self):
+        # La vista de login envía el username: authenticate_user acepta email o username.
+        created = CustomUser.objects.create_user(
+            username="authuser", email="test@example.com", password="MyStr0ng!Pass"
+        )
+
+        user, tokens = UserService.authenticate_user(
+            credential="authuser",
+            password="MyStr0ng!Pass",
+        )
+
+        assert user == created
+        assert tokens["access"] and tokens["refresh"]
 
     @patch("usuarios.services.selectors.get_user_by_email")
     def test_authenticate_user_wrong_password(self, mock_get):
@@ -103,7 +114,7 @@ class TestUserServiceAuthentication:
 
         with pytest.raises(InvalidCredentialsError):
             UserService.authenticate_user(
-                email="test@example.com",
+                credential="test@example.com",
                 password="WrongPassword",
             )
 
@@ -113,7 +124,7 @@ class TestUserServiceAuthentication:
 
         with pytest.raises(InvalidCredentialsError):
             UserService.authenticate_user(
-                email="nonexistent@example.com",
+                credential="nonexistent@example.com",
                 password="MyStr0ng!Pass",
             )
 
@@ -161,7 +172,7 @@ class TestUserServiceIntegration:
         assert user.is_active is True
 
         authenticated_user, tokens = UserService.authenticate_user(
-            email="integration@test.com",
+            credential="integration@test.com",
             password="IntTest123!",
         )
 
@@ -186,12 +197,12 @@ class TestUserServiceIntegration:
 
         with pytest.raises(InvalidCredentialsError):
             UserService.authenticate_user(
-                email="changetest@test.com",
+                credential="changetest@test.com",
                 password="OldPass123!",
             )
 
         authenticated_user, tokens = UserService.authenticate_user(
-            email="changetest@test.com",
+            credential="changetest@test.com",
             password="NewPass456!",
         )
 

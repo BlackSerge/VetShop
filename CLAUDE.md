@@ -4,7 +4,7 @@ Referencia central de contexto, reglas, decisiones y fases pendientes de VetShop
 Léelo completo al empezar cada sesión. Si algo de este documento contradice el estado real del
 repositorio, verifica primero y luego actualiza el documento.
 
-Última actualización: 2026-11-23 (cierre de la Fase 1; traslado a la raíz y commits sin coautor).
+Última actualización: 2026-11-23 (cierre de la Fase 2).
 
 ---
 
@@ -49,7 +49,7 @@ Verificado el 2026-11-23 en la imagen Docker y en un `npm ci` limpio (Fase 1).
 - Stripe 14.0.1 (PaymentIntents + webhook).
 - Cloudinary 1.44.1 + django-cloudinary-storage 0.3.0 (imágenes vía `CloudinaryField`).
 - WhiteNoise 6.12.0 (estáticos), Gunicorn 23.0.0, django-cors-headers 4.9.0, python-dotenv 1.2.2.
-- pytest 9.0.2 + pytest-django 4.12.0.
+- pytest 9.0.2 + pytest-django 4.12.0. Configuración de tests: `backend/settings/test.py` (ver §4.3).
 - **No se usan** Channels, Daphne ni Redis (eliminados de `requirements.txt` en la Fase 1; ningún import los usaba).
 
 ### Frontend (`package.json` + `package-lock.json`)
@@ -119,6 +119,12 @@ Flujo de cada fase:
 - Preferir contenedores desechables (Docker está disponible en la máquina del usuario).
 - Limpiar contenedores, redes e imágenes de prueba al terminar. Atención: el disco está al ~94 %.
 - No usar `rm -rf` con rutas en variables: usar directorios nuevos en el scratchpad.
+- Tests del backend: `pytest -v` desde `tienda-veterinaria-backend/`. `pytest.ini` usa
+  `backend.settings.test` (SQLite en memoria, correo en memoria, Stripe/Cloudinary ficticios).
+  **No sobrescribir `django_db_setup`** en `conftest.py`: desactiva la base de datos de test y los tests
+  acabarían usando la de `DATABASE_URL`.
+- `base.py` ejecuta `load_dotenv()`: al ejecutar código en contenedores con el proyecto montado,
+  **enmascarar el `.env` real** con un archivo vacío (`-v <vacío>:/app/.env:ro`).
 
 ### 4.4. Git
 - Solo commits **locales**. Sin `push`, `pull`, `fetch`, `force push`, sincronizaciones ni workflows
@@ -240,8 +246,8 @@ Preguntar al usuario por el estado de estas acciones antes de cualquier tarea qu
 |---|---|
 | 0 — Preservación y diagnóstico de Git | Diagnóstico completado (2026-11-21). Copia manual hecha por el usuario. Inventario detallado y estrategia → Fase 6 |
 | 1 — Despliegue y compatibilidad | **Completada** (`ca4afab`, `8a86bf2`, `f1f6a2a`) |
-| 2 — Tests y seguridad básica | Pendiente (siguiente propuesta) |
-| 3 — Seguridad de la aplicación | Pendiente |
+| 2 — Tests y seguridad básica | **Completada** (commit `fix(tests)` de la Fase 2; ver `git log`) |
+| 3 — Seguridad de la aplicación | Pendiente (siguiente propuesta) |
 | 4 — Dependencias y cadena de suministro | Pendiente |
 | 5 — Stripe y consistencia de pedidos | Pendiente |
 | 6 — Recuperación definitiva del historial Git | Pendiente |
@@ -280,16 +286,19 @@ Resultados verificados con builds y pruebas reales:
 - `pytest.ini` apunta a `backend.settings.dev` (antes `pytest -v` no arrancaba).
 - Documentación de variables de Render y Vercel en los READMEs de backend y frontend.
 
-### FASE 2 — Corrección de tests y seguridad básica
-Objetivo: suite de tests fiable y validación de contraseñas.
-- Corregir los 10 fallos y los 2 errores de recolección (§8.1).
-- Resolver `KeyError: 'ATOMIC_REQUESTS'` en `conftest.py`.
-- Actualizar los tests de autenticación a la interfaz real de `authenticate_user()`.
-- Resolver los conflictos de paquetes de tests (`productos/` sin `__init__.py`, paquete `tests`).
-- Configurar `AUTH_PASSWORD_VALIDATORS` (§8.2): decidir validadores adecuados, evaluar el efecto en
-  registro, cambio y reset de contraseña, sin romper esos flujos.
-- Añadir tests que comprueben que las contraseñas débiles se rechazan.
-- Comando de referencia: `pytest -v` (usa `backend.settings.dev` y SQLite en memoria vía `conftest.py`).
+### FASE 2 — Corrección de tests y seguridad básica (COMPLETADA)
+Detalle completo: `docs/fases/FASE-2-tests-y-contrasenas.md`. No reabrir salvo problema nuevo demostrado.
+- Suite: de 48 pasan / 10 fallan / 2 errores de recolección a **127 pasan, 0 fallos, 0 errores, 0 avisos**.
+- `conftest.py` desactivaba la BD de test (`django_db_setup` sobrescrito): los tests usaban la BD de
+  `DATABASE_URL`. Nuevo `backend/settings/test.py`; probado sin red y con `DATABASE_URL` inexistente.
+- `productos/__init__.py` añadido (causa de los 2 errores de recolección); 48 tests que nunca se
+  ejecutaban ahora se ejecutan.
+- Tests corregidos al esquema y a las interfaces reales (`descripcion_larga`, `order`, `product`/`user`/
+  `rating`/`comment`, `/api/cuentas/token/`, `authenticate_user(credential=…)`); mocks que impedían
+  ejecutar el código real sustituidos por tests con BD.
+- `AUTH_PASSWORD_VALIDATORS` configurado (similitud, longitud 8, comunes, numéricas y
+  `ComplexPasswordValidator`); `UserService` pasa el usuario al validador. Registro, cambio y
+  restablecimiento rechazan contraseñas débiles (20 tests nuevos, comprobados con mutación).
 
 ### FASE 3 — Seguridad de la aplicación
 Autenticación y autorización, IDOR/BOLA, propiedad de carritos y pedidos, confianza del webhook en la
@@ -343,22 +352,13 @@ Solo después de terminar la auditoría, completar la contención (§6.3) y apro
 Leyenda: **[C]** confirmado (código o prueba), **[CA]** confirmado por análisis de código pero no
 reproducido, **[H]** hipótesis pendiente de verificar.
 
-### 8.1. Tests del backend → Fase 2
-Estado (2026-11-23, imagen Docker): **48 pasan, 10 fallan, 2 errores de recolección**. El mismo
-resultado con Django 5.2.8: los fallos no los causó la Fase 1, pero **deben corregirse**.
-- [C] `KeyError: 'ATOMIC_REQUESTS'` (2 tests): `conftest.py` sustituye `settings.DATABASES["default"]`
-  por un diccionario incompleto.
-- [C] `UserService.authenticate_user() got an unexpected keyword argument 'email'` (5 tests): los tests
-  usan una interfaz antigua.
-- [C] `DID NOT RAISE InvalidPasswordError` (2 tests): no hay `AUTH_PASSWORD_VALIDATORS`.
-- [C] `AttributeError: Mock object has no attribute '_state'` en `test_register_user_success`.
-- [C] `productos/test_services.py`: `ImportError: attempted relative import with no known parent package`
-  (`productos/` no tiene `__init__.py`).
-- [C] `tests/integration_tests.py`: `'tests' is not a package` (conflicto de nombres del paquete `tests`).
+### 8.1. Tests del backend → RESUELTO en la Fase 2
+Todos los fallos y errores de recolección corregidos (ver `docs/fases/FASE-2-tests-y-contrasenas.md`).
 
-### 8.2. Seguridad básica de Django → Fase 2
-- [C] **No existe `AUTH_PASSWORD_VALIDATORS`** en `backend/settings/base.py`: Django acepta contraseñas débiles.
-  Prioridad alta. Revisar `usuarios/validators.py`, serializers y services de registro, cambio y reset.
+### 8.2. Seguridad básica de Django → RESUELTO en la Fase 2
+- `AUTH_PASSWORD_VALIDATORS` configurado y probado en registro, cambio y restablecimiento.
+- [C] Pendiente (Fase 3): los usuarios existentes con contraseñas débiles siguen funcionando hasta que
+  la cambien; decidir si se fuerza un cambio.
 
 ### 8.3. Seguridad de la aplicación → Fase 3
 - [CA] **IDOR en `CreatePaymentIntentView`**: `PaymentService.create_payment_intent()` acepta cualquier
@@ -377,6 +377,9 @@ resultado con Django 5.2.8: los fallos no los causó la Fase 1, pero **deben cor
   `CORS_EXPOSE_HEADERS`. [H] Riesgo bajo si el UUID es imprevisible; revisar.
 - [C] CORS y CSRF con el dominio de Vercel fijo en `prod.py` (`https://vetshop-fullstack.vercel.app`).
 - [C] El número de teléfono personal es el valor por defecto de `VITE_WHATSAPP_PHONE` en dos componentes del frontend.
+- [C] Vista de login (`CustomTokenObtainPairView`): autentica dos veces (SimpleJWT y
+  `UserService.authenticate_user`), registra `LOGIN` dos veces, genera un segundo par de tokens que
+  descarta, usa `print()` y silencia excepciones (detectado en la Fase 2).
 
 ### 8.4. Stripe y pedidos → Fase 5
 - [C] `StripeWebhookView`: `except Exception: pass` devuelve 200 aunque falle la creación del pedido;
@@ -414,6 +417,9 @@ resultado con Django 5.2.8: los fallos no los causó la Fase 1, pero **deben cor
 - [C] Avisos de esquema de drf-spectacular: `CartItemSerializer.get_product_main_image`, `subtotal`, `BrandListAPIView`.
 - [C] `tienda-veterinaria-backend/package.json` y `package-lock.json` (solo `recharts`) no tienen uso en el backend.
 - [C] `SECURITY_AUDIT.md` está desactualizado frente a esta auditoría.
+- [C] La vista de registro registra la actividad `REGISTRATION` dos veces (servicio y vista).
+- [C] `ComplexPasswordValidator` no define códigos de error y solo informa del primer requisito incumplido.
+- [C] `productos/tests.py` es un archivo de plantilla vacío.
 
 ---
 
@@ -465,6 +471,8 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 | Dependencias totalmente fijadas; eliminadas 25 sin uso | Reproducibilidad, menos superficie y sin compilador | `f1f6a2a` |
 | `react-helmet-async` 3.0.0, no 3.1.0 | Admite React 19 con la misma API; 3.1.0 era muy reciente (precaución de cadena de suministro) | `f1f6a2a` |
 | No se añade `--forwarded-allow-ips` a Gunicorn | Probado: `X-Forwarded-Proto` llega a Django y no hay bucle de redirecciones | `f1f6a2a` |
+| Configuración de tests propia (`backend/settings/test.py`) en vez de `conftest.py` | Aislamiento garantizado de BD, correo, Stripe y Cloudinary aunque el `.env` tenga credenciales reales | Fase 2 |
+| `UserService.validate_password_strength(password, user=None)` | Sin el usuario, `UserAttributeSimilarityValidator` no puede actuar | Fase 2 |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 
 ---

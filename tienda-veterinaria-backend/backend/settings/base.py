@@ -41,6 +41,21 @@ MIDDLEWARE = [
 ]
 
 AUTH_USER_MODEL = 'usuarios.CustomUser'
+
+# Validación de contraseñas: se aplica en registro, cambio y restablecimiento de
+# contraseña (serializers y UserService.validate_password_strength) y en
+# createsuperuser/changepassword. No afecta al login de contraseñas existentes.
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 8},
+    },
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+    # Al menos un número y una letra mayúscula (validador propio del proyecto).
+    {'NAME': 'usuarios.validators.ComplexPasswordValidator'},
+]
 LOGIN_URL = '/cuentas/iniciar-sesion/'
 
 REST_FRAMEWORK = {

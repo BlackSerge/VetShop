@@ -1,24 +1,14 @@
+"""
+Fixtures globales de pytest.
 
-import os
-import django
-from django.conf import settings
-
-
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings.dev")
-django.setup()
+pytest-django configura Django con DJANGO_SETTINGS_MODULE de pytest.ini
+(backend.settings.test) y crea una base de datos de test aislada (SQLite en
+memoria) para cada ejecución. No se sobrescribe django_db_setup: hacerlo
+desactiva la creación de esa base de datos y los tests acabarían ejecutándose
+contra la base de datos configurada en DATABASE_URL.
+"""
 
 import pytest
-from django.contrib.auth import get_user_model
-
-User = get_user_model()
-
-
-@pytest.fixture(scope="session")
-def django_db_setup():
-    settings.DATABASES["default"] = {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
-    }
 
 
 @pytest.fixture(autouse=True)

@@ -32,10 +32,11 @@ CustomUser = get_user_model()
 class UserService:
 
     @staticmethod
-    def validate_password_strength(password: str) -> None:
-        
+    def validate_password_strength(password: str, user: Optional[CustomUser] = None) -> None:
+        # Con `user`, UserAttributeSimilarityValidator rechaza contraseñas
+        # parecidas al username, email o nombre del usuario.
         try:
-            django_validate_password(password)
+            django_validate_password(password, user=user)
         except DjangoValidationError as e:
             raise InvalidPasswordError(reason=" ".join(e.messages))
 
@@ -53,7 +54,15 @@ class UserService:
         if password != password_confirm:
             raise PasswordMismatchError()
 
-        UserService.validate_password_strength(password)
+        UserService.validate_password_strength(
+            password,
+            user=CustomUser(
+                username=username,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+            ),
+        )
 
       
         if selectors.user_exists(email=email, username=username):
@@ -112,7 +121,7 @@ class UserService:
             raise PasswordMismatchError()
 
       
-        UserService.validate_password_strength(new_password)
+        UserService.validate_password_strength(new_password, user=user)
 
         user.set_password(new_password)
         user.save(update_fields=['password'])
@@ -173,7 +182,7 @@ class UserService:
         if new_password != new_password_confirm:
             raise PasswordMismatchError()
 
-        UserService.validate_password_strength(new_password)
+        UserService.validate_password_strength(new_password, user=user)
 
         user.set_password(new_password)
         user.save(update_fields=['password'])
