@@ -34,7 +34,8 @@ Comando: `pytest -v` desde `tienda-veterinaria-backend/`.
   Stripe y Cloudinary con credenciales ficticias, almacenamiento en memoria, clave JWT de test);
   `pytest.ini` apunta a él; `conftest.py` ya no sobrescribe `django_db_setup` ni llama a `django.setup()`.
 - **Verificación:** la suite completa pasa con `DATABASE_URL` apuntando a un PostgreSQL inexistente y
-  **sin red** (`docker run --network none`): los tests no tocan ninguna base de datos ni servicio externo.
+  **sin red** (`docker run --network none`). Esta verificación inicial no cubría el caso en que la
+  variable de entorno `DJANGO_SETTINGS_MODULE` está definida: ver «Corrección posterior».
 
 ### 2. Errores de recolección (`productos/` sin `__init__.py`)
 - **Síntomas:** `productos/test_services.py`: `ImportError: attempted relative import with no known
@@ -105,8 +106,8 @@ Al poder recogerse, aparecieron errores en tests que nunca se habían ejecutado.
 | Archivo | Cambio |
 |---|---|
 | `backend/settings/test.py` | Nuevo: configuración aislada para tests |
-| `pytest.ini` | `DJANGO_SETTINGS_MODULE = backend.settings.test` |
-| `conftest.py` | Sin override de `django_db_setup` ni `django.setup()` |
+| `pytest.ini` | `DJANGO_SETTINGS_MODULE = backend.settings.test` (y `addopts`, ver «Corrección posterior») |
+| `conftest.py` | Sin override de `django_db_setup` ni `django.setup()` (y guarda, ver «Corrección posterior») |
 | `productos/__init__.py` | Nuevo (vacío) |
 | `backend/settings/base.py` | `AUTH_PASSWORD_VALIDATORS` |
 | `usuarios/services.py` | `validate_password_strength(password, user=None)` y su uso en registro, cambio y restablecimiento |
@@ -134,3 +135,45 @@ Todas en contenedores `python:3.12-slim` con el código montado en solo lectura 
 - `productos/tests.py` es un archivo vacío de plantilla. → Fase 7.
 - Usuarios existentes con contraseñas débiles: siguen funcionando hasta que cambien la contraseña. Decidir
   si se fuerza un cambio. → Fase 3.
+
+## Corrección posterior: aislamiento frente a `DJANGO_SETTINGS_MODULE`
+
+Continuación de la Fase 2, tras la revisión del commit `47662aa`.
+
+### Problema
+pytest-django da prioridad a `--ds`, luego a la variable de entorno `DJANGO_SETTINGS_MODULE` y por
+último a `pytest.ini`. Con la variable definida (la imagen Docker tiene
+`ENV DJANGO_SETTINGS_MODULE=backend.settings.prod` e incluye pytest), los tests ignoraban
+`backend.settings.test` e intentaban conectar a `DATABASE_URL` (Neon en producción). Comprobado:
+con `dev` y `prod` aparecía `psycopg2.OperationalError` contra el host configurado.
+
+### Barreras
+1. **`pytest.ini`: `addopts = --ds=backend.settings.test`.** La opción de línea de comandos tiene la
+   máxima prioridad, así que gana a la variable de entorno.
+2. **Guarda en `conftest.py` (`pytest_configure`).** Se ejecuta después de que pytest-django configure
+   Django y antes de la recolección y de cualquier fixture de base de datos. Lee `settings.DATABASES`
+   (sin conectar) y lanza `pytest.UsageError` (código de salida 4) si alguna base de datos no usa
+   `django.db.backends.sqlite3`, si su `NAME` no es `:memory:` o si `TEST.NAME` apunta a un archivo.
+
+### Verificaciones (sin red, `DATABASE_URL` hacia un PostgreSQL inexistente)
+| Caso | Resultado |
+|---|---|
+| `DJANGO_SETTINGS_MODULE` sin definir | `settings: backend.settings.test (from option)`, 127 passed |
+| `DJANGO_SETTINGS_MODULE=backend.settings.dev` | `backend.settings.test (from option)`, 127 passed |
+| `DJANGO_SETTINGS_MODULE=backend.settings.prod` | `backend.settings.test (from option)`, 127 passed |
+| `--ds=backend.settings.dev` + PostgreSQL | Bloqueado (salida 4): `ENGINE='django.db.backends.postgresql'` |
+| `--ds=backend.settings.dev` + SQLite en archivo | Bloqueado (salida 4): `NAME='/tmp/dev-file.sqlite3'` |
+| `-o addopts=` + `DJANGO_SETTINGS_MODULE=prod` | Bloqueado (salida 4) |
+| SQLite `:memory:` con `TEST.NAME` en archivo | Bloqueado (salida 4) |
+| `-p no:django` | Error de uso: pytest no arranca |
+| `--noconftest` solo | Sigue usando `backend.settings.test`; fallan 5 tests por faltar sus fixtures, sin acceso externo |
+| `--noconftest -o addopts=` + `DJANGO_SETTINGS_MODULE=prod` | **No bloqueado** (limitación): intenta conectar a `DATABASE_URL` |
+
+En los casos bloqueados no aparece ninguna línea de recolección ni intento de conexión: la guarda
+actúa antes. `pytest -v`: 127 passed, 0 failed, 0 errores. `manage.py check` (test y dev) sin
+problemas; `makemigrations --check` sin cambios.
+
+### Limitación que permanece
+Desactivar a la vez el conftest y los `addopts` con `DJANGO_SETTINGS_MODULE` apuntando a `dev` o
+`prod` elimina ambas barreras. Requiere una acción deliberada; no debe hacerse. No hay forma de
+impedirlo desde la propia configuración de pytest, porque el usuario controla sus opciones.

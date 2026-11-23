@@ -119,10 +119,12 @@ Flujo de cada fase:
 - Preferir contenedores desechables (Docker está disponible en la máquina del usuario).
 - Limpiar contenedores, redes e imágenes de prueba al terminar. Atención: el disco está al ~94 %.
 - No usar `rm -rf` con rutas en variables: usar directorios nuevos en el scratchpad.
-- Tests del backend: `pytest -v` desde `tienda-veterinaria-backend/`. `pytest.ini` usa
-  `backend.settings.test` (SQLite en memoria, correo en memoria, Stripe/Cloudinary ficticios).
-  **No sobrescribir `django_db_setup`** en `conftest.py`: desactiva la base de datos de test y los tests
-  acabarían usando la de `DATABASE_URL`.
+- Tests del backend: `pytest -v` desde `tienda-veterinaria-backend/`. Usan `backend.settings.test`
+  (SQLite en memoria, correo en memoria, Stripe/Cloudinary ficticios). Dos barreras:
+  `addopts = --ds=backend.settings.test` en `pytest.ini` (gana a la variable `DJANGO_SETTINGS_MODULE`,
+  que la imagen Docker define como `prod`) y una guarda en `conftest.py` que aborta si la BD no es
+  SQLite `:memory:`. **Nunca** combinar `--noconftest` con `-o addopts=`: anula ambas barreras.
+  **No sobrescribir `django_db_setup`** en `conftest.py`: desactiva la base de datos de test.
 - `base.py` ejecuta `load_dotenv()`: al ejecutar código en contenedores con el proyecto montado,
   **enmascarar el `.env` real** con un archivo vacío (`-v <vacío>:/app/.env:ro`).
 
@@ -291,6 +293,9 @@ Detalle completo: `docs/fases/FASE-2-tests-y-contrasenas.md`. No reabrir salvo p
 - Suite: de 48 pasan / 10 fallan / 2 errores de recolección a **127 pasan, 0 fallos, 0 errores, 0 avisos**.
 - `conftest.py` desactivaba la BD de test (`django_db_setup` sobrescrito): los tests usaban la BD de
   `DATABASE_URL`. Nuevo `backend/settings/test.py`; probado sin red y con `DATABASE_URL` inexistente.
+- Corrección posterior (revisión de `47662aa`): con `DJANGO_SETTINGS_MODULE` definido, pytest ignoraba
+  `pytest.ini`. Añadidos `addopts = --ds=backend.settings.test` y la guarda de `conftest.py`; probado
+  con la variable sin definir, `dev` y `prod` (127 passed) y con 4 configuraciones inseguras (bloqueadas).
 - `productos/__init__.py` añadido (causa de los 2 errores de recolección); 48 tests que nunca se
   ejecutaban ahora se ejecutan.
 - Tests corregidos al esquema y a las interfaces reales (`descripcion_larga`, `order`, `product`/`user`/
@@ -471,7 +476,8 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 | Dependencias totalmente fijadas; eliminadas 25 sin uso | Reproducibilidad, menos superficie y sin compilador | `f1f6a2a` |
 | `react-helmet-async` 3.0.0, no 3.1.0 | Admite React 19 con la misma API; 3.1.0 era muy reciente (precaución de cadena de suministro) | `f1f6a2a` |
 | No se añade `--forwarded-allow-ips` a Gunicorn | Probado: `X-Forwarded-Proto` llega a Django y no hay bucle de redirecciones | `f1f6a2a` |
-| Configuración de tests propia (`backend/settings/test.py`) en vez de `conftest.py` | Aislamiento garantizado de BD, correo, Stripe y Cloudinary aunque el `.env` tenga credenciales reales | Fase 2 |
+| Configuración de tests propia (`backend/settings/test.py`) en vez de `conftest.py` | Aislamiento de BD, correo, Stripe y Cloudinary aunque el `.env` tenga credenciales reales | Fase 2 |
+| `addopts = --ds=…test` + guarda en `conftest.py` | La variable `DJANGO_SETTINGS_MODULE` tenía prioridad sobre `pytest.ini`; la guarda bloquea cualquier BD que no sea SQLite `:memory:` | Fase 2 (corrección) |
 | `UserService.validate_password_strength(password, user=None)` | Sin el usuario, `UserAttributeSimilarityValidator` no puede actuar | Fase 2 |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 

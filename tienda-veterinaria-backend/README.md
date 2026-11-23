@@ -105,9 +105,17 @@ Si quieres habilitar documentación automática, recomendación:
 pytest -v
 ```
 
-`pytest.ini` usa `backend.settings.test`: SQLite en memoria (pytest-django crea y destruye la base de
+Los tests usan `backend.settings.test`: SQLite en memoria (pytest-django crea y destruye la base de
 datos de test), correo en memoria y credenciales ficticias de Stripe y Cloudinary que sustituyen a las
-del `.env`. Los tests nunca usan la base de datos de `DATABASE_URL` ni servicios externos.
+del `.env`. Dos barreras impiden ejecutarlos contra otra base de datos:
+
+1. `pytest.ini` incluye `addopts = --ds=backend.settings.test`, que tiene prioridad sobre la variable
+   de entorno `DJANGO_SETTINGS_MODULE` (la imagen Docker define `backend.settings.prod`).
+2. `conftest.py` aborta antes de recoger ningún test si alguna base de datos no es SQLite `:memory:`
+   (por ejemplo, si se pasa `--ds` con otra configuración). Solo lee `settings.DATABASES`; no conecta.
+
+Limitación: si se desactivan las dos a la vez (`--noconftest -o addopts=`) con `DJANGO_SETTINGS_MODULE`
+apuntando a `dev` o `prod`, pytest usaría esa configuración. No combines esas opciones.
 Detalle de la última revisión de la suite: `docs/fases/FASE-2-tests-y-contrasenas.md`.
 
 Puedes complementar con checks puntuales por módulo:
