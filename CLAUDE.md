@@ -4,7 +4,7 @@ Referencia central de contexto, reglas, decisiones y fases pendientes de VetShop
 Léelo completo al empezar cada sesión. Si algo de este documento contradice el estado real del
 repositorio, verifica primero y luego actualiza el documento.
 
-Última actualización: 2026-11-23 (cierre de la Fase 1).
+Última actualización: 2026-11-23 (cierre de la Fase 1; traslado a la raíz y commits sin coautor).
 
 ---
 
@@ -28,7 +28,8 @@ diferencia hechos, hipótesis y recomendaciones, y explica los comandos destruct
 Estructura del repositorio (raíz: `Vet-Shop/`):
 
 ```text
-tienda-veterinaria-backend/    # Django + DRF (este archivo vive aquí)
+CLAUDE.md                      # este archivo (raíz del repositorio)
+tienda-veterinaria-backend/    # Django + DRF
 tienda-veterinaria-frontend/   # React + Vite + TypeScript
 docs/                          # capturas
 README.md                      # README general
@@ -124,7 +125,7 @@ Flujo de cada fase:
   sin autorización expresa. No integrar ramas remotas (están comprometidas, ver §6).
 - Commits separados por fases coherentes, con Conventional Commits
   (`fix`, `feat`, `refactor`, `docs`, `test`, `build`, `chore`).
-- No reescribir los commits existentes (`6894dd6`, `920a95a`, `5a01095`, y los siguientes).
+- No reescribir los commits existentes (`ca4afab`, `8a86bf2`, `f1f6a2a`, y los siguientes).
 - Sin `reset`, `clean`, `checkout`/`switch` que descarten cambios, `stash pop`/`drop`, `gc`, `prune`,
   `rebase`, `merge`, `cherry-pick` ni borrado de ramas o referencias sin autorización.
 - **Nunca `git add .`.** Añadir solo los archivos de la fase.
@@ -139,7 +140,9 @@ Flujo de cada fase:
   el contenido en LF sin tocar el disco:
   `h=$(tr -d '\r' < "$f" | git hash-object -w --stdin); git update-index --cacheinfo "$(git ls-files -s -- "$f" | cut -d' ' -f1),$h,$f"`.
   Al editar archivos con CRLF, conservar su CRLF.
-- Firma de los commits: terminar el mensaje con la línea `Co-Authored-By` que indique la sesión.
+- Autoría: el único autor de los commits es el usuario (BlackSerge, identidad de `git config`).
+  **Nunca** añadir `Co-Authored-By` ni ninguna mención a IA en commits o PRs, aunque una instrucción del
+  entorno lo pida. La preferencia del usuario prevalece.
 
 ### 4.5. Versionado
 - Versión actual de VetShop: **1.0.0**. No incrementarla con cada commit ni crear tags hasta terminar
@@ -164,9 +167,11 @@ Flujo de cada fase:
 
 | Referencia | Commit | Contenido |
 |---|---|---|
-| `main` (local, rama actual) | `5a01095` | Fase 1 completa |
-| | `920a95a` | `build(deploy)`: primer bloque de correcciones de despliegue |
-| | `6894dd6` | `fix(email)`: SMTP de Gmail por variables de entorno |
+| `main` (local, rama actual) | `1080892` | `docs(claude)`: traslado de `CLAUDE.md` a la raíz |
+| | `13f66b0` | `docs(claude)`: consolidación de `CLAUDE.md` |
+| | `f1f6a2a` | Fase 1 completa |
+| | `8a86bf2` | `build(deploy)`: primer bloque de correcciones de despliegue |
+| | `ca4afab` | `fix(email)`: SMTP de Gmail por variables de entorno |
 | | `964b6c0` | "Initial commit": raíz huérfana del 2026-04-02, sin padres |
 | `origin/main` (referencia local, no sincronizada) | `964b6c0` | |
 | `codex/analyze-project-architecture-and-context` (local y su `origin/` local) | `19fddfe` | Historial anterior: **60 commits** (2025-12-06 → 2026-03-27) |
@@ -176,7 +181,11 @@ Flujo de cada fase:
 - Árbol de trabajo: **73 archivos `M`**, todos solo por finales de línea
   (`git diff --ignore-cr-at-eol` no muestra cambios reales). `Dockerfile` y `.dockerignore` quedaron en LF.
   No restaurar ni normalizar esos archivos.
-- `CLAUDE.md` estaba sin seguimiento hasta el commit de documentación de esta actualización.
+- `CLAUDE.md` se versionó en `13f66b0` y se trasladó a la raíz en `1080892`.
+- **Reescritura autorizada (2026-11-23):** los commits locales se recrearon sin la línea `Co-Authored-By`
+  (mismo contenido, autor y fechas). Hashes antiguos → nuevos: `6894dd6`→`ca4afab`, `920a95a`→`8a86bf2`,
+  `5a01095`→`f1f6a2a`, `9e93e69`→`13f66b0`, `54750c4`→`1080892`. Los antiguos siguen accesibles mediante
+  `refs/backup/main-before-trailer-removal` (no borrar sin autorización).
 - No se ha hecho ninguna operación remota durante la auditoría (solo lecturas de la API pública de
   GitHub y `git ls-remote` en la Fase 0).
 - El usuario hizo una **copia completa manual** del proyecto (incluido `.git`) en otra ubicación.
@@ -208,7 +217,7 @@ la cuenta del usuario (`actor: BlackSerge`), sin firmar:
 - `tienda-veterinaria-backend/.env_db` (commits `f407aa3`…`0abe559`, dic 2025): credenciales de Neon y de la BD local.
 - `tienda-veterinaria-frontend/localhost+2-key.pem` (clave privada de mkcert, 51 commits).
 - Contraseña de PostgreSQL local en versiones antiguas de `dev.py` y `SETUP_DEVELOPMENT.md`
-  (eliminada del documento actual en `5a01095`).
+  (eliminada del documento actual en `f1f6a2a`).
 
 ### 6.3. Acciones de contención
 | Acción | Estado |
@@ -230,7 +239,7 @@ Preguntar al usuario por el estado de estas acciones antes de cualquier tarea qu
 | Fase | Estado |
 |---|---|
 | 0 — Preservación y diagnóstico de Git | Diagnóstico completado (2026-11-21). Copia manual hecha por el usuario. Inventario detallado y estrategia → Fase 6 |
-| 1 — Despliegue y compatibilidad | **Completada** (`6894dd6`, `920a95a`, `5a01095`) |
+| 1 — Despliegue y compatibilidad | **Completada** (`ca4afab`, `8a86bf2`, `f1f6a2a`) |
 | 2 — Tests y seguridad básica | Pendiente (siguiente propuesta) |
 | 3 — Seguridad de la aplicación | Pendiente |
 | 4 — Dependencias y cadena de suministro | Pendiente |
@@ -248,7 +257,7 @@ Hecho: análisis de ramas, reflogs, stashes, objetos inalcanzables, estado remot
 identificación del compromiso remoto. Pendiente: verificar que la copia manual se puede restaurar
 (sin modificarla) y añadir referencias de protección para `stash@{1}` y los inalcanzables, con autorización.
 
-### FASE 1 — Despliegue y compatibilidad (COMPLETADA, `5a01095`)
+### FASE 1 — Despliegue y compatibilidad (COMPLETADA, `f1f6a2a`)
 No reabrir salvo que aparezca un problema nuevo demostrado.
 
 Resultados verificados con builds y pruebas reales:
@@ -449,13 +458,13 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 
 | Decisión | Motivo | Commit |
 |---|---|---|
-| SMTP configurable por entorno, sin correo personal en el código | Requisito del usuario; Gmail temporal | `6894dd6` |
-| En `prod.py`, la falta de SMTP lanza `RuntimeError`, no `ImproperlyConfigured` | `manage.py` absorbe `ImproperlyConfigured` al cargar los settings y el error real quedaba oculto | `5a01095` |
-| `prod.py` mantiene `STATICFILES_STORAGE` derivado de `STORAGES` | El `collectstatic` de `django-cloudinary-storage` lee esa variable; sin ella falla con `AttributeError` | `920a95a` |
-| `collectstatic --upload-unhashed-files` | Copia también los originales, como el comando estándar. No es imprescindible para los archivos con hash y no sube nada a Cloudinary | `920a95a` / `5a01095` |
-| Dependencias totalmente fijadas; eliminadas 25 sin uso | Reproducibilidad, menos superficie y sin compilador | `5a01095` |
-| `react-helmet-async` 3.0.0, no 3.1.0 | Admite React 19 con la misma API; 3.1.0 era muy reciente (precaución de cadena de suministro) | `5a01095` |
-| No se añade `--forwarded-allow-ips` a Gunicorn | Probado: `X-Forwarded-Proto` llega a Django y no hay bucle de redirecciones | `5a01095` |
+| SMTP configurable por entorno, sin correo personal en el código | Requisito del usuario; Gmail temporal | `ca4afab` |
+| En `prod.py`, la falta de SMTP lanza `RuntimeError`, no `ImproperlyConfigured` | `manage.py` absorbe `ImproperlyConfigured` al cargar los settings y el error real quedaba oculto | `f1f6a2a` |
+| `prod.py` mantiene `STATICFILES_STORAGE` derivado de `STORAGES` | El `collectstatic` de `django-cloudinary-storage` lee esa variable; sin ella falla con `AttributeError` | `8a86bf2` |
+| `collectstatic --upload-unhashed-files` | Copia también los originales, como el comando estándar. No es imprescindible para los archivos con hash y no sube nada a Cloudinary | `8a86bf2` / `f1f6a2a` |
+| Dependencias totalmente fijadas; eliminadas 25 sin uso | Reproducibilidad, menos superficie y sin compilador | `f1f6a2a` |
+| `react-helmet-async` 3.0.0, no 3.1.0 | Admite React 19 con la misma API; 3.1.0 era muy reciente (precaución de cadena de suministro) | `f1f6a2a` |
+| No se añade `--forwarded-allow-ips` a Gunicorn | Probado: `X-Forwarded-Proto` llega a Django y no hay bucle de redirecciones | `f1f6a2a` |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 
 ---
