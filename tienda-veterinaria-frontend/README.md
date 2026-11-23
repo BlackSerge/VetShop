@@ -18,18 +18,30 @@ Aplicación frontend de la tienda veterinaria construida con **React + Vite + Ty
 ## Instalación
 
 ```bash
-npm install
+npm ci   # instala exactamente lo fijado en package-lock.json (Node 20+)
 ```
+
+Si `node_modules` se copió desde otro sistema operativo (p. ej. Windows), reinstálalo: contiene
+binarios nativos (esbuild, rollup) específicos de cada plataforma.
 
 ## Configuración de entorno
 
-Opcionalmente puedes crear `.env.local` para definir la URL base del backend:
+Variables que usa el código (en local, en `.env.local`; en producción, en Vercel):
+
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `VITE_API_BASE_URL` | Sí en producción | URL del backend **terminada en `/api`**, p. ej. `https://<servicio>.onrender.com/api` |
+| `VITE_STRIPE_PUBLIC_KEY` | Sí | Clave publicable de Stripe (mismo modo test/live que `STRIPE_SECRET_KEY` del backend) |
+| `VITE_WHATSAPP_PHONE` | No | Número de contacto de WhatsApp |
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000/api
+VITE_STRIPE_PUBLIC_KEY=pk_test_<REDACTED>
 ```
 
-Si no defines esta variable, el cliente Axios usa detección automática (localhost, IP local o `/api`).
+Si no defines `VITE_API_BASE_URL`, Axios usa detección automática (localhost, IP local o `/api`).
+En Vercel eso **no funciona**: `/api` apunta al propio frontend (`vercel.json` reescribe todas las
+rutas a `index.html`), así que la variable es obligatoria allí.
 
 ## Scripts principales
 

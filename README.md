@@ -85,12 +85,12 @@ npm run dev
 
 ### 4) Variables de entorno
 
-Usa **`.env.example`** como base de configuración para backend/frontend y completa credenciales de DB, Stripe, Cloudinary y autenticación.
+Backend: copia `tienda-veterinaria-backend/.env.example` a `.env`. Frontend: crea `.env.local`. Las variables necesarias en local, Render y Vercel están en `tienda-veterinaria-backend/README.md` y `tienda-veterinaria-frontend/README.md`.
 
 ### 5) Stripe local (webhooks + CLI)
 
 ```bash
-stripe listen --forward-to localhost:8000/api/payments/webhook/
+stripe listen --forward-to localhost:8000/api/pedidos/webhook/
 ```
 
 ---

@@ -33,18 +33,23 @@ templates/               # Plantillas de correo/HTML
 cp .env.example .env
 ```
 
-2. Completa como mínimo:
+2. Variables que lee el código (desarrollo local y Render):
 
-- `DATABASE_URL`
-- `STRIPE_SECRET_KEY`
-- `STRIPE_PUBLIC_KEY`
-- `STRIPE_WEBHOOK_SECRET`
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-- `DJANGO_SECRET_KEY`
-- `DEBUG`
-- `ENVIRONMENT`
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `SECRET_KEY` | Sí | Clave de Django y firma de JWT (el código **no** lee `DJANGO_SECRET_KEY`) |
+| `DATABASE_URL` | Sí | PostgreSQL. En producción se exige SSL (Neon) |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Sí | Imágenes de productos |
+| `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |
+| `STRIPE_WEBHOOK_SECRET` | Sí | Verificación de la firma del webhook `/api/pedidos/webhook/` |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca |
+| `FRONTEND_URL` | Sí en producción | Enlaces de recuperación de contraseña (por defecto `http://localhost:5173`) |
+| `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
+| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
+| `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |
+| `STRIPE_PUBLIC_KEY` | No | Se lee pero el backend no la usa (la usa el frontend como `VITE_STRIPE_PUBLIC_KEY`) |
+
+`DEBUG` no se lee del entorno: es `True` en `backend/settings/dev.py` y `False` en `backend/settings/prod.py`.
 
 > Referencia: `.env.example` y `.env.template`.
 
@@ -97,7 +102,7 @@ Si quieres habilitar documentación automática, recomendación:
 ## Calidad y pruebas
 
 ```bash
-pytest -v
+pytest -v    # usa backend.settings.dev (pytest.ini) y SQLite en memoria (conftest.py)
 ```
 
 Puedes complementar con checks puntuales por módulo:
@@ -111,16 +116,32 @@ pytest pedidos -v
 
 ## Despliegue con Docker (Render)
 
-El `Dockerfile` usa `python:3.12-slim`, instala `requirements.txt` y arranca con
-`backend.settings.prod`. Al iniciar el contenedor ejecuta, en este orden:
+El `Dockerfile` usa `python:3.12-slim` e instala únicamente `requirements.txt`, donde todas las
+dependencias (también las transitivas) están fijadas y se instalan desde wheels, sin compilador.
+Arranca con `backend.settings.prod` y, al iniciar el contenedor, ejecuta en este orden:
 
-1. `collectstatic --upload-unhashed-files` (WhiteNoise sirve los estáticos desde `staticfiles/`;
-   la opción es necesaria porque `django-cloudinary-storage` sobrescribe `collectstatic`).
-2. `migrate --no-input`.
-3. `gunicorn` escuchando en `0.0.0.0:$PORT` (Render define `PORT`; en local usa 8000).
-   El número de workers se controla con `WEB_CONCURRENCY` (2 por defecto).
+1. `collectstatic --no-input --upload-unhashed-files`
+2. `migrate --no-input`
+3. `gunicorn` en `0.0.0.0:$PORT` (Render define `PORT`; en local, 8000) con `$WEB_CONCURRENCY`
+   workers (2 por defecto).
 
-Almacenamiento (`STORAGES` en `backend/settings/prod.py`): estáticos con
-`CompressedManifestStaticFilesStorage` (WhiteNoise) y media por defecto en Cloudinary
-(`MediaCloudinaryStorage`). Django 5.1+ ignora `DEFAULT_FILE_STORAGE` y `STATICFILES_STORAGE`.
-`prod.py` conserva `STATICFILES_STORAGE` solo por compatibilidad con `django-cloudinary-storage`.
+El `CMD` está en forma exec y usa `exec gunicorn`, así que Gunicorn es el PID 1 y recibe el
+`SIGTERM` de Render (apagado ordenado). Si `collectstatic` o `migrate` fallan, Gunicorn no arranca y
+el contenedor termina con error.
+
+Almacenamiento (`STORAGES` en `backend/settings/prod.py`):
+
+- Estáticos: `whitenoise.storage.CompressedManifestStaticFilesStorage`, servidos por WhiteNoise
+  desde `staticfiles/` (local al contenedor).
+- Media por defecto: `cloudinary_storage.storage.MediaCloudinaryStorage`. Las imágenes de productos
+  usan `CloudinaryField`, que sube directamente a Cloudinary.
+
+`django-cloudinary-storage` sustituye el comando `collectstatic` de Django y lee
+`settings.STATICFILES_STORAGE` (eliminado en Django 5.1). Por eso `prod.py` mantiene esa variable,
+derivada de `STORAGES`; sin ella `collectstatic` falla con `AttributeError`. La opción
+`--upload-unhashed-files` hace que ese comando copie también los archivos originales además de las
+versiones con hash, igual que el `collectstatic` estándar. No es imprescindible para generar los
+archivos con hash y no sube nada a Cloudinary: todo se escribe en `staticfiles/`.
+
+`python manage.py check --deploy` solo deja la advertencia `security.W004` (HSTS sin configurar) y
+avisos de esquema de drf-spectacular.

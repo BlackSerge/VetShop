@@ -4,5 +4,11 @@ __pycache__
 env
 venv
 .env
+**/.env
 db.sqlite3
 .git
+.pytest_cache
+media
+staticfiles
+node_modules
+CLAUDE.md

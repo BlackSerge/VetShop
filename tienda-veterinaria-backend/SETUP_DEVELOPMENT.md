@@ -34,10 +34,9 @@ EMAIL_HOST_USER=tu_cuenta@gmail.com
 EMAIL_HOST_PASSWORD=<REDACTED_contraseña_de_aplicacion>
 DEFAULT_FROM_EMAIL=VetShop <tu_cuenta@gmail.com>
 
-# Django
-DJANGO_SECRET_KEY=tu-secret-key-muy-largo-aleatorio
-DEBUG=True
-ENVIRONMENT=development
+# Django (el código lee SECRET_KEY; DEBUG lo fija dev.py/prod.py, no el entorno)
+SECRET_KEY=<REDACTED_clave_larga_y_aleatoria>
+FRONTEND_URL=http://localhost:5173
 ```
 
 ### Paso 2: Instalar Dependencias
@@ -105,7 +104,7 @@ CREATE DATABASE tienda_vet_db;
 
 ```env
 # Database (Local)
-DATABASE_URL_LOCAL=postgresql://postgres:***REMOVED***@localhost:5432/tienda_vet_db
+DATABASE_URL=postgresql://postgres:<REDACTED>@localhost:5432/tienda_vet_db
 
 # ... rest de variables igual
 ```
