@@ -49,7 +49,8 @@ Verificado el 2026-11-23 en la imagen Docker y en un `npm ci` limpio (Fase 1).
 - Stripe 14.0.1 (PaymentIntents + webhook).
 - Cloudinary 1.44.1 + django-cloudinary-storage 0.3.0 (imágenes vía `CloudinaryField`).
 - WhiteNoise 6.12.0 (estáticos), Gunicorn 23.0.0, django-cors-headers 4.9.0, python-dotenv 1.2.2.
-- pytest 9.0.2 + pytest-django 4.12.0. Configuración de tests: `backend/settings/test.py` (ver §4.3).
+- pytest 9.0.2 + pytest-django 4.12.0, **solo en `requirements-dev.txt`** (no entran en la imagen de
+  producción). Configuración de tests: `backend/settings/test.py` (ver §4.3).
 - **No se usan** Channels, Daphne ni Redis (eliminados de `requirements.txt` en la Fase 1; ningún import los usaba).
 
 ### Frontend (`package.json` + `package-lock.json`)
@@ -119,7 +120,8 @@ Flujo de cada fase:
 - Preferir contenedores desechables (Docker está disponible en la máquina del usuario).
 - Limpiar contenedores, redes e imágenes de prueba al terminar. Atención: el disco está al ~94 %.
 - No usar `rm -rf` con rutas en variables: usar directorios nuevos en el scratchpad.
-- Tests del backend: `pytest -v` desde `tienda-veterinaria-backend/`. Usan `backend.settings.test`
+- Tests del backend: `pip install -r requirements-dev.txt` y `pytest -v` desde `tienda-veterinaria-backend/`,
+  en el entorno de desarrollo (la imagen de producción no incluye pytest ni los tests). Usan `backend.settings.test`
   (SQLite en memoria, correo en memoria, Stripe/Cloudinary ficticios). Dos barreras:
   `addopts = --ds=backend.settings.test` en `pytest.ini` (gana a la variable `DJANGO_SETTINGS_MODULE`,
   que la imagen Docker define como `prod`) y una guarda en `conftest.py` que aborta si la BD no es
@@ -478,6 +480,7 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 | No se añade `--forwarded-allow-ips` a Gunicorn | Probado: `X-Forwarded-Proto` llega a Django y no hay bucle de redirecciones | `f1f6a2a` |
 | Configuración de tests propia (`backend/settings/test.py`) en vez de `conftest.py` | Aislamiento de BD, correo, Stripe y Cloudinary aunque el `.env` tenga credenciales reales | Fase 2 |
 | `addopts = --ds=…test` + guarda en `conftest.py` | La variable `DJANGO_SETTINGS_MODULE` tenía prioridad sobre `pytest.ini`; la guarda bloquea cualquier BD que no sea SQLite `:memory:` | Fase 2 (corrección) |
+| `requirements-dev.txt` separado; `.dockerignore` excluye tests y bytecode (`**/__pycache__`, `**/*.pyc`) | La imagen de producción no debe contener herramientas ni archivos de test; se colaban 87 `.pyc` del equipo local | Previa a la Fase 3 |
 | `UserService.validate_password_strength(password, user=None)` | Sin el usuario, `UserAttributeSimilarityValidator` no puede actuar | Fase 2 |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 

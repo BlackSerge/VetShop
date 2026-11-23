@@ -42,8 +42,12 @@ FRONTEND_URL=http://localhost:5173
 ### Paso 2: Instalar Dependencias
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+`requirements-dev.txt` instala las dependencias de producción (`requirements.txt`) más las
+herramientas de test (pytest, pytest-django). Para ejecutar solo la aplicación basta
+`pip install -r requirements.txt`, que es lo que instala la imagen Docker de producción.
 
 ### Paso 3: Ejecutar Migraciones
 
@@ -184,8 +188,8 @@ copy .env.example .env
 
 # 2. Editar .env con tus credenciales Neon/Stripe/Cloudinary
 
-# 3. Instalar dependencias
-pip install -r requirements.txt
+# 3. Instalar dependencias (producción + tests)
+pip install -r requirements-dev.txt
 
 # 4. Migraciones
 python manage.py migrate
@@ -209,6 +213,6 @@ python manage.py runserver
 | Crear superuser | `python manage.py createsuperuser` |
 | Admin panel | `http://127.0.0.1:8000/admin/` |
 | API docs | `http://127.0.0.1:8000/api/docs/` |
-| Tests | `pytest -v` |
+| Tests | `pytest -v` (requiere `requirements-dev.txt`; en desarrollo, no en el contenedor de producción) |
 | Cargar productos | `python manage.py migrate_products_from_json` |
 

@@ -1,0 +1,12 @@
+# Dependencias de desarrollo y tests del backend VetShop.
+# Instala las de producción (requirements.txt) más las herramientas de test.
+# Uso: pip install -r requirements-dev.txt
+# No se instalan en la imagen Docker de producción.
+-r requirements.txt
+
+# pytest y sus dependencias exclusivas (versiones fijadas)
+iniconfig==2.3.0
+pluggy==1.6.0
+Pygments==2.19.2
+pytest==9.0.2
+pytest-django==4.12.0

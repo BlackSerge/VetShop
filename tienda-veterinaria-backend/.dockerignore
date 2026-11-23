@@ -1,6 +1,7 @@
-__pycache__
-*.pyc
-*.pyo
+# Bytecode compilado en cualquier nivel (no solo en la raíz del contexto)
+**/__pycache__
+**/*.pyc
+**/*.pyo
 env
 venv
 .env
@@ -12,3 +13,12 @@ media
 staticfiles
 node_modules
 CLAUDE.md
+# Pruebas y herramientas de desarrollo: no entran en la imagen de producción
+requirements-dev.txt
+pytest.ini
+conftest.py
+tests
+**/test
+**/test_*.py
+**/tests.py
+backend/settings/test.py

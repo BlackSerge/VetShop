@@ -58,8 +58,14 @@ cp .env.example .env
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # producción + herramientas de test
 ```
+
+Dependencias:
+
+- `requirements.txt`: solo lo necesario para ejecutar la aplicación. Es lo que instala la imagen Docker.
+- `requirements-dev.txt`: incluye `requirements.txt` y añade pytest, pytest-django y sus dependencias
+  exclusivas. Úsalo en desarrollo; para solo ejecutar la aplicación basta `pip install -r requirements.txt`.
 
 ### Migraciones y base de datos
 
@@ -101,9 +107,15 @@ Si quieres habilitar documentación automática, recomendación:
 
 ## Calidad y pruebas
 
+Requiere las dependencias de desarrollo (`pip install -r requirements-dev.txt`):
+
 ```bash
 pytest -v
 ```
+
+Las pruebas se ejecutan en el entorno de desarrollo, **no dentro del contenedor de producción**: la
+imagen Docker no incluye pytest ni los archivos de pruebas (`.dockerignore` excluye `pytest.ini`,
+`conftest.py`, `tests/`, `**/test/`, `**/test_*.py`, `**/tests.py` y `backend/settings/test.py`).
 
 Los tests usan `backend.settings.test`: SQLite en memoria (pytest-django crea y destruye la base de
 datos de test), correo en memoria y credenciales ficticias de Stripe y Cloudinary que sustituyen a las

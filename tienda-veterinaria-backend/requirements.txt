@@ -6,7 +6,10 @@
 # Directas: Django, djangorestframework, djangorestframework_simplejwt,
 # drf-spectacular, django-cors-headers, dj-database-url, psycopg2-binary,
 # python-dotenv, whitenoise, gunicorn, cloudinary, django-cloudinary-storage,
-# stripe. Tests: pytest, pytest-django.
+# stripe.
+#
+# Solo producción: las herramientas de test están en requirements-dev.txt.
+# packaging se queda aquí porque también lo requiere gunicorn.
 asgiref==3.11.1
 attrs==25.4.0
 certifi==2026.11.20
@@ -22,16 +25,11 @@ drf-spectacular==0.29.0
 gunicorn==23.0.0
 idna==3.11
 inflection==0.5.1
-iniconfig==2.3.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 packaging==26.0
-pluggy==1.6.0
 psycopg2-binary==2.9.11
-Pygments==2.19.2
 PyJWT==2.12.1
-pytest==9.0.2
-pytest-django==4.12.0
 python-dotenv==1.2.2
 PyYAML==6.0.4
 referencing==0.37.0
