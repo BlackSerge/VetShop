@@ -44,3 +44,15 @@ USE_X_FORWARDED_HOST = True
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+
+
+# --- Correo: en produccion las credenciales SMTP son obligatorias ---
+# Sin esto Django arrancaria igual y el correo (p. ej. recuperacion de
+# contrasena) fallaria en silencio o con errores de autenticacion en runtime.
+from django.core.exceptions import ImproperlyConfigured
+
+if not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
+    raise ImproperlyConfigured(
+        "Faltan EMAIL_HOST_USER y/o EMAIL_HOST_PASSWORD. Defínelas en las "
+        "variables de entorno de Render (usa una contraseña de aplicación de Google)."
+    )

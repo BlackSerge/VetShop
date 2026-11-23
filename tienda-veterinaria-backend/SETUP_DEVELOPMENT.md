@@ -26,9 +26,13 @@ CLOUDINARY_CLOUD_NAME=tu_cloud_name
 CLOUDINARY_API_KEY=tu_api_key
 CLOUDINARY_API_SECRET=tu_api_secret
 
-# Email
-EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
-DEFAULT_FROM_EMAIL=noreply@vetshop.com
+# Email (SMTP; Gmail por defecto, usar contraseña de aplicación)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=tu_cuenta@gmail.com
+EMAIL_HOST_PASSWORD=<REDACTED_contraseña_de_aplicacion>
+DEFAULT_FROM_EMAIL=VetShop <tu_cuenta@gmail.com>
 
 # Django
 DJANGO_SECRET_KEY=tu-secret-key-muy-largo-aleatorio
