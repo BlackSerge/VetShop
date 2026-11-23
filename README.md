@@ -52,7 +52,7 @@ Beneficios clave:
 
 ## ⚡ Guía de Instalación Rápida
 
-> Requisitos: **Python 3.11+**, **Node.js 20+**, **PostgreSQL**, **Git**.
+> Requisitos: **Python 3.12+**, **Node.js 20+**, **PostgreSQL**, **Git**.
 
 ### 1) Clonar repositorio
 

@@ -4,8 +4,8 @@ API backend para e-commerce veterinario construida con **Django + Django REST Fr
 
 ## Stack tecnológico
 
-- Python 3
-- Django 5
+- Python 3.12+ (requerido por Django 6.0)
+- Django 6
 - Django REST Framework
 - JWT (`djangorestframework-simplejwt`)
 - PostgreSQL (vía `dj-database-url`)
@@ -108,3 +108,19 @@ pytest productos -v
 pytest carrito -v
 pytest pedidos -v
 ```
+
+## Despliegue con Docker (Render)
+
+El `Dockerfile` usa `python:3.12-slim`, instala `requirements.txt` y arranca con
+`backend.settings.prod`. Al iniciar el contenedor ejecuta, en este orden:
+
+1. `collectstatic --upload-unhashed-files` (WhiteNoise sirve los estáticos desde `staticfiles/`;
+   la opción es necesaria porque `django-cloudinary-storage` sobrescribe `collectstatic`).
+2. `migrate --no-input`.
+3. `gunicorn` escuchando en `0.0.0.0:$PORT` (Render define `PORT`; en local usa 8000).
+   El número de workers se controla con `WEB_CONCURRENCY` (2 por defecto).
+
+Almacenamiento (`STORAGES` en `backend/settings/prod.py`): estáticos con
+`CompressedManifestStaticFilesStorage` (WhiteNoise) y media por defecto en Cloudinary
+(`MediaCloudinaryStorage`). Django 5.1+ ignora `DEFAULT_FILE_STORAGE` y `STATICFILES_STORAGE`.
+`prod.py` conserva `STATICFILES_STORAGE` solo por compatibilidad con `django-cloudinary-storage`.

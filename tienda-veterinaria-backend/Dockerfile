@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.12-slim
 
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -18,10 +18,12 @@ RUN apt-get update && apt-get install -y \
 
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install gunicorn whitenoise
 
 COPY . /app/
 
+# Render inyecta PORT (10000 por defecto); 8000 solo se usa como valor local.
 EXPOSE 8000
 
-CMD sh -c "python manage.py collectstatic --no-input && python manage.py migrate && gunicorn --bind 0.0.0.0:8000 backend.wsgi:application"
+# collectstatic: --upload-unhashed-files es necesario porque django-cloudinary-storage
+# sobrescribe collectstatic y por defecto solo copia los archivos con hash.
+CMD sh -c "python manage.py collectstatic --no-input --upload-unhashed-files && python manage.py migrate --no-input && exec gunicorn backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --access-logfile -"

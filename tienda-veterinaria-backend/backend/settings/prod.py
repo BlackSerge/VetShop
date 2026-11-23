@@ -32,11 +32,17 @@ cloudinary.config(
     secure=True
 )
 
-DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
+# Django >= 5.1 ignora DEFAULT_FILE_STORAGE y STATICFILES_STORAGE: se usa STORAGES.
+STORAGES = {
+    'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
 
 MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Compatibilidad: el comando collectstatic de django-cloudinary-storage lee
+# settings.STATICFILES_STORAGE (Django ya no lo define). Debe coincidir con STORAGES['staticfiles'].
+STATICFILES_STORAGE = STORAGES['staticfiles']['BACKEND']
 
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
