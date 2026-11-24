@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "carrito",
     "pedidos",
     'productos.apps.ProductosConfig',
+    'operaciones.apps.OperacionesConfig',
 ]
 
 MIDDLEWARE = [

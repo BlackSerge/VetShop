@@ -20,6 +20,7 @@ from .exceptions import (
 )
 from . import selectors
 from usuarios.models import CustomUser
+from operaciones.exceptions import OperationsFrozenError
 from productos import selectors as product_selectors
 
 
@@ -48,6 +49,11 @@ class CreatePaymentIntentView(APIView):
             request.user.id, request.data.get("cart_id") 
             )
             return Response({"clientSecret": client_secret})
+        except OperationsFrozenError:
+            return Response(
+                {"error": "Pagos no disponibles temporalmente por mantenimiento."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         except CartNotFoundError:
             return Response(
                 {"error": "Carrito no encontrado."},

@@ -139,6 +139,31 @@ pytest carrito -v
 pytest pedidos -v
 ```
 
+## Congelación de operaciones (mantenimiento)
+
+Para desplegar cambios incompatibles sin riesgo existe una congelación en base de datos
+(`operaciones.OperationsFreeze`, estados `OFF` → `DRAINING` → `FROZEN`):
+
+- **Qué bloquea:** creación de pagos (`create-payment-intent`, 503) y escrituras de productos,
+  categorías e imágenes (API: 503; admin de Django: 403; comandos de gestión: error).
+- **Qué no bloquea:** el webhook de Stripe, la navegación, el carrito, el login y los pedidos.
+- **Cómo se usa:** admin de Django → «Congelación de operaciones» (solo superusuarios), acciones
+  1, 2 y 3; o `python manage.py ops_freeze status|begin|complete|off`.
+- `FROZEN` solo se alcanza cuando ninguna llamada a Stripe iniciada antes sigue en curso: lo demuestra
+  un cerrojo consultivo de PostgreSQL.
+- **Estado:** `GET /api/ops/status/` (solo staff): versión (`backend/release.py`), estado de la
+  congelación, sesiones con el cerrojo, llamadas externas abiertas o huérfanas y últimas migraciones.
+
+Detalle, pruebas y procedimiento: `docs/fases/FASE-3-B0-congelacion.md`.
+
+Pruebas de concurrencia en PostgreSQL (solo un servidor local y desechable):
+
+```bash
+VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1 \
+VETSHOP_CONCURRENCY_DB_URL=postgres://<usuario>:<clave>@vetshop-concurrency-pg:5432/vetshop_concurrency \
+pytest --ds=backend.settings.pg_concurrency -m postgres
+```
+
 ## Despliegue con Docker (Render)
 
 El `Dockerfile` usa `python:3.12-slim` e instala únicamente `requirements.txt`, donde todas las

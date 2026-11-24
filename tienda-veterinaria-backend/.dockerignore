@@ -22,3 +22,4 @@ tests
 **/test_*.py
 **/tests.py
 backend/settings/test.py
+backend/settings/pg_concurrency.py

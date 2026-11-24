@@ -53,5 +53,9 @@ STORAGES = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 
+# Los tests de SQLite se ejecutan dentro de una transacción (pytest-django): se permite
+# usar el cerrojo de congelación dentro de ella. En PostgreSQL (pg_concurrency) no.
+VETSHOP_ALLOW_GATE_IN_ATOMIC = True
+
 # Hasher rápido solo para tests (recomendación de la documentación de Django).
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

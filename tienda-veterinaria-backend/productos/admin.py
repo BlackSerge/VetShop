@@ -1,21 +1,22 @@
 
 from django.contrib import admin
 from .models import Categoria, Producto, ImagenProducto
+from operaciones.guards import FreezeGuardedAdminMixin, FreezeGuardedInlineMixin
 
 @admin.register(Categoria)
-class CategoriaAdmin(admin.ModelAdmin):
+class CategoriaAdmin(FreezeGuardedAdminMixin, admin.ModelAdmin):
     list_display = ('nombre', 'slug',  'is_active')
     list_filter = ('is_active',)
     search_fields = ('nombre', 'descripcion',)
     prepopulated_fields = {'slug': ('nombre',)}
 
-class ImagenProductoInline(admin.TabularInline):
+class ImagenProductoInline(FreezeGuardedInlineMixin, admin.TabularInline):
     model = ImagenProducto
     extra = 1
     fields = ['imagen', 'alt_text', 'is_feature', 'order']
 
 @admin.register(Producto)
-class ProductoAdmin(admin.ModelAdmin):
+class ProductoAdmin(FreezeGuardedAdminMixin, admin.ModelAdmin):
     list_display = ('nombre', 'categoria', 'precio', 'precio_oferta', 'stock', 'is_active', 'is_featured', 'created_at')
     list_filter = ('is_active', 'is_featured', 'categoria','marca', 'tipo_mascota')
     search_fields = ('nombre', 'descripcion_corta', 'descripcion_larga', 'sku','marca', 'tipo_mascota')

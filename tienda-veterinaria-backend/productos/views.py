@@ -27,6 +27,7 @@ from .exceptions import (
     DuplicateProductError,
 )
 from . import selectors
+from operaciones.guards import FreezeGuardedWriteMixin
 
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 12
@@ -49,7 +50,7 @@ class CategoriaDetailAPIView(generics.RetrieveAPIView):
     lookup_field = "slug"
 
 
-class CategoriaAdminListCreateAPIView(generics.ListCreateAPIView):
+class CategoriaAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.ListCreateAPIView):
     permission_classes = [permissions.IsAdminUser]
     serializer_class = CategoriaSerializer
     pagination_class = StandardResultsSetPagination
@@ -85,7 +86,7 @@ class CategoriaAdminListCreateAPIView(generics.ListCreateAPIView):
 
 
 class CategoriaAdminRetrieveUpdateDestroyAPIView(
-    generics.RetrieveUpdateDestroyAPIView
+    FreezeGuardedWriteMixin, generics.RetrieveUpdateDestroyAPIView
 ):
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
@@ -171,7 +172,7 @@ class BrandListAPIView(APIView):
         return Response(brands, status=status.HTTP_200_OK)
 
 
-class ProductoAdminListCreateAPIView(generics.ListCreateAPIView):
+class ProductoAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.ListCreateAPIView):
     permission_classes = [permissions.IsAdminUser]
     serializer_class = ProductoCreateUpdateSerializer
     pagination_class = StandardResultsSetPagination
@@ -224,7 +225,7 @@ class ProductoAdminListCreateAPIView(generics.ListCreateAPIView):
 
 
 class ProductoAdminRetrieveUpdateDestroyAPIView(
-    generics.RetrieveUpdateDestroyAPIView
+    FreezeGuardedWriteMixin, generics.RetrieveUpdateDestroyAPIView
 ):
 
     queryset = Producto.objects.all()
@@ -272,7 +273,7 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
             )
 
 
-class ImagenProductoAdminListCreateAPIView(generics.ListCreateAPIView):
+class ImagenProductoAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.ListCreateAPIView):
     permission_classes = [permissions.IsAdminUser]
     serializer_class = ImagenProductoAdminSerializer
     parser_classes = [MultiPartParser, FormParser]
@@ -325,7 +326,7 @@ class ImagenProductoAdminListCreateAPIView(generics.ListCreateAPIView):
 
 
 class ImagenProductoAdminRetrieveUpdateDestroyAPIView(
-    generics.RetrieveUpdateDestroyAPIView
+    FreezeGuardedWriteMixin, generics.RetrieveUpdateDestroyAPIView
 ):
     queryset = ImagenProducto.objects.all()
     serializer_class = ImagenProductoAdminSerializer

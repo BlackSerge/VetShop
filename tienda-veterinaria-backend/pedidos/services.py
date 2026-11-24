@@ -23,6 +23,9 @@ from .exceptions import (
     OrderNotFoundError,
 )
 from . import selectors
+from .external_calls import external_payment_call
+from operaciones.exceptions import OperationsFrozenError
+from operaciones.freeze import State as FreezeState, read_state as read_freeze_state
 from carrito import selectors as cart_selectors
 from carrito import services as cart_services
 from productos import services as product_services
@@ -39,7 +42,12 @@ class PaymentService:
 
     @staticmethod
     def create_payment_intent(user_id: int, cart_id: int) -> str:
-       
+        # Comprobación previa sin bloqueo: rechaza antes de validar el carrito, para que
+        # una petición inocua (carrito vacío) demuestre la congelación. La comprobación
+        # que garantiza el drenaje es la del cerrojo consultivo justo antes de Stripe.
+        if read_freeze_state() != FreezeState.OFF:
+            raise OperationsFrozenError(read_freeze_state())
+
         try:
      
             try:
@@ -60,12 +68,15 @@ class PaymentService:
             amount = int(cart.total_price * 100)
 
 
-            intent = stripe.PaymentIntent.create(
-                amount=amount,
-                currency="usd",
-                metadata={"user_id": user_id, "cart_id": cart_id},
-                automatic_payment_methods={"enabled": True},
-            )
+            # B0: cerrojo de congelación + ticket confirmado antes de la petición HTTP.
+            with external_payment_call(user_id=user_id, cart_id=cart_id) as call:
+                intent = stripe.PaymentIntent.create(
+                    amount=amount,
+                    currency="usd",
+                    metadata={"user_id": user_id, "cart_id": cart_id},
+                    automatic_payment_methods={"enabled": True},
+                )
+                call.mark_succeeded(intent.id)
 
             return intent.client_secret
 

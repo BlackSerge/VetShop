@@ -4,7 +4,7 @@ Referencia central de contexto, reglas, decisiones y fases pendientes de VetShop
 Léelo completo al empezar cada sesión. Si algo de este documento contradice el estado real del
 repositorio, verifica primero y luego actualiza el documento.
 
-Última actualización: 2026-11-23 (cierre de la Fase 2).
+Última actualización: 2026-11-24 (Fase 3: B0 implementado, pendiente de revisión).
 
 ---
 
@@ -127,6 +127,9 @@ Flujo de cada fase:
   que la imagen Docker define como `prod`) y una guarda en `conftest.py` que aborta si la BD no es
   SQLite `:memory:`. **Nunca** combinar `--noconftest` con `-o addopts=`: anula ambas barreras.
   **No sobrescribir `django_db_setup`** en `conftest.py`: desactiva la base de datos de test.
+- Única excepción a SQLite: pruebas `-m postgres` con `--ds=backend.settings.pg_concurrency`,
+  `VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1`, host local de la lista cerrada y base `vetshop_concurrency*`.
+  Ejecutarlas solo contra un PostgreSQL desechable en una red Docker interna (`docker network create --internal`).
 - `base.py` ejecuta `load_dotenv()`: al ejecutar código en contenedores con el proyecto montado,
   **enmascarar el `.env` real** con un archivo vacío (`-v <vacío>:/app/.env:ro`).
 
@@ -251,7 +254,7 @@ Preguntar al usuario por el estado de estas acciones antes de cualquier tarea qu
 | 0 — Preservación y diagnóstico de Git | Diagnóstico completado (2026-11-21). Copia manual hecha por el usuario. Inventario detallado y estrategia → Fase 6 |
 | 1 — Despliegue y compatibilidad | **Completada** (`ca4afab`, `8a86bf2`, `f1f6a2a`) |
 | 2 — Tests y seguridad básica | **Completada** (commit `fix(tests)` de la Fase 2; ver `git log`) |
-| 3 — Seguridad de la aplicación | Pendiente (siguiente propuesta) |
+| 3 — Seguridad de la aplicación | **En curso.** Diseño aprobado: V8. **B0** (congelación) implementado en un commit propio, pendiente de revisión; la implementación principal espera su aprobación |
 | 4 — Dependencias y cadena de suministro | Pendiente |
 | 5 — Stripe y consistencia de pedidos | Pendiente |
 | 6 — Recuperación definitiva del historial Git | Pendiente |
@@ -308,6 +311,15 @@ Detalle completo: `docs/fases/FASE-2-tests-y-contrasenas.md`. No reabrir salvo p
   restablecimiento rechazan contraseñas débiles (20 tests nuevos, comprobados con mutación).
 
 ### FASE 3 — Seguridad de la aplicación
+**Diseño aprobado: aclaración V8** (pagos con instantánea `PaymentAttempt`, reconciliación con Stripe,
+congelación, `stock_version`, límites de peticiones, JWT, permisos). Entregas en orden obligatorio:
+1. **B0 — congelación de operaciones** (hecho, pendiente de revisión). Detalle:
+   `docs/fases/FASE-3-B0-congelacion.md`. `OperationsFreeze` (`OFF`/`DRAINING`/`FROZEN`), cerrojo
+   consultivo de sesión alrededor de `PaymentIntent.create`, `ExternalPaymentCall`, `FOR SHARE` en
+   escrituras de catálogo, `/api/ops/status/` (solo staff) y `ops_freeze`. Versión `phase3-b0`.
+2. **Implementación principal** (no empezar sin aprobación expresa de B0).
+
+Alcance original de la fase:
 Autenticación y autorización, IDOR/BOLA, propiedad de carritos y pedidos, confianza del webhook en la
 metadata, JWT (blacklist y almacenamiento de tokens), throttling, HSTS, endpoints públicos
 (`/api/docs/`, `/api/schema/`), permisos por defecto, seguridad de archivos y entradas.
@@ -481,6 +493,9 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 | Configuración de tests propia (`backend/settings/test.py`) en vez de `conftest.py` | Aislamiento de BD, correo, Stripe y Cloudinary aunque el `.env` tenga credenciales reales | Fase 2 |
 | `addopts = --ds=…test` + guarda en `conftest.py` | La variable `DJANGO_SETTINGS_MODULE` tenía prioridad sobre `pytest.ini`; la guarda bloquea cualquier BD que no sea SQLite `:memory:` | Fase 2 (corrección) |
 | `requirements-dev.txt` separado; `.dockerignore` excluye tests y bytecode (`**/__pycache__`, `**/*.pyc`) | La imagen de producción no debe contener herramientas ni archivos de test; se colaban 87 `.pyc` del equipo local | Previa a la Fase 3 |
+| Congelación en BD (`OperationsFreeze`) + cerrojo consultivo de sesión + `ExternalPaymentCall` | Una variable de entorno exige reiniciar y deja instancias antiguas sin congelar; el cerrojo demuestra el drenaje de llamadas a Stripe y PostgreSQL lo libera si el proceso muere | Fase 3 B0 |
+| `backend.settings.pg_concurrency` (no `test_postgres`) | `test_*.py` lo recogía pytest como archivo de tests | Fase 3 B0 |
+| Comprobación previa sin bloqueo en `create-payment-intent` | Permite verificar la congelación con una petición inocua; la garantía es el cerrojo | Fase 3 B0 |
 | `UserService.validate_password_strength(password, user=None)` | Sin el usuario, `UserAttributeSimilarityValidator` no puede actuar | Fase 2 |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 
