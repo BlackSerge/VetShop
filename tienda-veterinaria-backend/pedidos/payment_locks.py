@@ -5,6 +5,7 @@ Ninguna llamada a Stripe se hace con estos bloqueos activos.
 
 from contextlib import contextmanager
 
+from django.conf import settings
 from django.db import OperationalError, connection, transaction
 from django.db.models import Q
 
@@ -24,6 +25,16 @@ def set_local_lock_timeout(lock_timeout: float = None) -> None:
         seconds = LOCK_TIMEOUT_SECONDS if lock_timeout is None else lock_timeout
         with connection.cursor() as cursor:
             cursor.execute("SELECT set_config('lock_timeout', %s, true)", [f"{max(int(seconds * 1000), 1)}ms"])
+
+
+def ensure_no_open_transaction(operation: str) -> None:
+    """Las llamadas a Stripe no se hacen con una transacción abierta: retendría bloqueos de Cart e intentos.
+
+    Mismo ajuste que el cerrojo de B0 (`VETSHOP_ALLOW_GATE_IN_ATOMIC`): solo las pruebas de SQLite, que
+    corren dentro de una transacción, lo activan.
+    """
+    if connection.in_atomic_block and not getattr(settings, "VETSHOP_ALLOW_GATE_IN_ATOMIC", False):
+        raise RuntimeError(f"{operation} llama a Stripe y no puede ejecutarse dentro de una transacción")
 
 
 def is_lock_error(exc: Exception) -> bool:

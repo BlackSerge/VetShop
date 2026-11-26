@@ -234,6 +234,50 @@ repetido durante el envío sin reenvío, dos webhooks simultáneos con un correo
   de un cobro (`REFUNDED`, `FULFILLED_MANUALLY`, `OTHER`, con nota obligatoria), **declarar abandonado**,
   reintentar cancelación, reconciliar y resolver incidencias. Registran decisiones: **no** ejecutan
   reembolsos ni crean pedidos.
+
+### Acciones del admin como vistas propias (A-02)
+
+Django envuelve todo POST del formulario de cambio en `transaction.atomic()`. Ejecutar ahí una acción que llama
+a Stripe (`cancel`, `retrieve`, `list`) mantendría los bloqueos de `Cart` e intentos durante la llamada externa
+y enviaría el correo y la cancelación de hermanos antes del commit. Por eso:
+
+- Las fichas de `PaymentAttempt` y `PaymentIncident` son de **solo lectura**: `has_change_permission`,
+  `has_add_permission` y `has_delete_permission` devuelven siempre `False` (un POST al formulario estándar da
+  403) y **no se sobrescribe ningún hook transaccional** (`save_model`, `save_related`, `delete_model`…).
+- Cada acción es un **POST a su propia vista**, `…/<id>/accion/<acción>/`, registrada con
+  `admin_site.admin_view` (autenticación de staff y CSRF). Esa vista **no abre ninguna transacción**
+  (`ATOMIC_REQUESTS` no está activo): las abren los servicios de `pedidos.resolution`, que bloquean Cart →
+  intento y **revalidan el estado actual**. La vista solo comprueba permisos, lee los campos del formulario
+  en una lista blanca y delega en un servicio; no contiene reglas de negocio ni escribe modelos.
+- `ensure_no_open_transaction()` (`pedidos/payment_locks.py`, mismo ajuste `VETSHOP_ALLOW_GATE_IN_ATOMIC` que el
+  cerrojo de B0) protege `advance_cancellation`, `reconcile_attempt`, `discover_and_cancel` y
+  `process_payment_succeeded`: lanzan `RuntimeError` si se llaman con una transacción abierta.
+- `retry_cancellation` valida en el servicio que el intento esté en `CANCELLING` o `CANCELLING_SUPERSEDED`.
+
+| Acción | URL (`POST`) | Servicio | Campos del formulario |
+|---|---|---|---|
+| Registrar resolución del cobro | `paymentattempt/<id>/accion/resolve/` | `resolve_paid_attempt` | `resolution_kind`, `note` |
+| Declarar abandonado | `paymentattempt/<id>/accion/abandon/` | `declare_abandoned` | `note`, `confirm_uncertainty` |
+| Reintentar cancelación | `paymentattempt/<id>/accion/retry_cancel/` | `retry_cancellation` | — |
+| Reconciliar con Stripe | `paymentattempt/<id>/accion/reconcile/` | `reconcile` | — |
+| Resolver incidencia | `paymentincident/<id>/accion/resolve/` | `resolve_incident_manually` | `note` |
+
+| Quién | Ficha (GET) | Acciones (POST) |
+|---|---|---|
+| Anónimo, usuario sin `is_staff`, superusuario inactivo | redirige al login | redirige al login |
+| Staff sin superusuario | 403 | 403 |
+| Superusuario | 200 | permitido; los servicios lo vuelven a exigir |
+
+`GET`, `PUT`, `PATCH` y `DELETE` sobre una acción dan 405 y no modifican nada. Las acciones siguen disponibles
+con las operaciones congeladas (B0 no congela la resolución de cobros). Los formularios que se dibujan en la
+ficha dependen del estado (`available_actions`) solo como pista de interfaz: el servidor no confía en ello.
+
+**No existe** la acción «elegir el candidato legítimo» ni «ninguno es legítimo»: el diseño V7 solo prevé registrar
+decisiones y no está implementada. Una reconciliación con varios candidatos abre una incidencia y no adopta
+ninguno. Reconciliar un intento cuyo PaymentIntent resulta `succeeded` procesa el cobro con el servicio de
+cumplimiento habitual (pedido y stock una sola vez), como prevé el diseño; las demás acciones no crean pedidos ni
+tocan el inventario.
+
 - **Abandonar** exige: superusuario, intento `RECONCILING` más de 24 h, nota, casilla de incertidumbre,
   sin PaymentIntent conocido ni llamada correcta (si no, el `client_secret` pudo entregarse) y sin
   candidatos sin resolver. Registra `ADMIN_OVERRIDE`, `failure_reason = admin_declared_abandoned` y una

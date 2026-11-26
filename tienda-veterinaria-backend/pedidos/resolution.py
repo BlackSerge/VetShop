@@ -165,6 +165,9 @@ def resolve_incident_manually(incident_id: int, note: str, actor) -> PaymentInci
 
 def retry_cancellation(attempt_id: int, actor) -> str:
     _require_superuser(actor)
+    status = PaymentAttempt.objects.values_list("status", flat=True).get(pk=attempt_id)
+    if status not in (PaymentAttempt.Status.CANCELLING, PaymentAttempt.Status.CANCELLING_SUPERSEDED):
+        raise AdminActionError("El intento no tiene una cancelación pendiente.")
     return payment_recovery.advance_cancellation(attempt_id)
 
 

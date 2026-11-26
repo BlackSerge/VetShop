@@ -1,0 +1,29 @@
+{% if payment_actions %}
+<div class="module" id="payment-actions">
+  <h2>Acciones</h2>
+  {% for action in payment_actions %}
+  <form method="post" action="{{ action.url }}" style="margin: 1em 0;">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <h3>{{ action.label }}</h3>
+      {% if action.help %}<p class="help">{{ action.help }}</p>{% endif %}
+      {% for field in action.fields %}
+      <div class="form-row">
+        <label for="{{ action.name }}_{{ field.name }}">{{ field.label }}</label>
+        {% if field.type == "select" %}
+        <select name="{{ field.name }}" id="{{ action.name }}_{{ field.name }}">
+          {% for value, label in field.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        {% elif field.type == "textarea" %}
+        <textarea name="{{ field.name }}" id="{{ action.name }}_{{ field.name }}" rows="3" cols="60" required></textarea>
+        {% elif field.type == "checkbox" %}
+        <input type="checkbox" name="{{ field.name }}" id="{{ action.name }}_{{ field.name }}">
+        {% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <input type="submit" value="{{ action.button }}">
+  </form>
+  {% endfor %}
+</div>
+{% endif %}

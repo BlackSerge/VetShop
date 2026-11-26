@@ -13,7 +13,7 @@ import stripe
 from . import crash_points, stripe_gateway
 from .models import PaymentAttempt, PaymentIncident
 from .payment_incidents import open_incident, resolve_incident
-from .payment_locks import lock_user_attempts, lock_user_cart, payment_transaction
+from .payment_locks import ensure_no_open_transaction, lock_user_attempts, lock_user_cart, payment_transaction
 
 logger = logging.getLogger("pedidos.payments")
 
@@ -99,6 +99,7 @@ def advance_cancellation(attempt_id: int) -> str:
 
     CANCELLED: Stripe confirmó `canceled`. PAID: resultó cobrado y se procesó. UNRESOLVED: sin certeza.
     """
+    ensure_no_open_transaction("advance_cancellation")
     attempt = PaymentAttempt.objects.filter(pk=attempt_id).first()
     if attempt is None:
         return CANCELLED
@@ -178,6 +179,7 @@ def reconcile_attempt(attempt_id: int) -> str:
     Solo la prueba positiva (un único candidato coherente) cambia el estado. Importe distinto,
     varios candidatos o búsqueda incompleta abren una incidencia y el intento sigue RECONCILING.
     """
+    ensure_no_open_transaction("reconcile_attempt")
     attempt = PaymentAttempt.objects.get(pk=attempt_id)
     if attempt.status != PaymentAttempt.Status.RECONCILING:
         return attempt.status
@@ -248,6 +250,7 @@ def _adopt_candidate(attempt: PaymentAttempt, intent):
 
 def discover_and_cancel(attempt_id: int) -> str:
     """ABANDONED con `cancel_on_discovery`: busca su PaymentIntent y lo cancela o registra su cobro."""
+    ensure_no_open_transaction("discover_and_cancel")
     attempt = PaymentAttempt.objects.get(pk=attempt_id)
     if attempt.status != PaymentAttempt.Status.ABANDONED or not attempt.cancel_on_discovery:
         return attempt.status

@@ -14,9 +14,6 @@ from pedidos.test_support import api_client, fill_cart, make_product, make_user
 Status = PaymentAttempt.Status
 Kind = PaymentIncident.Kind
 Resolution = PaymentAttempt.ResolutionKind
-INLINE_MANAGEMENT = {  # datos del formulario de las líneas (solo lectura) que envía el navegador
-    "items-TOTAL_FORMS": "0", "items-INITIAL_FORMS": "0", "items-MIN_NUM_FORMS": "0", "items-MAX_NUM_FORMS": "0",
-}
 
 
 @pytest.fixture
@@ -241,41 +238,44 @@ def test_payment_admin_is_superuser_only(client, user, root, reconciling):
     assert PaymentAttempt.objects.filter(pk=reconciling.pk).exists()
 
 
-def test_payment_admin_form_declares_abandoned_and_reports_errors(client, root, reconciling):
+def test_payment_admin_standard_form_no_longer_saves_anything(client, root, reconciling):
     client.force_login(root)
     url = f"/admin/pedidos/paymentattempt/{reconciling.pk}/change/"
-    refused = client.post(url, {**INLINE_MANAGEMENT, "admin_action": "abandon", "note": "motivo"}, follow=True)
+    assert client.post(url, {"admin_action": "abandon", "note": "motivo", "confirm_uncertainty": "on"}).status_code == 403
+    reconciling.refresh_from_db()
+    assert reconciling.status == Status.RECONCILING
+
+
+def test_payment_admin_action_declares_abandoned_and_reports_errors(client, root, reconciling):
+    client.force_login(root)
+    url = f"/admin/pedidos/paymentattempt/{reconciling.pk}/accion/abandon/"
+    refused = client.post(url, {"note": "motivo"}, follow=True)
     assert "Debes confirmar que no está demostrado" in refused.content.decode()  # mensaje de error, no la etiqueta
     reconciling.refresh_from_db()
     assert reconciling.status == Status.RECONCILING
-    client.post(
-        url, {**INLINE_MANAGEMENT, "admin_action": "abandon", "note": "motivo", "confirm_uncertainty": "on"}, follow=True
-    )
+    client.post(url, {"note": "motivo", "confirm_uncertainty": "on"}, follow=True)
     reconciling.refresh_from_db()
     assert reconciling.status == Status.ABANDONED and reconciling.resolved_by == root
 
 
-def test_payment_admin_form_resolves_a_paid_attempt(client, root, paid_unfulfilled):
+def test_payment_admin_action_resolves_a_paid_attempt(client, root, paid_unfulfilled):
     client.force_login(root)
-    url = f"/admin/pedidos/paymentattempt/{paid_unfulfilled.pk}/change/"
-    client.post(
-        url, {**INLINE_MANAGEMENT, "admin_action": "resolve", "resolution_kind_choice": "REFUNDED", "note": "re_9"},
-        follow=True,
-    )
+    url = f"/admin/pedidos/paymentattempt/{paid_unfulfilled.pk}/accion/resolve/"
+    client.post(url, {"resolution_kind": "REFUNDED", "note": "re_9"}, follow=True)
     paid_unfulfilled.refresh_from_db()
     assert paid_unfulfilled.resolution_status == "RESOLVED" and paid_unfulfilled.resolution_kind == "REFUNDED"
 
 
-def test_incident_admin_form_resolves_an_incident(client, root, api, settings):
+def test_incident_admin_action_resolves_an_incident(client, root, api, settings):
     orphan = api.orphan_intent(500, {"x": "y"})
     api.succeed(orphan["id"])
     webhook(settings, orphan)
     incident = PaymentIncident.objects.get()
     client.force_login(root)
-    url = f"/admin/pedidos/paymentincident/{incident.pk}/change/"
-    client.post(url, {"resolve": "on", "note": ""}, follow=True)
+    url = f"/admin/pedidos/paymentincident/{incident.pk}/accion/resolve/"
+    client.post(url, {"note": ""}, follow=True)
     incident.refresh_from_db()
     assert incident.status == "OPEN"
-    client.post(url, {"resolve": "on", "note": "visto"}, follow=True)
+    client.post(url, {"note": "visto"}, follow=True)
     incident.refresh_from_db()
     assert incident.status == "RESOLVED"

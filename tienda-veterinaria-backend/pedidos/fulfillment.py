@@ -23,7 +23,7 @@ from . import crash_points, notifications, payment_recovery
 from .models import Order, OrderItem, PaymentAttempt, PaymentIncident
 from .payment_attempts import attempt_signature
 from .payment_incidents import open_incident
-from .payment_locks import lock_user_attempts, lock_user_cart, payment_transaction
+from .payment_locks import ensure_no_open_transaction, lock_user_attempts, lock_user_cart, payment_transaction
 
 logger = logging.getLogger("pedidos.payments")
 
@@ -56,6 +56,7 @@ def _find_attempt(payment_intent) -> Optional[PaymentAttempt]:
 
 def process_payment_succeeded(payment_intent) -> FulfillmentResult:
     """Registra el cobro de un PaymentIntent `succeeded`. Idempotente: repetirlo no cambia nada."""
+    ensure_no_open_transaction("process_payment_succeeded")  # cancela hermanos en Stripe tras confirmar
     if payment_intent.get("status") != "succeeded":
         return FulfillmentResult(status="ignored")
     found = _find_attempt(payment_intent)
