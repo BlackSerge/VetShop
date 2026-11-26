@@ -1,5 +1,5 @@
 """
-Congelación de operaciones (B0, Fase 3).
+Congelación de operaciones.
 
 Dos mecanismos complementarios:
 
@@ -29,16 +29,26 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from django.conf import settings
-from django.db import connection, connections, transaction
+from django.db import IntegrityError, OperationalError, connection, connections, transaction
 from django.utils import timezone
 
-from .exceptions import InvalidFreezeTransition, OperationsFrozenError
+from .exceptions import FreezeLockTimeout, FreezeRowMissing, InvalidFreezeTransition, OperationsFrozenError
 from .models import OperationsFreeze
 
 logger = logging.getLogger("operaciones.freeze")
 
 # Clave del cerrojo consultivo (< 2**31: en pg_locks aparece con classid=0, objid=clave).
 ADVISORY_LOCK_KEY = 734100201
+
+# Espera máxima por la fila en begin() y unfreeze(): por debajo del límite de 30 s de Gunicorn.
+ROW_LOCK_TIMEOUT = 10.0
+# complete() y repair() esperan la fila como mucho el tiempo que les queda de `timeout`, y
+# nunca menos que esto: su duración total queda acotada por timeout + MIN_ROW_LOCK_WAIT.
+MIN_ROW_LOCK_WAIT = 1.0
+
+_LOCK_NOT_AVAILABLE = "55P03"  # SQLSTATE de PostgreSQL al agotarse lock_timeout
+_HELD_LOCKS_ATTR = "_vetshop_freeze_advisory_locks"
+_ROW_MISSING = "Falta la fila de congelación: el sistema sigue cerrado. Ejecuta `manage.py ops_freeze repair`."
 
 State = OperationsFreeze.State
 
@@ -49,11 +59,6 @@ def _is_postgres(conn=None) -> bool:
 
 def _freeze_table() -> str:
     return connection.ops.quote_name(OperationsFreeze._meta.db_table)
-
-
-# ---------------------------------------------------------------------------
-# Lectura del estado
-# ---------------------------------------------------------------------------
 
 
 def read_state() -> str:
@@ -85,20 +90,56 @@ def read_state_for_write() -> str:
 
 
 def assert_writes_allowed() -> None:
-    """Rechaza la escritura local si las operaciones no están en OFF."""
     state = read_state_for_write()
     if state != State.OFF:
         raise OperationsFrozenError(state)
 
 
-# ---------------------------------------------------------------------------
-# Cerrojo consultivo para llamadas externas
-# ---------------------------------------------------------------------------
+def _held_locks(conn) -> dict:
+    """Cerrojos de B0 que tiene la sesión actual de `conn`.
+
+    Solo se liberan los cerrojos anotados aquí, nunca otros cerrojos consultivos de la sesión.
+    """
+    held = getattr(conn, _HELD_LOCKS_ATTR, None)
+    if held is None or held["session"] is not conn.connection:
+        # Sesión nueva: al cerrar la anterior, PostgreSQL ya liberó sus cerrojos.
+        held = {"session": conn.connection, "shared": 0, "exclusive": 0}
+        setattr(conn, _HELD_LOCKS_ATTR, held)
+    return held
 
 
-def _try_shared_lock(cursor) -> bool:
-    cursor.execute("SELECT pg_try_advisory_lock_shared(%s)", [ADVISORY_LOCK_KEY])
-    return bool(cursor.fetchone()[0])
+def _try_lock(cursor, mode: str) -> bool:
+    function = "pg_try_advisory_lock_shared" if mode == "shared" else "pg_try_advisory_lock"
+    cursor.execute(f"SELECT {function}(%s)", [ADVISORY_LOCK_KEY])
+    acquired = bool(cursor.fetchone()[0])
+    if acquired:
+        _held_locks(connection)[mode] += 1
+    return acquired
+
+
+def _release_lock(conn, mode: str) -> None:
+    held = getattr(conn, _HELD_LOCKS_ATTR, None)
+    if not held or not held[mode]:
+        return
+    if conn.connection is None or held["session"] is not conn.connection:
+        setattr(conn, _HELD_LOCKS_ATTR, None)  # La sesión se cerró: PostgreSQL ya liberó el cerrojo.
+        return
+    function = "pg_advisory_unlock_shared" if mode == "shared" else "pg_advisory_unlock"
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(f"SELECT {function}(%s)", [ADVISORY_LOCK_KEY])
+            released = cursor.fetchone()[0]
+    except Exception:
+        # Sigue anotado: lo reintenta el receptor de request_finished.
+        logger.exception("No se pudo liberar el cerrojo consultivo (%s)", mode)
+        return
+    held[mode] -= 1
+    if not released:
+        logger.error("El cerrojo consultivo (%s) anotado no estaba en poder de la sesión", mode)
+
+
+def _release_shared_lock() -> None:
+    _release_lock(connection, "shared")
 
 
 @contextmanager
@@ -120,7 +161,7 @@ def external_operation_gate(acquire_timeout: float = 5.0):
         deadline = time.monotonic() + acquire_timeout
         with connection.cursor() as cursor:
             while True:
-                if _try_shared_lock(cursor):
+                if _try_lock(cursor, "shared"):
                     acquired = True
                     break
                 if time.monotonic() >= deadline:
@@ -138,26 +179,15 @@ def external_operation_gate(acquire_timeout: float = 5.0):
             _release_shared_lock()
 
 
-def _release_shared_lock() -> None:
-    if connection.connection is None:
-        return  # La conexión se cerró: PostgreSQL ya liberó el cerrojo.
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_unlock_shared(%s)", [ADVISORY_LOCK_KEY])
-    except Exception:
-        logger.exception("No se pudo liberar el cerrojo consultivo compartido")
-
-
 def release_advisory_locks_after_request(sender=None, **kwargs) -> None:
-    """Receptor de request_finished: libera cualquier cerrojo consultivo de sesión."""
     for conn in connections.all(initialized_only=True):
-        if conn.vendor != "postgresql" or conn.connection is None or conn.in_atomic_block:
+        held = getattr(conn, _HELD_LOCKS_ATTR, None)
+        if not held or not (held["shared"] or held["exclusive"]):
             continue
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_unlock_all()")
-        except Exception:
-            logger.exception("No se pudieron liberar los cerrojos consultivos al terminar la petición")
+        logger.error("Cerrojo consultivo de B0 sin liberar al terminar la petición: %s", held)
+        for mode in ("shared", "exclusive"):
+            for _ in range(held[mode]):
+                _release_lock(conn, mode)
 
 
 def current_backend_pid() -> Optional[int]:
@@ -182,15 +212,18 @@ def advisory_lock_holders() -> Optional[list[dict]]:
         return [{"pid": pid, "mode": mode, "granted": granted} for pid, mode, granted in cursor.fetchall()]
 
 
-# ---------------------------------------------------------------------------
-# Transiciones
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class CompleteResult:
     frozen: bool
     state: str
+    holders: Optional[list[dict]] = field(default=None)
+    message: str = ""
+
+
+@dataclass
+class RepairResult:
+    created: bool
+    state: Optional[str]
     holders: Optional[list[dict]] = field(default=None)
     message: str = ""
 
@@ -201,19 +234,75 @@ def _actor_id(actor) -> Optional[int]:
     return None
 
 
+def _require_outside_transaction(operation: str) -> None:
+    # En PostgreSQL el cambio debe confirmarse al salir, y SET LOCAL no debe
+    # extenderse a la transacción de quien llama.
+    if connection.in_atomic_block and _is_postgres():
+        raise RuntimeError(f"FreezeService.{operation}() no puede ejecutarse dentro de una transacción")
+
+
+@contextmanager
+def _freeze_row_transaction(lock_timeout: float):
+    """Transacción cuya espera por bloqueos de fila no supera `lock_timeout` segundos."""
+    try:
+        with transaction.atomic():
+            if _is_postgres():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT set_config('lock_timeout', %s, true)",
+                        [f"{max(int(lock_timeout * 1000), 1)}ms"],  # 0 desactivaría el límite
+                    )
+            yield
+    except OperationalError as exc:
+        if getattr(exc.__cause__, "pgcode", None) == _LOCK_NOT_AVAILABLE:
+            logger.warning("Fila de congelación bloqueada más de %.1f s: no se cambió nada", lock_timeout)
+            raise FreezeLockTimeout(
+                f"La fila de congelación sigue bloqueada tras {lock_timeout:.1f} s "
+                "(hay una escritura en curso). No se cambió nada: reintenta."
+            ) from exc
+        raise
+
+
+def _select_row_for_update() -> OperationsFreeze:
+    try:
+        return OperationsFreeze.objects.select_for_update().get(pk=OperationsFreeze.SINGLETON_ID)
+    except OperationsFreeze.DoesNotExist:
+        raise FreezeRowMissing(_ROW_MISSING) from None
+
+
+def _row_state() -> Optional[str]:
+    return OperationsFreeze.objects.filter(pk=OperationsFreeze.SINGLETON_ID).values_list("state", flat=True).first()
+
+
+def _acquire_exclusive(deadline: float, poll_interval: float) -> bool:
+    with connection.cursor() as cursor:
+        while True:
+            if _try_lock(cursor, "exclusive"):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(poll_interval)
+
+
+def _remaining_row_wait(deadline: float) -> float:
+    return max(deadline - time.monotonic(), MIN_ROW_LOCK_WAIT)
+
+
 class FreezeService:
     @staticmethod
     def get() -> OperationsFreeze:
         return OperationsFreeze.objects.get(pk=OperationsFreeze.SINGLETON_ID)
 
     @staticmethod
-    def begin(actor=None, reason: str = "") -> OperationsFreeze:
+    def begin(actor=None, reason: str = "", lock_timeout: float = ROW_LOCK_TIMEOUT) -> OperationsFreeze:
         """OFF -> DRAINING. Idempotente si ya está en DRAINING o FROZEN.
 
-        `FOR UPDATE` sobre la fila espera a las escrituras locales que la tienen con FOR SHARE.
+        `FOR UPDATE` sobre la fila espera a las escrituras locales que la tienen con FOR SHARE,
+        como mucho `lock_timeout` segundos (después, FreezeLockTimeout sin cambios).
         """
-        with transaction.atomic():
-            obj = OperationsFreeze.objects.select_for_update().get(pk=OperationsFreeze.SINGLETON_ID)
+        _require_outside_transaction("begin")
+        with _freeze_row_transaction(lock_timeout):
+            obj = _select_row_for_update()
             if obj.state == State.OFF:
                 now = timezone.now()
                 obj.state = State.DRAINING
@@ -233,38 +322,31 @@ class FreezeService:
         No cambia nada si no se obtiene el cerrojo dentro de `timeout`: el estado
         sigue en DRAINING (que ya bloquea todo lo nuevo) y se informa de quién lo tiene.
         """
-        if connection.in_atomic_block and _is_postgres():
-            raise RuntimeError("FreezeService.complete() no puede ejecutarse dentro de una transacción")
-
-        state = read_state()
+        _require_outside_transaction("complete")
+        deadline = time.monotonic() + timeout
+        state = _row_state()
+        if state is None:
+            raise FreezeRowMissing(_ROW_MISSING)
         if state == State.FROZEN:
             return CompleteResult(frozen=True, state=state, message="Ya estaba congelado")
         if state == State.OFF:
             raise InvalidFreezeTransition("Primero hay que iniciar la congelación (estado OFF)")
 
-        postgres = _is_postgres()
         acquired = False
-        if postgres:
-            deadline = time.monotonic() + timeout
-            with connection.cursor() as cursor:
-                while True:
-                    cursor.execute("SELECT pg_try_advisory_lock(%s)", [ADVISORY_LOCK_KEY])
-                    if cursor.fetchone()[0]:
-                        acquired = True
-                        break
-                    if time.monotonic() >= deadline:
-                        holders = advisory_lock_holders()
-                        logger.warning("Drenaje incompleto tras %ss; cerrojo en poder de %s", timeout, holders)
-                        return CompleteResult(
-                            frozen=False,
-                            state=State.DRAINING,
-                            holders=holders,
-                            message="Siguen en curso llamadas externas iniciadas antes de la congelación",
-                        )
-                    time.sleep(poll_interval)
+        if _is_postgres():
+            acquired = _acquire_exclusive(deadline, poll_interval)
+            if not acquired:
+                holders = advisory_lock_holders()
+                logger.warning("Drenaje incompleto tras %ss; cerrojo en poder de %s", timeout, holders)
+                return CompleteResult(
+                    frozen=False,
+                    state=State.DRAINING,
+                    holders=holders,
+                    message="Siguen en curso llamadas externas iniciadas antes de la congelación",
+                )
         try:
-            with transaction.atomic():
-                obj = OperationsFreeze.objects.select_for_update().get(pk=OperationsFreeze.SINGLETON_ID)
+            with _freeze_row_transaction(_remaining_row_wait(deadline)):
+                obj = _select_row_for_update()
                 if obj.state != State.DRAINING:
                     return CompleteResult(frozen=obj.state == State.FROZEN, state=obj.state,
                                           message="El estado cambió durante el drenaje")
@@ -278,14 +360,14 @@ class FreezeService:
                 return CompleteResult(frozen=True, state=obj.state, message="Drenaje completado")
         finally:
             if acquired:
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT pg_advisory_unlock(%s)", [ADVISORY_LOCK_KEY])
+                _release_lock(connection, "exclusive")
 
     @staticmethod
-    def unfreeze(actor=None, reason: str = "") -> OperationsFreeze:
+    def unfreeze(actor=None, reason: str = "", lock_timeout: float = ROW_LOCK_TIMEOUT) -> OperationsFreeze:
         """DRAINING/FROZEN -> OFF."""
-        with transaction.atomic():
-            obj = OperationsFreeze.objects.select_for_update().get(pk=OperationsFreeze.SINGLETON_ID)
+        _require_outside_transaction("unfreeze")
+        with _freeze_row_transaction(lock_timeout):
+            obj = _select_row_for_update()
             if obj.state != State.OFF:
                 obj.state = State.OFF
                 obj.reason = reason
@@ -294,3 +376,53 @@ class FreezeService:
                 obj.save()
                 logger.warning("Operaciones reanudadas (OFF) por %s: %s", obj.changed_by_id or "cli", reason)
             return obj
+
+    @staticmethod
+    def repair(actor=None, reason: str = "", timeout: float = 20.0, poll_interval: float = 0.25) -> RepairResult:
+        """Recrea la fila si falta, siempre en FROZEN. Nunca modifica una fila existente.
+
+        Antes de crearla obtiene el cerrojo exclusivo, como complete(): FROZEN sigue
+        significando que no hay ninguna llamada externa en curso. Si no lo obtiene, no
+        crea nada y el sistema sigue cerrado (sin fila se comporta como congelado).
+        Para reanudar hace falta después un `unfreeze()` explícito.
+        """
+        _require_outside_transaction("repair")
+        deadline = time.monotonic() + timeout
+        existing = _row_state()
+        if existing is not None:
+            return RepairResult(created=False, state=existing, message="La fila existe: no se modifica")
+
+        acquired = False
+        if _is_postgres():
+            acquired = _acquire_exclusive(deadline, poll_interval)
+            if not acquired:
+                holders = advisory_lock_holders()
+                logger.error("repair: drenaje no demostrado tras %ss (cerrojo en poder de %s); fila sin crear",
+                             timeout, holders)
+                return RepairResult(
+                    created=False,
+                    state=None,
+                    holders=holders,
+                    message="Siguen en curso llamadas externas: no se recrea la fila y el sistema sigue cerrado",
+                )
+        try:
+            with _freeze_row_transaction(_remaining_row_wait(deadline)):
+                existing = _row_state()
+                if existing is not None:
+                    return RepairResult(created=False, state=existing, message="La fila existe: no se modifica")
+                now = timezone.now()
+                OperationsFreeze.objects.create(
+                    id=OperationsFreeze.SINGLETON_ID,
+                    state=State.FROZEN,
+                    reason=reason,
+                    changed_by_id=_actor_id(actor),
+                    changed_at=now,
+                    drained_at=now,
+                )
+            logger.critical("Fila de OperationsFreeze recreada en FROZEN por %s: %s", _actor_id(actor) or "cli", reason)
+            return RepairResult(created=True, state=State.FROZEN, message="Fila recreada en FROZEN")
+        except IntegrityError:
+            return RepairResult(created=False, state=_row_state(), message="La fila existe: no se modifica")
+        finally:
+            if acquired:
+                _release_lock(connection, "exclusive")

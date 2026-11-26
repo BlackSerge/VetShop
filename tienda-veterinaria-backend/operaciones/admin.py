@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .exceptions import InvalidFreezeTransition
+from .exceptions import FreezeLockTimeout, FreezeRowMissing, InvalidFreezeTransition
 from .freeze import FreezeService
 from .models import OperationsFreeze
 
@@ -37,15 +37,19 @@ class OperationsFreezeAdmin(admin.ModelAdmin):
 
     @admin.action(description="1. Iniciar congelación (DRAINING)")
     def iniciar_congelacion(self, request, queryset):
-        obj = FreezeService.begin(actor=request.user, reason=f"Acción del admin por {request.user.username}")
+        try:
+            obj = FreezeService.begin(actor=request.user, reason=f"Acción del admin por {request.user.username}")
+        except (FreezeLockTimeout, FreezeRowMissing) as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+            return
         self.message_user(request, f"Estado: {obj.state}. Ahora ejecuta «Completar congelación».", messages.WARNING)
 
     @admin.action(description="2. Completar congelación (FROZEN tras drenar)")
     def completar_congelacion(self, request, queryset):
         try:
-            # Por debajo del timeout de Gunicorn (30 s). Repetible e idempotente.
+            # timeout + MIN_ROW_LOCK_WAIT queda por debajo del límite de Gunicorn (30 s). Repetible e idempotente.
             result = FreezeService.complete(actor=request.user, timeout=20.0)
-        except InvalidFreezeTransition as exc:
+        except (InvalidFreezeTransition, FreezeLockTimeout, FreezeRowMissing) as exc:
             self.message_user(request, str(exc), messages.ERROR)
             return
         if result.frozen:
@@ -59,5 +63,9 @@ class OperationsFreezeAdmin(admin.ModelAdmin):
 
     @admin.action(description="3. Descongelar (OFF)")
     def descongelar(self, request, queryset):
-        obj = FreezeService.unfreeze(actor=request.user, reason=f"Acción del admin por {request.user.username}")
+        try:
+            obj = FreezeService.unfreeze(actor=request.user, reason=f"Acción del admin por {request.user.username}")
+        except (FreezeLockTimeout, FreezeRowMissing) as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+            return
         self.message_user(request, f"Estado: {obj.state}.", messages.SUCCESS)

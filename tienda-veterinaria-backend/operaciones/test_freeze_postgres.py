@@ -11,27 +11,39 @@ Solo se sustituye la llamada externa a Stripe.
 
 import threading
 import time
+from contextlib import contextmanager
 from decimal import Decimal
 
 import psycopg2
 import pytest
 import stripe
+from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
+from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from carrito.models import Cart, CartItem
+from operaciones.exceptions import FreezeLockTimeout, FreezeRowMissing, InvalidFreezeTransition
 from operaciones.freeze import (
     ADVISORY_LOCK_KEY,
+    MIN_ROW_LOCK_WAIT,
     FreezeService,
     State,
+    _try_lock,
     advisory_lock_holders,
     current_backend_pid,
     read_state,
     release_advisory_locks_after_request,
 )
+from operaciones.models import OperationsFreeze
 from pedidos.models import ExternalPaymentCall
+from productos.admin import ProductoAdmin
 from productos.models import Categoria, Producto
 from productos.serializers import ProductoCreateUpdateSerializer
 
@@ -260,7 +272,7 @@ def test_f15_no_advisory_lock_survives_requests_with_persistent_connections(monk
 
     # Una ruta de código que olvidara liberar el cerrojo: la red de seguridad lo libera.
     with connection.cursor() as cur:
-        cur.execute("SELECT pg_advisory_lock_shared(%s)", [ADVISORY_LOCK_KEY])
+        assert _try_lock(cur, "shared")
     assert len(granted_holders()) == 1
     release_advisory_locks_after_request()
     assert not granted_holders()
@@ -312,3 +324,325 @@ def test_m9_many_payments_and_freeze_activation(monkeypatch, product):
     before = len(windows)
     assert pay(*buyers[0]).status_code == 503
     assert len(windows) == before
+
+
+# Pruebas de las correcciones I1-I4 ---------------------------------------------
+
+FREEZE_TABLE = OperationsFreeze._meta.db_table
+OTHER_LOCK_KEY = 424242
+
+
+def raw_session(autocommit=False):
+    session = psycopg2.connect(**connection.get_connection_params())
+    session.autocommit = autocommit
+    return session
+
+
+@contextmanager
+def freeze_row_held_for_share():
+    """Otra sesión con una transacción abierta que tiene la fila de congelación con FOR SHARE."""
+    holder = raw_session()
+    with holder.cursor() as cur:
+        cur.execute(f"SELECT state FROM {FREEZE_TABLE} WHERE id = 1 FOR SHARE")
+    try:
+        yield holder
+    finally:
+        holder.rollback()
+        holder.close()
+
+
+def admin_patch(staff, product, name):
+    client = APIClient()
+    client.force_authenticate(user=staff)
+    return client.patch(f"/api/productos/admin/items/{product.slug}/", {"nombre": name}, format="json").status_code
+
+
+def test_i1_begin_gives_up_after_lock_timeout_behind_a_long_write(monkeypatch, product, django_user_model):
+    staff = django_user_model.objects.create_superuser(username="pg_i1", email="pg_i1@example.invalid", password="Root#Pass1234")
+    in_write, release = threading.Event(), threading.Event()
+    original_update = ProductoCreateUpdateSerializer.update
+
+    def slow_update(self, instance, validated_data):
+        in_write.set()
+        assert release.wait(15)
+        return original_update(self, instance, validated_data)
+
+    monkeypatch.setattr(ProductoCreateUpdateSerializer, "update", slow_update)
+    results = {}
+    writer = in_thread(lambda: admin_patch(staff, product, "Escritura larga"), results, "write")
+    assert in_write.wait(10)
+
+    started = time.monotonic()
+    with pytest.raises(FreezeLockTimeout):
+        FreezeService.begin(reason="I1", lock_timeout=0.5)
+    elapsed = time.monotonic() - started
+    assert 0.4 <= elapsed < 2.0
+    assert read_state() == State.OFF  # no se cambió nada
+
+    release.set()
+    writer.join(15)
+    assert results["write"] == 200
+    assert FreezeService.begin(reason="I1", lock_timeout=5).state == State.DRAINING
+
+
+def test_i1_unfreeze_gives_up_after_lock_timeout():
+    FreezeService.begin(reason="I1")
+    assert FreezeService.complete(timeout=5).frozen
+    with freeze_row_held_for_share():
+        started = time.monotonic()
+        with pytest.raises(FreezeLockTimeout):
+            FreezeService.unfreeze(lock_timeout=0.5)
+        assert time.monotonic() - started < 2.0
+        assert read_state() == State.FROZEN
+    assert FreezeService.unfreeze(lock_timeout=5).state == State.OFF
+
+
+def test_i1_complete_total_wait_is_bounded_by_timeout():
+    """Drenaje tardío + fila bloqueada: la duración total no supera timeout + MIN_ROW_LOCK_WAIT."""
+    FreezeService.begin(reason="I1")
+    in_flight = raw_session(autocommit=True)
+    with in_flight.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock_shared(%s)", [ADVISORY_LOCK_KEY])
+        assert cur.fetchone()[0]
+    # La llamada externa en curso termina a los 1.0 s (muere su sesión).
+    threading.Timer(1.0, in_flight.close).start()
+
+    timeout = 1.5
+    with freeze_row_held_for_share():
+        started = time.monotonic()
+        with pytest.raises(FreezeLockTimeout):
+            FreezeService.complete(timeout=timeout)
+        elapsed = time.monotonic() - started
+        assert read_state() == State.DRAINING
+    assert elapsed < timeout + MIN_ROW_LOCK_WAIT + 0.5
+    assert not granted_holders()  # el exclusivo se liberó
+    assert FreezeService.complete(timeout=5).frozen
+
+
+def test_i2_request_finished_releases_only_the_forgotten_b0_lock(monkeypatch, product, caplog):
+    buyer = make_buyer(product, "i2")
+    seen_during_call = []
+
+    def fake_create(**kwargs):
+        seen_during_call.append(granted_holders())
+        return Intent(1)
+
+    monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", fake_create)
+    # Una ruta que olvida liberar el cerrojo compartido.
+    monkeypatch.setattr("operaciones.freeze._release_shared_lock", lambda: None)
+
+    pid = current_backend_pid()
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_advisory_lock(%s)", [OTHER_LOCK_KEY])
+        cur.execute("SELECT pg_advisory_lock(7, 8)")
+    try:
+        assert pay(*buyer).status_code == 200  # petición real: request_finished se dispara al cerrarla
+        assert [h["mode"] for h in seen_during_call[0]] == ["ShareLock"]
+        assert not granted_holders()
+        assert current_backend_pid() == pid  # misma conexión persistente
+        assert "sin liberar al terminar la petición" in caplog.text
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = %s AND granted "
+                "AND ((classid = 0 AND objid = %s AND objsubid = 1) OR (classid = 7 AND objid = 8 AND objsubid = 2))",
+                [pid, OTHER_LOCK_KEY],
+            )
+            assert cur.fetchone()[0] == 2  # los demás cerrojos consultivos siguen intactos
+    finally:
+        with connection.cursor() as cur:
+            cur.execute("SELECT pg_advisory_unlock(%s)", [OTHER_LOCK_KEY])
+            cur.execute("SELECT pg_advisory_unlock(7, 8)")
+
+
+def test_i2_normal_request_releases_once_and_receiver_adds_no_query(monkeypatch, product):
+    buyer = make_buyer(product, "i2b")
+    monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", lambda **kw: Intent(1))
+    with CaptureQueriesContext(connection) as ctx:
+        assert pay(*buyer).status_code == 200
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    assert sum("pg_advisory_unlock_shared" in s for s in sqls) == 1
+    assert not any("pg_advisory_unlock_all" in s for s in sqls)
+    with CaptureQueriesContext(connection) as ctx:
+        release_advisory_locks_after_request()
+    assert ctx.captured_queries == []
+
+
+def test_i2_closed_connection_clears_annotation_without_error(caplog):
+    with connection.cursor() as cur:
+        assert _try_lock(cur, "shared")
+    connection.close()  # PostgreSQL libera el cerrojo al cerrar la sesión
+    release_advisory_locks_after_request()
+    assert "No se pudo liberar" not in caplog.text
+    assert not granted_holders()
+
+
+def test_concurrent_transitions_between_admins():
+    def run_pair(fn_a, fn_b):
+        barrier = threading.Barrier(2)
+        results = {}
+
+        def wrap(fn):
+            def inner():
+                barrier.wait(5)
+                try:
+                    return fn()
+                except InvalidFreezeTransition as exc:
+                    return exc
+            return inner
+
+        threads = [in_thread(wrap(fn_a), results, "a"), in_thread(wrap(fn_b), results, "b")]
+        for t in threads:
+            t.join(20)
+        return results["a"], results["b"]
+
+    a, b = run_pair(lambda: FreezeService.begin(reason="admin A"), lambda: FreezeService.begin(reason="admin B"))
+    assert a.state == b.state == State.DRAINING
+    obj = FreezeService.get()
+    assert obj.state == State.DRAINING and obj.reason in ("admin A", "admin B")
+
+    a, b = run_pair(lambda: FreezeService.complete(timeout=5), lambda: FreezeService.complete(timeout=5))
+    assert a.frozen and b.frozen
+    assert [a.message, b.message].count("Drenaje completado") == 1
+    assert read_state() == State.FROZEN
+
+    a, b = run_pair(lambda: FreezeService.unfreeze(reason="A"), lambda: FreezeService.begin(reason="B"))
+    # Serializados por FOR UPDATE: el estado final corresponde a la última transición.
+    assert read_state() in (State.OFF, State.DRAINING)
+
+    FreezeService.unfreeze()
+    FreezeService.begin(reason="carrera")
+    a, b = run_pair(lambda: FreezeService.complete(timeout=5), lambda: FreezeService.unfreeze(reason="A"))
+    # Cualquier orden acaba en OFF: complete() solo pasa a FROZEN desde DRAINING, bajo FOR UPDATE.
+    assert read_state() == State.OFF
+    assert not isinstance(b, Exception)
+    assert isinstance(a, InvalidFreezeTransition) or a.state in (State.FROZEN, State.OFF)
+    assert not granted_holders()
+
+
+def test_i3_missing_row_on_postgres_stays_closed_and_repair_requires_drain(monkeypatch, product, django_user_model):
+    staff = django_user_model.objects.create_superuser(username="pg_i3", email="pg_i3@example.invalid", password="Root#Pass1234")
+    buyer = make_buyer(product, "i3")
+    calls = []
+    monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", lambda **kw: calls.append(kw) or Intent(1))
+
+    OperationsFreeze.objects.all().delete()
+    assert read_state() == State.FROZEN
+    assert pay(*buyer).status_code == 503
+    assert admin_patch(staff, product, "sin fila") == 503
+    assert calls == []
+    for transition in (FreezeService.begin, FreezeService.complete, FreezeService.unfreeze):
+        with pytest.raises(FreezeRowMissing):
+            transition()
+
+    # Una llamada externa sigue en curso: repair no puede declarar FROZEN y no crea nada.
+    in_flight = raw_session(autocommit=True)
+    with in_flight.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock_shared(%s)", [ADVISORY_LOCK_KEY])
+        assert cur.fetchone()[0]
+    result = FreezeService.repair(timeout=1)
+    assert not result.created and result.state is None
+    assert any(h["mode"] == "ShareLock" and h["granted"] for h in result.holders)
+    assert not OperationsFreeze.objects.exists()
+    with pytest.raises(CommandError, match="ops_freeze repair"):
+        call_command("ops_freeze", "repair", "--timeout", "0.5")
+
+    in_flight.close()
+    assert wait_until(lambda: not granted_holders())
+    result = FreezeService.repair(reason="recuperación PG")
+    assert result.created and result.state == State.FROZEN
+    assert FreezeService.get().drained_at is not None
+    assert pay(*buyer).status_code == 503 and calls == []
+    assert not FreezeService.repair().created  # nunca sobrescribe
+    assert FreezeService.get().reason == "recuperación PG"
+    assert not granted_holders()
+
+    call_command("ops_freeze", "off")
+    assert pay(*buyer).status_code == 200 and len(calls) == 1
+
+
+def test_i3_concurrent_repairs_create_the_row_once():
+    OperationsFreeze.objects.all().delete()
+    barrier = threading.Barrier(3)
+    results = {}
+
+    def repair(n):
+        barrier.wait(5)
+        return FreezeService.repair(reason=f"repair {n}", timeout=5)
+
+    threads = [in_thread(lambda n=n: repair(n), results, n) for n in range(3)]
+    for t in threads:
+        t.join(20)
+    assert sum(results[n].created for n in range(3)) == 1
+    assert all(results[n].state == State.FROZEN for n in range(3))
+    assert OperationsFreeze.objects.count() == 1
+
+
+def test_django_admin_write_in_progress_completes_before_freeze(monkeypatch, product, django_user_model):
+    superuser = django_user_model.objects.create_superuser(username="pg_adm", email="pg_adm@example.invalid", password="Root#Pass1234")
+    model_admin = ProductoAdmin(Producto, admin.site)
+    request = RequestFactory().post("/admin/")
+    request.user = superuser
+    in_write, release = threading.Event(), threading.Event()
+    original_save = Producto.save
+
+    def slow_save(self, *args, **kwargs):
+        in_write.set()
+        assert release.wait(15)
+        return original_save(self, *args, **kwargs)
+
+    monkeypatch.setattr(Producto, "save", slow_save)
+
+    def save_from_admin(name):
+        obj = Producto.objects.get(pk=product.pk)
+        obj.nombre = name
+        model_admin.save_model(request, obj, form=None, change=True)
+        return "saved"
+
+    results = {}
+    writer = in_thread(lambda: save_from_admin("Admin antes de congelar"), results, "write")
+    assert in_write.wait(10)
+    freezer = in_thread(lambda: FreezeService.begin(reason="admin").state, results, "begin")
+    time.sleep(0.7)
+    assert "begin" not in results  # begin() espera al FOR SHARE del admin
+    release.set()
+    writer.join(15)
+    freezer.join(15)
+    assert results["write"] == "saved" and results["begin"] == State.DRAINING
+    product.refresh_from_db()
+    assert product.nombre == "Admin antes de congelar"
+
+    assert not model_admin.has_change_permission(request, product)
+    with pytest.raises(PermissionDenied):
+        save_from_admin("Después de congelar")
+    product.refresh_from_db()
+    assert product.nombre == "Admin antes de congelar"
+
+
+def test_import_command_stops_at_freeze_on_postgres(monkeypatch, product):
+    before = Producto.objects.count()
+    in_write, release = threading.Event(), threading.Event()
+    original_save = Producto.save
+
+    def slow_first_save(self, *args, **kwargs):
+        if not in_write.is_set():
+            in_write.set()
+            assert release.wait(15)
+        return original_save(self, *args, **kwargs)
+
+    monkeypatch.setattr(Producto, "save", slow_first_save)
+    results = {}
+    importer = in_thread(lambda: call_command("migrate_products_from_json"), results, "import")
+    assert in_write.wait(10)
+    freezer = in_thread(lambda: FreezeService.begin(reason="import").state, results, "begin")
+    time.sleep(0.7)
+    assert "begin" not in results  # begin() espera a la escritura en curso del comando
+    release.set()
+    importer.join(30)
+    freezer.join(15)
+
+    assert results["begin"] == State.DRAINING
+    assert isinstance(results["import"], CommandError)  # se detiene en el siguiente producto
+    assert Producto.objects.count() == before + 1  # solo se confirmó la escritura ya iniciada
+
+    with pytest.raises(CommandError):
+        call_command("reupload_to_cloudinary")

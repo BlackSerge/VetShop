@@ -41,8 +41,6 @@ def _external_calls_summary(holders) -> dict:
 
 
 class OpsStatusView(APIView):
-    """Estado operativo para staff: versión, congelación, drenaje y migraciones."""
-
     permission_classes = [permissions.IsAdminUser]
 
     @extend_schema(exclude=True)

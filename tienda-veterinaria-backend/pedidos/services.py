@@ -42,9 +42,8 @@ class PaymentService:
 
     @staticmethod
     def create_payment_intent(user_id: int, cart_id: int) -> str:
-        # Comprobación previa sin bloqueo: rechaza antes de validar el carrito, para que
-        # una petición inocua (carrito vacío) demuestre la congelación. La comprobación
-        # que garantiza el drenaje es la del cerrojo consultivo justo antes de Stripe.
+        # Comprobación previa sin bloqueo, para verificar la congelación con una petición inocua.
+        # No garantiza el drenaje: eso lo hace el cerrojo consultivo justo antes de Stripe.
         if read_freeze_state() != FreezeState.OFF:
             raise OperationsFrozenError(read_freeze_state())
 
@@ -68,7 +67,6 @@ class PaymentService:
             amount = int(cart.total_price * 100)
 
 
-            # B0: cerrojo de congelación + ticket confirmado antes de la petición HTTP.
             with external_payment_call(user_id=user_id, cart_id=cart_id) as call:
                 intent = stripe.PaymentIntent.create(
                     amount=amount,

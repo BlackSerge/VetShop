@@ -13,6 +13,7 @@ from decimal import Decimal
 
 import pytest
 import stripe
+from django.db import DatabaseError
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -22,7 +23,12 @@ from django.test import RequestFactory, override_settings
 from rest_framework.test import APIClient
 
 from carrito.models import Cart, CartItem
-from operaciones.exceptions import InvalidFreezeTransition, OperationsFrozenError
+from operaciones.exceptions import (
+    FreezeLockTimeout,
+    FreezeRowMissing,
+    InvalidFreezeTransition,
+    OperationsFrozenError,
+)
 from operaciones.freeze import (
     FreezeService,
     State,
@@ -32,6 +38,7 @@ from operaciones.freeze import (
     release_advisory_locks_after_request,
 )
 from operaciones.models import OperationsFreeze
+from pedidos.external_calls import external_payment_call
 from pedidos.models import ExternalPaymentCall, Order
 from productos.admin import ProductoAdmin
 from productos.models import Categoria, Producto
@@ -496,3 +503,179 @@ def test_freeze_row_cannot_be_edited_or_deleted_from_admin(client, superuser):
     response = client.post(f"{ADMIN_FREEZE_URL}1/delete/", {"post": "yes"})
     assert response.status_code == 403
     assert OperationsFreeze.objects.filter(pk=1).exists()
+
+
+# ---------------------------------------------------------------------------
+# Fila de congelación ausente y `ops_freeze repair`
+# ---------------------------------------------------------------------------
+
+
+def test_transitions_with_missing_row_raise_row_missing():
+    OperationsFreeze.objects.all().delete()
+    with pytest.raises(FreezeRowMissing):
+        FreezeService.begin()
+    with pytest.raises(FreezeRowMissing):
+        FreezeService.unfreeze()
+    # complete() no debe informar «ya congelado» cuando lo que falta es la fila.
+    with pytest.raises(FreezeRowMissing):
+        FreezeService.complete()
+    assert not OperationsFreeze.objects.exists()
+
+
+def test_system_stays_closed_while_row_missing(buyer, fake_stripe, admin_client, product):
+    OperationsFreeze.objects.all().delete()
+    assert pay(*buyer).status_code == 503
+    assert fake_stripe.calls == 0
+    response = admin_client.patch(f"/api/productos/admin/items/{product.slug}/", {"nombre": "x"}, format="json")
+    assert response.status_code == 503
+
+
+def test_repair_recreates_missing_row_only_in_frozen(buyer, fake_stripe, superuser):
+    OperationsFreeze.objects.all().delete()
+    result = FreezeService.repair(actor=superuser, reason="fila borrada")
+    assert result.created and result.state == State.FROZEN
+    obj = OperationsFreeze.objects.get(pk=1)
+    assert obj.state == State.FROZEN and obj.drained_at and obj.reason == "fila borrada"
+    assert obj.changed_by == superuser
+    # Sigue cerrado: reanudar exige un unfreeze explícito.
+    assert pay(*buyer).status_code == 503
+    assert fake_stripe.calls == 0
+    assert FreezeService.unfreeze().state == State.OFF
+    assert pay(*buyer).status_code == 200
+
+
+@pytest.mark.parametrize("state", [State.OFF, State.DRAINING, State.FROZEN])
+def test_repair_never_overwrites_existing_row(state):
+    OperationsFreeze.objects.filter(pk=1).update(state=state, reason="original")
+    result = FreezeService.repair(reason="no debe aplicarse")
+    assert not result.created and result.state == state
+    obj = OperationsFreeze.objects.get(pk=1)
+    assert obj.state == state and obj.reason == "original"
+
+
+def test_ops_freeze_repair_command(capsys):
+    OperationsFreeze.objects.all().delete()
+    call_command("ops_freeze", "status")
+    status = json.loads(capsys.readouterr().out)
+    assert status["state"] == State.FROZEN and status["row_present"] is False
+    call_command("ops_freeze", "repair", "--reason", "recuperación")
+    assert "recreada en FROZEN" in capsys.readouterr().out
+    assert read_state() == State.FROZEN
+    call_command("ops_freeze", "repair")
+    assert "no se modifica" in capsys.readouterr().out
+    assert OperationsFreeze.objects.get(pk=1).reason == "recuperación"
+
+
+@pytest.mark.parametrize("action", ["begin", "complete", "off"])
+def test_ops_freeze_commands_with_missing_row_point_to_repair(action):
+    OperationsFreeze.objects.all().delete()
+    with pytest.raises(CommandError, match="ops_freeze repair"):
+        call_command("ops_freeze", action)
+    assert not OperationsFreeze.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# Plazo de espera por la fila: errores controlados
+# ---------------------------------------------------------------------------
+
+
+def _raise_lock_timeout(*args, **kwargs):
+    raise FreezeLockTimeout("La fila de congelación sigue bloqueada: reintenta.")
+
+
+@pytest.mark.parametrize(
+    "method, action, initial",
+    [
+        ("begin", "iniciar_congelacion", State.OFF),
+        ("complete", "completar_congelacion", State.DRAINING),
+        ("unfreeze", "descongelar", State.FROZEN),
+    ],
+)
+def test_admin_actions_report_lock_timeout_without_changes(client, superuser, monkeypatch, method, action, initial):
+    set_state(initial)
+    monkeypatch.setattr(FreezeService, method, staticmethod(_raise_lock_timeout))
+    client.force_login(superuser)
+    response = _run_admin_action(client, action)
+    assert response.status_code == 200
+    assert "reintenta" in response.content.decode()
+    assert read_state() == initial
+
+
+@pytest.mark.parametrize("method, action", [("begin", "begin"), ("complete", "complete"), ("unfreeze", "off")])
+def test_ops_freeze_command_reports_lock_timeout(monkeypatch, method, action):
+    monkeypatch.setattr(FreezeService, method, staticmethod(_raise_lock_timeout))
+    with pytest.raises(CommandError, match="reintenta"):
+        call_command("ops_freeze", action)
+
+
+def test_ops_freeze_command_passes_lock_timeout(monkeypatch):
+    seen = {}
+
+    def fake_begin(**kwargs):
+        seen.update(kwargs)
+        return OperationsFreeze(state=State.DRAINING)
+
+    monkeypatch.setattr(FreezeService, "begin", staticmethod(fake_begin))
+    call_command("ops_freeze", "begin", "--lock-timeout", "2.5")
+    assert seen["lock_timeout"] == 2.5
+
+
+# ---------------------------------------------------------------------------
+# ExternalPaymentCall: fallos después de que Stripe responda
+# ---------------------------------------------------------------------------
+
+
+def test_exception_after_stripe_success_keeps_object_id(buyer):
+    user, cart = buyer
+    with pytest.raises(RuntimeError):
+        with external_payment_call(user_id=user.id, cart_id=cart.id) as call:
+            call.mark_succeeded("pi_after_ok")
+            raise RuntimeError("falla algo posterior")
+    ticket = ExternalPaymentCall.objects.get()
+    # El PaymentIntent existe: nunca se registra como rechazado ni se pierde su id.
+    assert ticket.outcome == ExternalPaymentCall.Outcome.SUCCEEDED
+    assert ticket.stripe_object_id == "pi_after_ok"
+    assert ticket.error_class == "RuntimeError"
+    assert ticket.finished_at is not None
+
+
+def _failing_close(*args, **kwargs):
+    raise DatabaseError("base de datos no disponible")
+
+
+def test_close_failure_after_stripe_success_leaves_in_flight_and_logs_id(buyer, monkeypatch, caplog):
+    user, cart = buyer
+    monkeypatch.setattr("pedidos.external_calls._close", _failing_close)
+    with pytest.raises(DatabaseError):
+        with external_payment_call(user_id=user.id, cart_id=cart.id) as call:
+            call.mark_succeeded("pi_unrecorded")
+    ticket = ExternalPaymentCall.objects.get()
+    assert ticket.outcome == ExternalPaymentCall.Outcome.IN_FLIGHT
+    assert ticket.finished_at is None
+    log = caplog.text
+    assert f"ExternalPaymentCall {ticket.id} queda IN_FLIGHT" in log
+    assert "stripe_object_id=pi_unrecorded" in log
+    assert f"cart_id={cart.id}" in log
+
+
+def test_close_failure_after_stripe_error_keeps_original_exception(buyer, monkeypatch, caplog):
+    user, cart = buyer
+    monkeypatch.setattr("pedidos.external_calls._close", _failing_close)
+    with pytest.raises(stripe.APIConnectionError):
+        with external_payment_call(user_id=user.id, cart_id=cart.id):
+            raise stripe.APIConnectionError("timeout")
+    ticket = ExternalPaymentCall.objects.get()
+    assert ticket.outcome == ExternalPaymentCall.Outcome.IN_FLIGHT
+    assert f"ExternalPaymentCall {ticket.id} queda IN_FLIGHT" in caplog.text
+    assert "stripe_object_id=desconocido" in caplog.text
+
+
+def test_interruption_after_stripe_success_logs_object_id(buyer, caplog):
+    user, cart = buyer
+    with pytest.raises(SimulatedProcessDeath):
+        with external_payment_call(user_id=user.id, cart_id=cart.id) as call:
+            call.mark_succeeded("pi_interrupted")
+            raise SimulatedProcessDeath()
+    ticket = ExternalPaymentCall.objects.get()
+    assert ticket.outcome == ExternalPaymentCall.Outcome.IN_FLIGHT
+    assert "stripe_object_id=pi_interrupted" in caplog.text

@@ -1,5 +1,3 @@
-"""Protección de escrituras locales frente a la congelación (API DRF y admin de Django)."""
-
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
@@ -10,11 +8,7 @@ SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 
 class FreezeGuardedWriteMixin:
-    """Para vistas DRF de administración: las peticiones de escritura se ejecutan en una
-    transacción que comprueba la congelación con FOR SHARE antes de cualquier escritura.
-
-    La comprobación va después de autenticación y permisos (un anónimo sigue recibiendo 401).
-    """
+    """La comprobación va después de autenticación y permisos (un anónimo sigue recibiendo 401)."""
 
     def dispatch(self, request, *args, **kwargs):
         if request.method.upper() not in SAFE_METHODS:

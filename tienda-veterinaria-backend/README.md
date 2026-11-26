@@ -148,13 +148,18 @@ Para desplegar cambios incompatibles sin riesgo existe una congelación en base 
   categorías e imágenes (API: 503; admin de Django: 403; comandos de gestión: error).
 - **Qué no bloquea:** el webhook de Stripe, la navegación, el carrito, el login y los pedidos.
 - **Cómo se usa:** admin de Django → «Congelación de operaciones» (solo superusuarios), acciones
-  1, 2 y 3; o `python manage.py ops_freeze status|begin|complete|off`.
+  1, 2 y 3; o `python manage.py ops_freeze status|begin|complete|off`. Si una transición no obtiene
+  la fila en su plazo (`--lock-timeout`, 10 s por defecto), no cambia nada y se puede repetir.
+- **Si falta la fila de congelación:** el sistema se comporta como congelado.
+  `python manage.py ops_freeze repair` la recrea siempre en `FROZEN` (nunca en `OFF`) tras comprobar
+  el drenaje, y no modifica una fila existente. Para reanudar: `ops_freeze off`.
 - `FROZEN` solo se alcanza cuando ninguna llamada a Stripe iniciada antes sigue en curso: lo demuestra
   un cerrojo consultivo de PostgreSQL.
 - **Estado:** `GET /api/ops/status/` (solo staff): versión (`backend/release.py`), estado de la
   congelación, sesiones con el cerrojo, llamadas externas abiertas o huérfanas y últimas migraciones.
 
-Detalle, pruebas y procedimiento: `docs/fases/FASE-3-B0-congelacion.md`.
+Detalle, pruebas y procedimiento: `docs/fases/FASE-3-B0-congelacion.md` y
+`docs/fases/FASE-3-B0-correcciones.md`.
 
 Pruebas de concurrencia en PostgreSQL (solo un servidor local y desechable):
 

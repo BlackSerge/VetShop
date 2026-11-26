@@ -18,8 +18,8 @@ comportamiento funcional.
 | Tickets | `pedidos/models.py` (`ExternalPaymentCall`), `pedidos/external_calls.py` | Registro confirmado **antes** de la petición HTTP y cerrado después: `succeeded`, `rejected_pre_execution`, `indeterminate`. Si el proceso muere queda `in_flight` |
 | Escrituras locales | `operaciones/guards.py` | API de administración (categorías, productos, imágenes), admin de Django (productos, categorías, imágenes en línea) y comandos `migrate_products_from_json` y `reupload_to_cloudinary` |
 | Estado | `GET /api/ops/status/` (`operaciones/views.py`) | Solo staff, `Cache-Control: no-store`, fuera del esquema OpenAPI |
-| Control | Admin de Django (solo superusuarios) y `python manage.py ops_freeze status\|begin\|complete\|off` | Activar, completar y retirar la congelación |
-| Red de seguridad | `operaciones/apps.py` | Al terminar cada petición se ejecuta `pg_advisory_unlock_all()` |
+| Control | Admin de Django (solo superusuarios) y `python manage.py ops_freeze status\|begin\|complete\|off\|repair` | Activar, completar y retirar la congelación; recrear la fila si falta |
+| Red de seguridad | `operaciones/apps.py` | Al terminar la petición se liberan solo los cerrojos de B0 que una ruta de error no liberó (anotados por conexión) |
 
 ## Cómo funciona
 
@@ -58,7 +58,8 @@ para comprobar la congelación durante el despliegue. La garantía sigue siendo 
   todo lo nuevo. Se repite «Completar congelación».
 - **El drenaje no termina en el plazo:** `complete()` no cambia nada, el estado sigue en `DRAINING` e
   informa de las sesiones que tienen el cerrojo. Desde el admin el plazo es de 20 s, por debajo del
-  límite de 30 s de Gunicorn, y la acción se puede repetir. Desde el comando es de 120 s.
+  límite de 30 s de Gunicorn, y la acción se puede repetir. Desde el comando es de 120 s. La espera
+  por la fila también está acotada (`lock_timeout`; ver `FASE-3-B0-correcciones.md`).
 
 ### Lo que no se congela
 El webhook de Stripe (sigue registrando cobros y creando pedidos), la navegación pública, el

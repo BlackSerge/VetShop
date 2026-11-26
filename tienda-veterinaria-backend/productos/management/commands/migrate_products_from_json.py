@@ -59,8 +59,7 @@ class Command(BaseCommand):
             if not sku:
                 sku = f"GEN-{slugify(item.get('nombre'))[:10].upper()}"
 
-            # Todas las escrituras (categoría y producto) dentro de una transacción que
-            # comprueba la congelación con FOR SHARE.
+            # Toda escritura debe ir dentro de este bloque, después de la comprobación con FOR SHARE.
             with transaction.atomic():
                 assert_writes_allowed()
 

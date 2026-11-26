@@ -4,7 +4,7 @@ Referencia central de contexto, reglas, decisiones y fases pendientes de VetShop
 Léelo completo al empezar cada sesión. Si algo de este documento contradice el estado real del
 repositorio, verifica primero y luego actualiza el documento.
 
-Última actualización: 2026-11-24 (Fase 3: B0 implementado, pendiente de revisión).
+Última actualización: 2026-11-26 (Fase 3: correcciones I1–I4 de B0, pendientes de revisión).
 
 ---
 
@@ -254,7 +254,7 @@ Preguntar al usuario por el estado de estas acciones antes de cualquier tarea qu
 | 0 — Preservación y diagnóstico de Git | Diagnóstico completado (2026-11-21). Copia manual hecha por el usuario. Inventario detallado y estrategia → Fase 6 |
 | 1 — Despliegue y compatibilidad | **Completada** (`ca4afab`, `8a86bf2`, `f1f6a2a`) |
 | 2 — Tests y seguridad básica | **Completada** (commit `fix(tests)` de la Fase 2; ver `git log`) |
-| 3 — Seguridad de la aplicación | **En curso.** Diseño aprobado: V8. **B0** (congelación) implementado en un commit propio, pendiente de revisión; la implementación principal espera su aprobación |
+| 3 — Seguridad de la aplicación | **En curso.** Diseño aprobado: V8. **B0** (congelación) implementado y revisado; correcciones I1–I4 de la revisión en un commit propio, pendiente de revisión. La implementación principal espera su aprobación |
 | 4 — Dependencias y cadena de suministro | Pendiente |
 | 5 — Stripe y consistencia de pedidos | Pendiente |
 | 6 — Recuperación definitiva del historial Git | Pendiente |
@@ -313,8 +313,8 @@ Detalle completo: `docs/fases/FASE-2-tests-y-contrasenas.md`. No reabrir salvo p
 ### FASE 3 — Seguridad de la aplicación
 **Diseño aprobado: aclaración V8** (pagos con instantánea `PaymentAttempt`, reconciliación con Stripe,
 congelación, `stock_version`, límites de peticiones, JWT, permisos). Entregas en orden obligatorio:
-1. **B0 — congelación de operaciones** (hecho, pendiente de revisión). Detalle:
-   `docs/fases/FASE-3-B0-congelacion.md`. `OperationsFreeze` (`OFF`/`DRAINING`/`FROZEN`), cerrojo
+1. **B0 — congelación de operaciones** (hecho; correcciones I1–I4 pendientes de revisión). Detalle:
+   `docs/fases/FASE-3-B0-congelacion.md` y `docs/fases/FASE-3-B0-correcciones.md`. `OperationsFreeze` (`OFF`/`DRAINING`/`FROZEN`), cerrojo
    consultivo de sesión alrededor de `PaymentIntent.create`, `ExternalPaymentCall`, `FOR SHARE` en
    escrituras de catálogo, `/api/ops/status/` (solo staff) y `ops_freeze`. Versión `phase3-b0`.
 2. **Implementación principal** (no empezar sin aprobación expresa de B0).
@@ -496,6 +496,8 @@ La copia manual completa (solo lectura), reflogs, objetos inalcanzables, stashes
 | Congelación en BD (`OperationsFreeze`) + cerrojo consultivo de sesión + `ExternalPaymentCall` | Una variable de entorno exige reiniciar y deja instancias antiguas sin congelar; el cerrojo demuestra el drenaje de llamadas a Stripe y PostgreSQL lo libera si el proceso muere | Fase 3 B0 |
 | `backend.settings.pg_concurrency` (no `test_postgres`) | `test_*.py` lo recogía pytest como archivo de tests | Fase 3 B0 |
 | Comprobación previa sin bloqueo en `create-payment-intent` | Permite verificar la congelación con una petición inocua; la garantía es el cerrojo | Fase 3 B0 |
+| `ops_freeze repair` recrea la fila solo en `FROZEN` y tras obtener el cerrojo exclusivo | Sin fila el sistema ya está cerrado; recrearla en `OFF` lo abriría sin decisión explícita, y `FROZEN` debe seguir significando drenaje demostrado | Fase 3 B0 (correcciones) |
+| La red de seguridad libera solo los cerrojos anotados de B0 | `pg_advisory_unlock_all()` en cada petición costaba un viaje a Neon y liberaría cerrojos consultivos ajenos | Fase 3 B0 (correcciones) |
 | `UserService.validate_password_strength(password, user=None)` | Sin el usuario, `UserAttributeSimilarityValidator` no puede actuar | Fase 2 |
 | Ignorar las diferencias de EOL en los commits (contenido LF en el índice) | Evitar normalización masiva no autorizada | todos |
 

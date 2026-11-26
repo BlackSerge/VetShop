@@ -83,7 +83,6 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Las pruebas marcadas `postgres` solo se ejecutan con la excepción PostgreSQL."""
     from django.conf import settings
 
     if settings.DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
