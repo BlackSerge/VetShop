@@ -189,6 +189,13 @@ mínimo, 404 carrito ajeno, 409 stock, producto no disponible, pago bloqueado o 
   webhook frente a cancelación, últimas existencias, webhook frente a carrito y a un pago nuevo, líneas en
   orden opuesto y `cancel_order` sin interbloqueos, `lock_timeout`, muerte del proceso con el cerrojo de B0,
   restricciones.
+- **Carreras deterministas** (`pedidos/test_support.py`): `pause_at(monkeypatch, punto)` detiene al primer hilo
+  que pasa por un `crash_point`; `pause_after(monkeypatch, módulo, función)` lo detiene justo después de que
+  la función devuelva (p. ej. tras tomar un bloqueo); `Worker` ejecuta una operación en su propio hilo. En
+  PostgreSQL, `wait_for_lock_waiters()` consulta `pg_stat_activity` y vuelve solo cuando otra sesión está
+  bloqueada esperando: así el orden entre las dos operaciones se fuerza sin pausas de tiempo y el estado final
+  se afirma de forma exacta. El orden de bloqueos (Cart → PaymentAttempt → Producto) se comprueba también en
+  el SQL emitido.
 - Mutaciones (copias desechables): cada garantía clave falla si se elimina (propiedad del carrito, precio
   del servidor, ventana de 23 h, clave de idempotencia, contador antes de la llamada, importe, `may_fulfill`,
   hermanos, resta del carrito, stock condicional, 500 del webhook, `FOR UPDATE` del carrito, orden de

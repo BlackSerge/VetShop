@@ -495,11 +495,17 @@ def test_idempotency_window_exceeded_goes_to_reconciling_without_calling_create(
 
 def test_stored_500_goes_to_reconciling_on_the_second_observation(api, user, cart):
     api.create_script.append("error_500")
-    assert pay(user).status_code == 503
-    assert only_attempt().status == Status.CREATING
-    assert pay(user).status_code in (409, 503)  # Stripe devuelve el mismo 500 guardado
+    assert pay(user).status_code == 503  # primera observación: sigue en CREATING
+    attempt = only_attempt()
+    assert attempt.status == Status.CREATING and attempt.stripe_calls_started == 1
+    assert pay(user).status_code == 503  # Stripe devuelve el mismo 500 guardado: segunda observación
     attempt = only_attempt()
     assert attempt.status == Status.RECONCILING and attempt.stripe_calls_started == 2
+    assert attempt.stripe_calls_indeterminate == 2 and attempt.stripe_payment_intent_id is None
+    api.calls.clear()
+    blocked = pay(user)  # la tercera petición reconcilia (sin pruebas positivas) y se bloquea
+    assert blocked.status_code == 409 and blocked.json()["code"] == "PAYMENT_BLOCKED"
+    assert [call[0] for call in api.calls] == ["list"] and only_attempt().status == Status.RECONCILING
 
 
 def test_closing_the_ticket_failure_leaves_it_in_flight_but_keeps_the_stripe_id(api, user, cart, monkeypatch):
@@ -635,8 +641,19 @@ def test_crash_during_reconciliation_leaves_a_consistent_state_and_can_be_repeat
     assert payment_recovery.reconcile_attempt(reconciling.pk) == Status.PENDING
 
 
-def test_reconciling_attempt_blocks_new_payments_until_resolved(api, reconciling):
+def test_reconciling_attempt_is_adopted_by_the_next_payment_request(api, reconciling):
     response = pay(reconciling.user)
     assert response.status_code == 200  # la reconciliación del propio intento lo adopta y devuelve su secreto
     assert only_attempt().status == Status.PENDING
     assert len(api.created_calls()) == 1
+
+
+def test_reconciling_attempt_without_evidence_blocks_new_payments(api, user, cart):
+    api.create_script.append(stripe.APIConnectionError("down"))  # Stripe nunca creó nada
+    pay(user)
+    PaymentAttempt.objects.update(status=Status.RECONCILING, reconciling_since=timezone.now())
+    api.calls.clear()
+    response = pay(user)
+    assert response.status_code == 409 and response.json()["code"] == "PAYMENT_BLOCKED"
+    assert only_attempt().status == Status.RECONCILING
+    assert api.created_calls() == [] and [call[0] for call in api.calls] == ["list"]

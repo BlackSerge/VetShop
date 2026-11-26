@@ -16,17 +16,28 @@ import psycopg2
 import pytest
 import stripe
 from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from carrito.models import Cart, CartItem
 from carrito.exceptions import CartItemNotFoundError
+from carrito import services as carrito_services
 from carrito.services import CartService
 from operaciones.freeze import advisory_lock_holders
 from pedidos import crash_points, payment_attempts, payment_locks, payment_recovery
 from pedidos.fulfillment import process_payment_succeeded
 from pedidos.models import ExternalPaymentCall, Order, OrderItem, PaymentAttempt, PaymentIncident
 from pedidos.services import OrderService
-from pedidos.test_support import FakeStripeAPI, api_client, fill_cart, make_product, make_user
+from pedidos.test_support import (
+    FakeStripeAPI,
+    Worker,
+    api_client,
+    fill_cart,
+    make_product,
+    make_user,
+    pause_after,
+    pause_at,
+)
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
 
@@ -86,6 +97,32 @@ def granted_holders():
     return [h for h in (advisory_lock_holders() or []) if h["granted"]]
 
 
+def wait_until(predicate, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return predicate()
+
+
+def wait_for_lock_waiters(count=1, timeout=10.0):
+    """Espera, consultando PostgreSQL, a que `count` sesiones estén bloqueadas esperando un bloqueo.
+
+    Sustituye a las pausas de tiempo: cuando vuelve, la operación posterior ya está detrás del bloqueo.
+    """
+
+    def waiting():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                "AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()"
+            )
+            return cursor.fetchone()[0] >= count
+
+    assert wait_until(waiting, timeout), "ninguna sesión llegó a esperar un bloqueo"
+
+
 def paid_attempt(api, user, product, quantity=1):
     """Un intento PENDING con su PaymentIntent ya cobrado en Stripe (el webhook aún no llegó)."""
     fill_cart(user, (product, quantity))
@@ -125,27 +162,59 @@ def test_two_simultaneous_payments_for_the_same_cart_make_one_attempt_and_one_cr
     assert not granted_holders()
 
 
-def test_many_simultaneous_payments_never_create_two_active_attempts(api):
+def test_many_simultaneous_payments_all_reuse_the_single_payment_intent(api):
     user = make_user("c1b")
     fill_cart(user, (make_product("P", price="10.00", stock=10), 1))
+    api.create_delay = 0.3  # las demás esperan a la llamada en curso de la primera
     results = parallel(*[lambda: pay(user) for _ in range(6)])
     no_errors(results)
-    assert set(codes(results)) <= {200, 409}
+    assert codes(results) == [200] * 6
+    assert len({r.json()["clientSecret"] for r in results}) == 1
     assert PaymentAttempt.objects.filter(user=user, status__in=PaymentAttempt.ACTIVE_STATUSES).count() == 1
-    assert len(api.intents) == 1
+    assert len(api.created_calls()) == 1 and len(api.intents) == 1
 
 
-def test_cart_change_racing_with_a_payment_never_leaves_two_active_attempts(api):
-    user = make_user("c2")
-    product = make_product("P", price="10.00", stock=50)
-    cart = fill_cart(user, (product, 1))
+def test_cart_update_after_the_snapshot_is_cancelled_and_recreated_on_the_next_payment(api, monkeypatch):
+    user = make_user("c2a")
+    cart = fill_cart(user, (make_product("P", price="10.00", stock=50), 1))
     item = CartItem.objects.get(cart=cart)
-    results = parallel(lambda: pay(user), lambda: CartService.update_cart_item(cart.pk, item.pk, 4))
-    no_errors(results)
-    assert PaymentAttempt.objects.filter(user=user, status__in=PaymentAttempt.ACTIVE_STATUSES).count() <= 1
-    assert pay(user).status_code == 200  # la decisión posterior refleja el carrito final
-    attempt = PaymentAttempt.objects.get(user=user, status=Status.PENDING)
+    snapshot_taken = pause_after(monkeypatch, payment_attempts, "build_snapshot")
+    payer = Worker(lambda: pay(user))
+    snapshot_taken.wait_reached()  # el pago tiene el carrito bloqueado con la instantánea ya construida
+    writer = Worker(lambda: CartService.update_cart_item(cart.pk, item.pk, 4))
+    wait_for_lock_waiters()
+    assert not writer.done
+    snapshot_taken.release()
+    payer.join()
+    writer.join()
+    assert payer.error is None and writer.error is None and payer.result.status_code == 200
+    first = PaymentAttempt.objects.get()
+    assert first.status == Status.PENDING and first.amount_cents == 1000  # la instantánea no vio la escritura
+    assert pay(user).status_code == 200  # el contenido cambió: se cancela y se vuelve a crear
+    first.refresh_from_db()
+    second = PaymentAttempt.objects.exclude(pk=first.pk).get()
+    assert first.status == Status.CANCELLED and api.intents[first.stripe_payment_intent_id]["status"] == "canceled"
+    assert second.status == Status.PENDING and second.amount_cents == 4000
+    assert len(api.created_calls()) == 2 and [c[0] for c in api.calls].count("cancel") == 1
+
+
+def test_cart_update_before_the_snapshot_is_included_in_it(api, monkeypatch):
+    user = make_user("c2b")
+    cart = fill_cart(user, (make_product("P", price="10.00", stock=50), 1))
+    item = CartItem.objects.get(cart=cart)
+    lock_taken = pause_after(monkeypatch, carrito_services, "_lock_cart")
+    writer = Worker(lambda: CartService.update_cart_item(cart.pk, item.pk, 4))
+    lock_taken.wait_reached()  # la escritura tiene el bloqueo del carrito
+    payer = Worker(lambda: pay(user))
+    wait_for_lock_waiters()
+    assert not payer.done
+    lock_taken.release()
+    writer.join()
+    payer.join()
+    assert writer.error is None and payer.error is None and payer.result.status_code == 200
+    attempt = PaymentAttempt.objects.get()
     assert attempt.amount_cents == 4000 and attempt.items.get().quantity == 4
+    assert len(api.created_calls()) == 1
 
 
 def test_cart_writes_wait_for_the_snapshot_and_are_not_included_in_it(api, monkeypatch):
@@ -182,7 +251,7 @@ def test_cart_writes_wait_for_the_snapshot_and_are_not_included_in_it(api, monke
 
     writer = threading.Thread(target=add_other)
     writer.start()
-    time.sleep(0.8)
+    wait_for_lock_waiters()
     assert "add" not in results  # la escritura espera al bloqueo del carrito
     release.set()
     payer.join(20)
@@ -234,7 +303,7 @@ def test_cart_row_writes_wait_for_the_payment_lock_on_the_cart(api, monkeypatch,
     assert in_snapshot.wait(10)
     writer_thread = threading.Thread(target=write)
     writer_thread.start()
-    time.sleep(0.8)
+    wait_for_lock_waiters()
     assert "write" not in done  # espera al bloqueo del carrito que mantiene la instantánea
     release.set()
     payer.join(20)
@@ -250,7 +319,7 @@ def test_simultaneous_first_payments_do_not_fail_and_never_duplicate_the_cart(ap
     results = parallel(*[lambda: pay(user) for _ in range(4)])
     no_errors(results)
     assert set(codes(results)) == {400}  # carrito vacío, nunca un 500
-    assert Cart.objects.filter(user=user).count() <= 1  # la transacción rechazada deshace también el carrito creado
+    assert Cart.objects.filter(user=user).count() == 0  # la transacción rechazada deshace también el carrito creado
 
 
 def test_simultaneous_cart_creation_under_lock_yields_a_single_row():
@@ -299,6 +368,26 @@ def test_create_call_runs_under_the_shared_advisory_lock(api, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+def test_second_webhook_waits_for_the_first_and_is_a_no_op(api, monkeypatch):
+    user = make_user("c5b")
+    product = make_product("P", price="10.00", stock=10)
+    _, paid = paid_attempt(api, user, product, quantity=2)
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    first = Worker(lambda: process_payment_succeeded(paid))
+    holding_locks.wait_reached()
+    second = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()
+    assert not second.done
+    holding_locks.release()
+    first.join()
+    second.join()
+    assert first.error is None and second.error is None
+    assert first.result.status == second.result.status == Status.COMPLETED
+    assert first.result.order_id == second.result.order_id and Order.objects.count() == 1
+    product.refresh_from_db()
+    assert product.stock == 8
+
+
 def test_two_webhooks_for_the_same_payment_intent_create_one_order(api):
     user = make_user("c5")
     product = make_product("P", price="10.00", stock=10)
@@ -311,8 +400,10 @@ def test_two_webhooks_for_the_same_payment_intent_create_one_order(api):
     assert PaymentAttempt.objects.get().status == Status.COMPLETED
 
 
-@pytest.mark.parametrize("first", ["abandoned", "active"])
-def test_late_payment_of_an_abandoned_attempt_and_the_active_payment_arrive_together(api, first):
+@pytest.mark.parametrize(
+    "first, reason", [("abandoned", "paid_after_abandon"), ("active", "paid_after_superseded")]
+)
+def test_late_payment_of_an_abandoned_attempt_and_the_active_payment_in_a_forced_order(api, monkeypatch, first, reason):
     user = make_user("m1")
     product = make_product("P", price="10.00", stock=10)
     fill_cart(user, (product, 2))
@@ -320,19 +411,47 @@ def test_late_payment_of_an_abandoned_attempt_and_the_active_payment_arrive_toge
     assert pay(user).status_code == 200
     attempt_b = PaymentAttempt.objects.get(user=user, status=Status.PENDING)
     paid_a, paid_b = api.succeed(intent_a["id"]), api.succeed(attempt_b.stripe_payment_intent_id)
-    calls = [lambda: process_payment_succeeded(paid_a), lambda: process_payment_succeeded(paid_b)]
-    if first == "active":
-        calls.reverse()
-    results = parallel(*calls, stagger=0.05)
-    no_errors(results)
+    ordered = [paid_a, paid_b] if first == "abandoned" else [paid_b, paid_a]
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    leader = Worker(lambda: process_payment_succeeded(ordered[0]))
+    holding_locks.wait_reached()
+    follower = Worker(lambda: process_payment_succeeded(ordered[1]))
+    wait_for_lock_waiters()
+    assert not follower.done
+    holding_locks.release()
+    leader.join()
+    follower.join()
+    assert leader.error is None and follower.error is None
     attempt_a.refresh_from_db()
     attempt_b.refresh_from_db()
     assert Order.objects.count() == 1 and attempt_b.status == Status.COMPLETED
-    assert attempt_a.status == Status.PAID_UNFULFILLED
-    assert attempt_a.failure_reason in ("paid_after_abandon", "paid_after_superseded")
+    assert attempt_a.status == Status.PAID_UNFULFILLED and attempt_a.failure_reason == reason
     product.refresh_from_db()
     assert product.stock == 8  # descontado una sola vez
     assert PaymentIncident.objects.filter(kind=Kind.MULTIPLE_ATTEMPTS_PAID, status="OPEN").count() == 1
+    assert PaymentIncident.objects.filter(kind=Kind(reason)).count() == 1
+
+
+def test_cancellation_waits_behind_the_webhook_and_confirms_the_payment(api, monkeypatch):
+    user = make_user("m2b")
+    product = make_product("P", price="10.00", stock=10)
+    attempt, paid = paid_attempt(api, user, product)
+    PaymentAttempt.objects.filter(pk=attempt.pk).update(status=Status.CANCELLING)
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    holding_locks.wait_reached()
+    cancellation = Worker(lambda: payment_recovery.advance_cancellation(attempt.pk))
+    wait_for_lock_waiters()
+    assert not cancellation.done
+    holding_locks.release()
+    webhook.join()
+    cancellation.join()
+    assert webhook.error is None and cancellation.error is None
+    assert webhook.result.status == Status.COMPLETED and cancellation.result == payment_recovery.PAID
+    attempt.refresh_from_db()
+    assert attempt.status == Status.COMPLETED and Order.objects.count() == 1
+    product.refresh_from_db()
+    assert product.stock == 9
 
 
 def test_cancellation_and_payment_of_the_same_intent_race_to_a_single_coherent_outcome(api):
@@ -351,48 +470,156 @@ def test_cancellation_and_payment_of_the_same_intent_race_to_a_single_coherent_o
     assert product.stock == 9
 
 
-def test_two_users_competing_for_the_last_unit(api):
+def test_two_users_competing_for_the_last_unit(api, monkeypatch):
     scarce = make_product("Escaso", price="10.00", stock=1)
     first_user, second_user = make_user("u1"), make_user("u2")
-    _, paid_1 = paid_attempt(api, first_user, scarce)
-    _, paid_2 = paid_attempt(api, second_user, scarce)
-    results = parallel(lambda: process_payment_succeeded(paid_1), lambda: process_payment_succeeded(paid_2))
-    no_errors(results)
+    first_attempt, paid_1 = paid_attempt(api, first_user, scarce)
+    second_attempt, paid_2 = paid_attempt(api, second_user, scarce)
+    holding_row = pause_at(monkeypatch, "after_stock_before_order")
+    first = Worker(lambda: process_payment_succeeded(paid_1))
+    holding_row.wait_reached()  # el primero descontó la unidad y mantiene la fila del producto
+    second = Worker(lambda: process_payment_succeeded(paid_2))
+    wait_for_lock_waiters()
+    assert not second.done
+    holding_row.release()
+    first.join()
+    second.join()
+    assert first.error is None and second.error is None
+    first_attempt.refresh_from_db()
+    second_attempt.refresh_from_db()
+    assert first_attempt.status == Status.COMPLETED
+    assert second_attempt.status == Status.PAID_UNFULFILLED and second_attempt.failure_reason == "insufficient_stock"
     scarce.refresh_from_db()
     assert scarce.stock == 0 and Order.objects.count() == 1
-    assert sorted(PaymentAttempt.objects.values_list("status", flat=True)) == [Status.COMPLETED, Status.PAID_UNFULFILLED]
-    assert PaymentAttempt.objects.get(status=Status.PAID_UNFULFILLED).failure_reason == "insufficient_stock"
 
 
-def test_webhook_racing_with_a_cart_modification_is_serialized(api):
-    user = make_user("cartrace")
+def test_cart_update_waits_for_the_webhook_and_finds_the_line_gone(api, monkeypatch):
+    user = make_user("cartrace_a")
     product = make_product("P", price="10.00", stock=50)
     attempt, paid = paid_attempt(api, user, product, quantity=2)
     item = CartItem.objects.get(cart__user=user)
-    results = parallel(
-        lambda: process_payment_succeeded(paid), lambda: CartService.update_cart_item(item.cart_id, item.pk, 5)
-    )
-    assert not isinstance(results[0], BaseException), results[0]
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    holding_locks.wait_reached()
+    writer = Worker(lambda: CartService.update_cart_item(item.cart_id, item.pk, 5))
+    wait_for_lock_waiters()
+    assert not writer.done
+    holding_locks.release()
+    webhook.join()
+    writer.join()
+    assert webhook.error is None and isinstance(writer.error, CartItemNotFoundError)
+    assert Order.objects.get().items.get().quantity == 2
+    assert not CartItem.objects.filter(cart__user=user).exists()
+
+
+def test_webhook_waits_for_the_cart_update_and_subtracts_only_what_was_paid(api, monkeypatch):
+    user = make_user("cartrace_b")
+    product = make_product("P", price="10.00", stock=50)
+    attempt, paid = paid_attempt(api, user, product, quantity=2)
+    item = CartItem.objects.get(cart__user=user)
+    lock_taken = pause_after(monkeypatch, carrito_services, "_lock_cart")
+    writer = Worker(lambda: CartService.update_cart_item(item.cart_id, item.pk, 5))
+    lock_taken.wait_reached()
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()
+    assert not webhook.done
+    lock_taken.release()
+    writer.join()
+    webhook.join()
+    assert writer.error is None and webhook.error is None
     assert Order.objects.get().items.get().quantity == 2  # el pedido siempre lleva lo pagado
-    remaining = list(CartItem.objects.filter(cart__user=user).values_list("quantity", flat=True))
-    if isinstance(results[1], CartItemNotFoundError):
-        assert remaining == []  # el webhook vació la línea antes de la modificación
-    else:
-        assert not isinstance(results[1], BaseException), results[1]
-        assert remaining == [3]  # la modificación fue primero: 5 - 2 pagados
+    assert list(CartItem.objects.filter(cart__user=user).values_list("quantity", flat=True)) == [3]  # 5 - 2 pagados
 
 
-def test_webhook_racing_with_a_new_payment_request_has_a_coherent_final_state(api):
-    user = make_user("c4")
+def test_new_payment_request_waits_for_the_webhook_and_finds_an_empty_cart(api, monkeypatch):
+    user = make_user("c4a")
     product = make_product("P", price="10.00", stock=10)
     attempt, paid = paid_attempt(api, user, product, quantity=2)
-    results = parallel(lambda: process_payment_succeeded(paid), lambda: pay(user))
-    assert not isinstance(results[0], BaseException), results[0]
-    assert not isinstance(results[1], BaseException), results[1]
-    assert results[1].status_code in (400, 409)  # ya pagado o carrito vacío: nunca un segundo pago
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    holding_locks.wait_reached()
+    payer = Worker(lambda: pay(user))
+    wait_for_lock_waiters()
+    assert not payer.done
+    holding_locks.release()
+    webhook.join()
+    payer.join()
+    assert webhook.error is None and payer.error is None
+    assert payer.result.status_code == 400 and payer.result.json() == {"error": "El carrito está vacío."}
     assert Order.objects.count() == 1 and len(api.created_calls()) == 1
     product.refresh_from_db()
     assert product.stock == 8
+
+
+def test_webhook_waits_for_a_payment_request_and_the_request_reports_it_completed(api, monkeypatch):
+    user = make_user("c4b")
+    product = make_product("P", price="10.00", stock=10)
+    attempt, paid = paid_attempt(api, user, product, quantity=2)
+    snapshot_compared = pause_after(monkeypatch, payment_attempts, "build_snapshot")
+    payer = Worker(lambda: pay(user))
+    snapshot_compared.wait_reached()  # la petición de pago tiene Cart e intentos bloqueados
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()
+    assert not webhook.done
+    snapshot_compared.release()
+    payer.join()
+    webhook.join()
+    assert webhook.error is None and payer.error is None
+    assert payer.result.status_code == 409 and payer.result.json()["code"] == "PAYMENT_ALREADY_COMPLETED"
+    assert Order.objects.count() == 1 and len(api.created_calls()) == 1
+    product.refresh_from_db()
+    assert product.stock == 8
+
+
+# ---------------------------------------------------------------------------
+# Orden de bloqueos observado en el SQL (M10, M11)
+# ---------------------------------------------------------------------------
+
+
+def lock_statements(queries):
+    """(posición, tabla) de cada SELECT ... FOR UPDATE y de cada UPDATE de productos, en orden de ejecución."""
+    found = []
+    for index, query in enumerate(queries):
+        sql = query["sql"]
+        for table in ("carrito_cart", "pedidos_paymentattempt"):
+            if f'"{table}"' in sql and "FOR UPDATE" in sql and sql.lstrip().upper().startswith("SELECT"):
+                found.append((index, table))
+        if sql.lstrip().upper().startswith('UPDATE "PRODUCTOS_PRODUCTO"'):
+            found.append((index, "productos_producto"))
+    return found
+
+
+def test_lock_helpers_take_row_locks_cart_first_then_attempts():
+    user = make_user("sqlcheck")
+    with CaptureQueriesContext(connection) as queries, transaction.atomic():
+        payment_locks.lock_user_cart(user.pk)
+        payment_locks.lock_user_attempts(user.pk)
+    tables = [table for _, table in lock_statements(queries.captured_queries)]
+    assert tables == ["carrito_cart", "pedidos_paymentattempt"]
+
+
+def test_webhook_takes_locks_in_cart_attempts_products_order(api):
+    user = make_user("sqlorder")
+    low, high = make_product("Bajo", price="10.00", stock=10), make_product("Alto", price="10.00", stock=10)
+    fill_cart(user, (high, 1), (low, 1))
+    assert pay(user).status_code == 200
+    paid = api.succeed(PaymentAttempt.objects.get().stripe_payment_intent_id)
+    with CaptureQueriesContext(connection) as queries:
+        process_payment_succeeded(paid)
+    tables = [table for _, table in lock_statements(queries.captured_queries)]
+    assert tables == ["carrito_cart", "pedidos_paymentattempt", "productos_producto", "productos_producto"]
+    product_updates = [q["sql"] for q in queries.captured_queries if q["sql"].lstrip().upper().startswith('UPDATE "PRODUCTOS_PRODUCTO"')]
+    assert len(product_updates) == 2
+
+
+def test_payment_plan_takes_locks_in_cart_then_attempts_order(api):
+    user = make_user("sqlplan")
+    fill_cart(user, (make_product("P", price="10.00", stock=10), 1))
+    with CaptureQueriesContext(connection) as queries:
+        assert pay(user).status_code == 200
+    tables = [table for _, table in lock_statements(queries.captured_queries)]
+    assert tables[:2] == ["carrito_cart", "pedidos_paymentattempt"]
+    assert tables.index("pedidos_paymentattempt") > tables.index("carrito_cart")
 
 
 # ---------------------------------------------------------------------------

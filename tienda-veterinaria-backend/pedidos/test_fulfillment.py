@@ -5,10 +5,13 @@ from decimal import Decimal
 
 import pytest
 import stripe
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from carrito.models import Cart, CartItem
 from pedidos import crash_points, payment_recovery, resolution
+from pedidos.fulfillment import process_payment_succeeded
 from pedidos.models import Order, OrderItem, PaymentAttempt, PaymentIncident
 from pedidos.test_support import (
     FakeStripeAPI,
@@ -400,7 +403,13 @@ def test_late_payment_of_the_abandoned_attempt_after_the_order_exists_is_paid_af
     attempt_a.refresh_from_db()
     assert attempt_a.status == Status.ABANDONED and attempt_a.cancel_on_discovery
     assert attempt_a.superseded_by_order == Order.objects.get()
-    assert pay(user).status_code in (200, 400)  # A sin id no bloquea (el carrito ya está vacío: 400)
+    # A, sin id de PaymentIntent, no bloquea: con el carrito vacío el rechazo es solo «carrito vacío»
+    # y, con artículos nuevos, se crea un intento nuevo.
+    empty = pay(user)
+    assert empty.status_code == 400 and empty.json() == {"error": "El carrito está vacío."}
+    fill_cart(user, (make_product("Nuevo", price="9.00", stock=5), 1))
+    assert pay(user).status_code == 200
+    assert PaymentAttempt.objects.filter(user=user, status=Status.PENDING).count() == 1
 
     assert webhook(settings, api.succeed(intent_a["id"])).status_code == 200
     attempt_a.refresh_from_db()
@@ -410,6 +419,17 @@ def test_late_payment_of_the_abandoned_attempt_after_the_order_exists_is_paid_af
     assert product.stock == 48
     assert PaymentIncident.objects.filter(kind=Kind.PAID_AFTER_SUPERSEDED).count() == 1
     assert PaymentIncident.objects.filter(kind=Kind.MULTIPLE_ATTEMPTS_PAID, status="OPEN").count() == 1
+
+
+@pytest.mark.parametrize("paid_kwargs", [{}, {"amount_received": 1}], ids=["completed", "paid_unfulfilled"])
+def test_replayed_webhook_performs_no_database_writes(api, settings, user, cart, paid_kwargs):
+    _, intent = start_payment(api, user)
+    paid = api.succeed(intent["id"], **paid_kwargs)
+    assert webhook(settings, paid).status_code == 200
+    with CaptureQueriesContext(connection) as queries:
+        process_payment_succeeded(paid)
+    writes = [q["sql"] for q in queries.captured_queries if q["sql"].lstrip().upper().startswith(("UPDATE", "INSERT", "DELETE"))]
+    assert writes == []
 
 
 def test_abandoned_attempt_with_known_id_is_cancelled_when_the_other_attempt_completes(api, settings, user, cart):

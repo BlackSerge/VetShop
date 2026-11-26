@@ -15,6 +15,7 @@ from decimal import Decimal
 
 import stripe
 from django.contrib.auth import get_user_model
+from django.db import connection
 from rest_framework.test import APIClient
 
 from carrito.models import Cart, CartItem
@@ -225,3 +226,92 @@ def api_client(user):
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+# -- carreras deterministas ------------------------------------------------------------------------
+class Pause:
+    """Punto de sincronización: el primer hilo que lo alcanza se detiene hasta `release()`.
+
+    Se usa para forzar un orden concreto entre dos operaciones (la pausada conserva sus bloqueos)
+    en lugar de confiar en pausas de tiempo.
+    """
+
+    def __init__(self, label: str, timeout: float = 20.0):
+        self.label = label
+        self.timeout = timeout
+        self.reached = threading.Event()
+        self.released = threading.Event()
+        self._claimed = False
+        self._guard = threading.Lock()
+
+    def hit(self) -> None:
+        with self._guard:
+            if self._claimed:
+                return
+            self._claimed = True
+        self.reached.set()
+        if not self.released.wait(self.timeout):
+            raise AssertionError(f"punto de pausa '{self.label}' sin liberar tras {self.timeout} s")
+
+    def wait_reached(self, timeout: float = 10.0) -> None:
+        assert self.reached.wait(timeout), f"el punto de pausa '{self.label}' no se alcanzó"
+
+    def release(self) -> None:
+        self.released.set()
+
+
+def pause_at(monkeypatch, point: str) -> Pause:
+    """Pausa el primer hilo que pasa por `crash_points.crash_point(point)`. Se encadena con otros ganchos."""
+    from pedidos import crash_points
+
+    pause, previous = Pause(point), crash_points.crash_point
+
+    def hook(name):
+        previous(name)
+        if name == point:
+            pause.hit()
+
+    monkeypatch.setattr(crash_points, "crash_point", hook)
+    return pause
+
+
+def pause_after(monkeypatch, target, attribute: str) -> Pause:
+    """Pausa el primer hilo justo después de que `target.attribute(...)` devuelva (p. ej. tras tomar un bloqueo)."""
+    original = getattr(target, attribute)
+    pause = Pause(f"{getattr(target, '__name__', target)}.{attribute}")
+
+    def wrapper(*args, **kwargs):
+        result = original(*args, **kwargs)
+        pause.hit()
+        return result
+
+    monkeypatch.setattr(target, attribute, wrapper)
+    return pause
+
+
+class Worker:
+    """Ejecuta `fn` en un hilo propio con su conexión a la base de datos y guarda resultado o excepción."""
+
+    def __init__(self, fn):
+        self.result = None
+        self.error = None
+
+        def run():
+            try:
+                self.result = fn()
+            except BaseException as exc:  # noqa: BLE001 - se inspecciona en el test
+                self.error = exc
+            finally:
+                connection.close()
+
+        self._thread = threading.Thread(target=run)
+        self._thread.start()
+
+    @property
+    def done(self) -> bool:
+        return not self._thread.is_alive()
+
+    def join(self, timeout: float = 30.0):
+        self._thread.join(timeout)
+        assert self.done, "hilo bloqueado: posible interbloqueo"
+        return self
