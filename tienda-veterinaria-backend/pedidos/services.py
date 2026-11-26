@@ -3,9 +3,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 from django.db import transaction
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.utils.html import strip_tags
 from django.conf import settings
 import stripe
 
@@ -121,32 +118,6 @@ class OrderService:
                 action="VIP_UPGRADE",
                 details=f"Ascendido automáticamente por superar ${VIP_THRESHOLD} en compras.",
             )
-
-    @staticmethod
-    def send_order_confirmation_email(order_id: int) -> None:
-      
-        try:
-            order = selectors.get_order_by_id(order_id)
-        except OrderNotFoundError:
-            return
-
-        try:
-            subject = f"Confirmación de Pedido #{order.id} - VetShop"
-            html_message = render_to_string(
-                "pedidos/email_confirmacion.html", {"order": order, "user": order.user}
-            )
-            plain_message = strip_tags(html_message)
-
-            send_mail(
-                subject,
-                plain_message,
-                settings.DEFAULT_FROM_EMAIL,
-                [order.email],
-                html_message=html_message,
-                fail_silently=True,
-            )
-        except Exception as e:
-            pass
 
     @staticmethod
     def update_order_status(order_id: int, new_status: str) -> Order:

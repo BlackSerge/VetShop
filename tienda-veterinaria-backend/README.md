@@ -150,6 +150,20 @@ registrarla desde el admin de Django (solo superusuarios; no hace reembolsos ni 
 (`/api/pedidos/webhook/`, evento `payment_intent.succeeded`, `STRIPE_WEBHOOK_SECRET`). Orden de bloqueos:
 `Cart` → `PaymentAttempt` → `Producto`. Detalle: `docs/fases/FASE-3-etapa1-pagos.md`.
 
+## Correo de confirmación de pedidos (Outbox)
+
+El correo se registra como un evento (`OrderNotification`) en la misma transacción que el pedido y se envía
+fuera de ella (entrega *at-least-once*: ante una caída justo después de que SMTP lo acepte puede llegar
+duplicado). Los envíos fallidos se reintentan con backoff mediante el comando
+
+```bash
+python manage.py process_order_notifications [--limit 20] [--requeue-failed]
+```
+
+**No hay ningún scheduler configurado en el repositorio**: el comando necesita una ejecución periódica
+externa (p. ej. un Cron Job de Render) para garantizar los reintentos. Detalle:
+`docs/fases/FASE-3-etapa1-pagos.md`.
+
 ## Congelación de operaciones (mantenimiento)
 
 Para desplegar cambios incompatibles sin riesgo existe una congelación en base de datos

@@ -2,6 +2,7 @@ import uuid
 
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from productos.models import Producto
 
 class Order(models.Model):
@@ -309,3 +310,68 @@ class PaymentIncident(models.Model):
 
     def __str__(self):
         return f"{self.kind} ({self.status})"
+
+
+class OrderNotification(models.Model):
+    """Evento de una Outbox transaccional: se crea en la misma transacción que el pedido.
+
+    Entrega at-least-once. PENDING -> SENDING (reclamación atómica con lease) -> SENT; un fallo vuelve a
+    PENDING con backoff o, agotados los intentos, pasa a FAILED. Un lease vencido permite recuperar el
+    evento de un proceso que murió; si SMTP aceptó el correo antes de guardar SENT, se reenviará.
+    """
+
+    class Kind(models.TextChoices):
+        ORDER_CONFIRMATION = "order_confirmation", "Confirmación de pedido"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pendiente"
+        SENDING = "SENDING", "Enviando (reclamada)"
+        SENT = "SENT", "Enviada"
+        FAILED = "FAILED", "Fallida (intentos agotados)"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=40, choices=Kind.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True, default="")
+    lease_token = models.UUIDField(null=True, blank=True)
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["order", "kind"], name="ordernotification_unique_order_kind"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["PENDING", "SENDING", "SENT", "FAILED"]),
+                name="ordernotification_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="SENDING", lease_token__isnull=False, lease_expires_at__isnull=False)
+                    | (
+                        ~models.Q(status="SENDING")
+                        & models.Q(lease_token__isnull=True, lease_expires_at__isnull=True)
+                    )
+                ),
+                name="ordernotification_lease_matches_status",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="SENT", sent_at__isnull=False)
+                    | (~models.Q(status="SENT") & models.Q(sent_at__isnull=True))
+                ),
+                name="ordernotification_sent_at_matches_status",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "next_attempt_at"], name="ordernotif_status_next_idx"),
+            models.Index(fields=["status", "lease_expires_at"], name="ordernotif_status_lease_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} del pedido {self.order_id} ({self.status})"
+

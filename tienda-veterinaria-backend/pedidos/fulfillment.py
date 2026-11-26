@@ -19,7 +19,7 @@ from productos.exceptions import ProductNotFoundError
 from productos.services import ProductService
 from usuarios.models import UserActivityLog
 
-from . import crash_points, payment_recovery
+from . import crash_points, notifications, payment_recovery
 from .models import Order, OrderItem, PaymentAttempt, PaymentIncident
 from .payment_attempts import attempt_signature
 from .payment_incidents import open_incident
@@ -234,6 +234,7 @@ def _fulfill(attempt, attempts, cart, payment_intent, result: FulfillmentResult)
             ProductService.decrease_stock_ordered(lines)
             crash_points.crash_point("after_stock_before_order")
             order = _create_order(attempt, payment_intent, items)
+            notifications.enqueue_order_confirmation(order)  # misma transacción que el pedido
     except ProductStockError:
         _paid_without_order(attempt, "insufficient_stock", None, payment_intent)
         result.status = attempt.status
@@ -316,11 +317,9 @@ def _supersede_siblings(attempt, attempts, order, result: FulfillmentResult) -> 
 
 
 def _after_commit(result: FulfillmentResult) -> None:
-    """Fuera de la transacción y sin bloqueos: correo y cancelación de los hermanos."""
+    """Fuera de la transacción y sin bloqueos: correo (vía Outbox) y cancelación de los hermanos."""
     if result.order_id:
-        from .services import OrderService
-
-        OrderService.send_order_confirmation_email(result.order_id)
+        notifications.dispatch_for_order(result.order_id)
     crash_points.crash_point("before_cancel_siblings")
     for attempt_id in result.cancel_attempt_ids:
         try:

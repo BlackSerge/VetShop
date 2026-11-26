@@ -9,12 +9,15 @@ caducan; las cancelaciones solo funcionan en estados cancelables; el listado se 
 import hashlib
 import hmac
 import json
+import smtplib
 import threading
 import time
 from decimal import Decimal
 
 import stripe
 from django.contrib.auth import get_user_model
+from django.core.mail.backends import locmem
+from django.core.mail.backends.base import BaseEmailBackend
 from django.db import connection
 from rest_framework.test import APIClient
 
@@ -315,3 +318,39 @@ class Worker:
         self._thread.join(timeout)
         assert self.done, "hilo bloqueado: posible interbloqueo"
         return self
+
+
+# -- correo ----------------------------------------------------------------------------------------
+class FailingEmailBackend(BaseEmailBackend):
+    """SMTP que rechaza todo: la excepción incluye la dirección, como la de smtplib."""
+
+    def send_messages(self, email_messages):
+        recipients = {address: (550, b"mailbox unavailable") for m in email_messages for address in m.to}
+        raise smtplib.SMTPRecipientsRefused(recipients)
+
+
+class SelectiveFailingEmailBackend(locmem.EmailBackend):
+    """Falla solo si algún destinatario contiene «bad»; el resto se guarda en `mail.outbox`."""
+
+    def send_messages(self, email_messages):
+        if any("bad" in address for m in email_messages for address in m.to):
+            raise smtplib.SMTPException("simulated failure")
+        return super().send_messages(email_messages)
+
+
+class InspectingEmailBackend(locmem.EmailBackend):
+    """Anota el estado de la base de datos en el momento del envío: ¿hay una transacción con XID abierta?"""
+
+    inspections = []
+
+    def send_messages(self, email_messages):
+        info = {"in_atomic": connection.in_atomic_block}
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'transactionid'"
+                )
+                info["xid_locks"] = cursor.fetchone()[0]
+        InspectingEmailBackend.inspections.append(info)
+        return super().send_messages(email_messages)
+

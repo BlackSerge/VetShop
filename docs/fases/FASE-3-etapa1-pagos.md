@@ -124,7 +124,8 @@ existe, por `metadata.payment_attempt`. Con el bloqueo Cart → intentos:
    `signature_mismatch`). `amount_received` ausente cuenta como importe distinto.
 8. Si puede generar pedido: descuento de stock + pedido desde las líneas de la instantánea; el carrito
    solo pierde lo pagado; los hermanos que aún podrían cobrarse pasan a `CANCELLING_SUPERSEDED` (con id)
-   o se marcan `cancel_on_discovery` (`ABANDONED` sin id). Tras confirmar se cancelan en Stripe.
+   o se marcan `cancel_on_discovery` (`ABANDONED` sin id). Tras confirmar se cancelan en Stripe. El correo
+   de confirmación va por la Outbox (ver «Notificaciones por correo»).
 9. Dos o más intentos cobrados y alguno sin resolver → incidencia `multiple_attempts_paid`.
 
 Respuesta: 400 por firma inválida, 200 por tipos no procesados o estado final registrado, **500** si falla
@@ -145,6 +146,83 @@ el procesamiento (Stripe reintenta). El webhook no se congela (B0).
   toman ahora el bloqueo del `Cart` (dos carritos por id ascendente). Las transiciones de pago usan
   `SET LOCAL lock_timeout = 5 s`; un tiempo agotado o un interbloqueo (40P01) deshace la transacción y
   responde 409 reintentable (webhook: 500).
+
+## Notificaciones por correo: Outbox transaccional (A-01, migración `0004_order_notification`)
+
+**Problema que resuelve.** El correo de confirmación se enviaba con `fail_silently=True` y un
+`except: pass` desde el webhook: un fallo SMTP lo perdía para siempre, y cada reentrega del webhook
+reenviaba el correo (3 entregas → 3 correos).
+
+**Arquitectura** (`pedidos/notifications.py`, modelo `OrderNotification`):
+
+- `fulfillment._fulfill` crea el evento (`enqueue_order_confirmation`) **en la misma transacción que el
+  pedido** (dentro del mismo `transaction.atomic()` que `_create_order`). Si se revierte el pedido, el evento
+  tampoco existe. Es el único punto de creación de pedidos y el único que envía correos de pedido.
+- Unicidad en la base de datos: `UniqueConstraint(order, kind)`. Un webhook repetido no crea otro evento.
+- El envío SMTP ocurre siempre **fuera** de esa transacción (y de cualquier otra), tras reclamar el evento.
+  Un fallo de correo no revierte el pedido pagado.
+- Campos: `status`, `attempts`, `created_at`, `last_attempt_at`, `next_attempt_at`, `sent_at`, `last_error`
+  (sin credenciales ni direcciones de correo), `lease_token` y `lease_expires_at`. Restricciones de la base de
+  datos: estado válido, `SENDING` ⇔ lease informado, `SENT` ⇔ `sent_at` informado.
+
+**Estados y transiciones**
+
+```
+PENDING --reclamar (next_attempt_at vencido)--> SENDING --SMTP acepta--> SENT
+SENDING --fallo y attempts < 10--> PENDING (next_attempt_at = ahora + backoff)
+SENDING --fallo y attempts >= 10--> FAILED
+SENDING --lease vencido (el proceso murió)--> se reclama de nuevo (attempts + 1)
+SENDING --lease vencido con attempts >= 10--> FAILED
+FAILED --`--requeue-failed`--> PENDING (attempts = 0)
+```
+
+- **Reclamación atómica:** `SELECT … FOR UPDATE SKIP LOCKED` en una transacción corta que pasa el evento a
+  `SENDING` con un `lease_token` nuevo y `lease_expires_at = ahora + 2 min`. Dos procesos no reclaman el mismo
+  evento en operación ordinaria. Cada reclamación cuenta como un intento, también la de un proceso que murió.
+- **Resultado protegido por el lease:** `SENT` o el fallo solo se guardan si el `lease_token` sigue siendo el
+  del reclamante. Un proceso cuyo lease venció y fue reclamado por otro no pisa su estado.
+- **Se marca `SENT` solo después** de que `send_mail` devuelva 1 (el servidor SMTP aceptó el mensaje), nunca
+  por haberse ejecutado un hook.
+- **Backoff:** tras el intento *n* esperar `min(60 s · 2^(n−1), 6 h)` (1, 2, 4… minutos). Diez intentos
+  (unas 8,5 h en total) y el evento pasa a `FAILED`. Sin jitter.
+- Conexión SMTP con `timeout` de 20 s (antes no había ninguno), inferior al lease.
+
+**Semántica at-least-once (no exactly-once).** Si SMTP acepta el correo y el proceso muere antes de guardar
+`SENT`, el lease vence y el evento se reenvía: **puede llegar un correo duplicado**. Es la contrapartida de no
+perder para siempre un correo que quizá nunca salió. El sistema **no** garantiza un único correo.
+
+**Cómo se procesa**
+
+1. *Inmediato:* tras confirmar el pedido (y también cuando se reentrega su webhook), `_after_commit` llama a
+   `notifications.dispatch_for_order`, que usa **la misma reclamación atómica**. Si el evento ya está `SENT`,
+   `SENDING` con lease vigente o esperando su backoff, no hace nada. Nunca lanza una excepción.
+2. *Reintentos:* el comando de gestión (un lote por ejecución, repetible y seguro con varios procesos a la vez):
+
+   ```bash
+   python manage.py process_order_notifications [--limit 20] [--requeue-failed]
+   ```
+
+   Recupera leases vencidos, reclama los eventos vencidos y los envía; un fallo individual no impide procesar
+   los demás. Imprime `Outbox: reclamadas=… enviadas=… reintentos=… fallidas=… lease_perdido=…`.
+
+**Scheduler: no existe en el repositorio.** No hay `render.yaml`, cron, Celery, Redis ni ningún worker; el
+`CMD` del contenedor solo ejecuta `collectstatic`, `migrate` y Gunicorn. **El comando necesita una ejecución
+periódica externa** (por ejemplo, un Cron Job de Render cada pocos minutos, o ejecutarlo a mano) para que los
+reintentos ocurran después de que acabe la petición web. Esa ejecución **no está configurada**. Sin ella solo
+se reintenta un envío fallido cuando Stripe reentrega el webhook de ese pedido, y los eventos en `SENDING` por
+la muerte de un proceso (lease vencido) no se recuperan.
+
+**Fuera de alcance:** el correo de restablecimiento de contraseña (`usuarios`), otros tipos de notificación,
+un panel de administración del Outbox, métricas o alertas sobre `FAILED`, y cualquier scheduler o worker.
+Los pedidos anteriores a esta migración no tienen evento y no se reenvían.
+
+**Pruebas.** SQLite: atomicidad y reversión, unicidad, repetición del webhook, fallo SMTP sin efecto sobre el
+pedido, backoff y tope, lote limitado, aislamiento de fallos, leases, muerte del proceso antes y después de
+SMTP (duplicado documentado), restricciones de coherencia, comando y que no quede otra ruta de envío
+(análisis AST). PostgreSQL (`SKIP LOCKED`, `pause_at`/`Worker`): un trabajador concurrente no espera ni
+reclama filas ajenas, 40 eventos reclamados exactamente una vez por 4 procesos, recuperación de lease, webhook
+repetido durante el envío sin reenvío, dos webhooks simultáneos con un correo, envío fuera de toda transacción
+(ruta del webhook y del comando) y dos instancias del comando a la vez.
 
 ## Incidencias, reconciliación y administración
 
@@ -206,7 +284,8 @@ mínimo, 404 carrito ajeno, 409 stock, producto no disponible, pago bloqueado o 
 ## Limitaciones y riesgos conocidos
 
 - No hay tareas en segundo plano: `CANCELLING` y `RECONCILING` avanzan con una nueva petición del usuario o
-  una acción del admin. El comando periódico queda para la Fase 5.
+  una acción del admin. El comando periódico queda para la Fase 5. El correo de pedido sí tiene un comando
+  (`process_order_notifications`), pero sin ejecución periódica configurada.
 - El listado de Stripe no tiene consistencia documentada: solo cuentan las pruebas positivas.
 - Un `ABANDONED` sin id no se puede cancelar; se cancela o se registra su cobro si su PaymentIntent
   aparece (webhook o acción «Reconciliar»).
