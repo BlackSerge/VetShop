@@ -262,7 +262,7 @@ def test_f15_no_advisory_lock_survives_requests_with_persistent_connections(monk
         lambda **kw: (_ for _ in ()).throw(stripe.APIConnectionError("timeout")),
     )
     pid_before = current_backend_pid()
-    assert pay(*buyer).status_code == 403
+    assert pay(*buyer).status_code == 503  # error de conexión de Stripe: resultado indeterminado
     assert not granted_holders()
 
     monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", lambda **kw: Intent(2))

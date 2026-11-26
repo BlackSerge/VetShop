@@ -68,7 +68,7 @@ carrito, el login, la consulta de pedidos y las reseñas.
 ## Uso durante el despliegue (Etapa 0 del procedimiento de la V7/V8)
 
 1. Desplegar B0 con la congelación en `OFF` y comprobar en `GET /api/ops/status/` que
-   `release = "phase3-b0"`.
+   `release = "phase3-b0"` (la Etapa 1 lo cambia a `phase3-stage1`).
 2. Admin de Django → «Congelación de operaciones» → acción **1. Iniciar congelación**.
 3. Acción **2. Completar congelación**. Si sigue en `DRAINING`, repetirla.
 4. Comprobaciones con peticiones inocuas (si no hubiera congelación, no modificarían nada):
@@ -76,7 +76,7 @@ carrito, el login, la consulta de pedidos y las reseñas.
    | Petición | Con `FROZEN` | Con `OFF` |
    |---|---|---|
    | `GET /api/ops/status/` (staff) | `freeze.state = FROZEN`, `release` esperado | — |
-   | `POST /api/pedidos/create-payment-intent/` sin `cart_id` | 503 | 404, sin llamar a Stripe |
+   | `POST /api/pedidos/create-payment-intent/` con una cuenta de prueba **con el carrito vacío** | 503 | 400 «carrito vacío», sin llamar a Stripe (con B0 solo: 404 sin `cart_id`) |
    | `PATCH /api/productos/admin/items/<slug>/` con `{}` | 503 | 200 sin cambios |
    | `POST /api/pedidos/webhook/` sin firma | 400 (el webhook no está congelado) | 400 |
 

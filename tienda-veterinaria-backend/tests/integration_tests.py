@@ -20,6 +20,9 @@ from pedidos.models import Order, OrderItem
 from productos import services as product_services
 from carrito import services as cart_services
 from usuarios import services as user_services
+from pedidos.fulfillment import process_payment_succeeded
+from pedidos.services import PaymentService
+from pedidos.test_support import FakeStripeAPI
 
 User = get_user_model()
 
@@ -307,7 +310,7 @@ def test_cart_stock_validation(test_user, test_products):
 
 
 @pytest.mark.django_db
-def test_create_order_from_cart_atomic_transaction(test_user, test_products):
+def test_create_order_from_cart_atomic_transaction(test_user, test_products, monkeypatch):
     """✓ Test: crear orden desde carrito en transacción atómica."""
     from pedidos import services
     from pedidos import selectors
@@ -327,24 +330,18 @@ def test_create_order_from_cart_atomic_transaction(test_user, test_products):
         cart=cart, product=product2, quantity=1, price=product2.precio_oferta
     )
 
-    # 2. Crear orden
-    payment_intent = {
-        "id": "pi_integration_test_123",
-        "metadata": {"user_id": test_user.id, "cart_id": cart.id},
-        "shipping": {
+    # 2. Crear el pago y procesar el cobro (instantánea -> PaymentIntent -> webhook)
+    stripe_api = FakeStripeAPI().install(monkeypatch)
+    PaymentService.create_payment_intent(test_user.id)
+    paid = stripe_api.succeed(
+        stripe_api.last_intent["id"],
+        shipping={
             "name": "John Integration",
-            "address": {
-                "line1": "123 Test St",
-                "city": "Test City",
-                "postal_code": "12345",
-            },
+            "address": {"line1": "123 Test St", "city": "Test City", "postal_code": "12345"},
         },
-        "receipt_email": test_user.email,
-    }
-
-    order = services.OrderService.create_order_from_payment(
-        test_user.id, cart.id, payment_intent
+        receipt_email=test_user.email,
     )
+    order = Order.objects.get(pk=process_payment_succeeded(paid).order_id)
 
     # 3. Verificar orden creada
     assert order.id is not None
@@ -368,7 +365,7 @@ def test_create_order_from_cart_atomic_transaction(test_user, test_products):
 
 
 @pytest.mark.django_db
-def test_vip_upgrade_after_purchase(test_user, test_products):
+def test_vip_upgrade_after_purchase(test_user, test_products, monkeypatch):
     """✓ Test: usuario es ascendido a VIP después de compra > $500."""
     from pedidos import services
 
@@ -398,16 +395,11 @@ def test_vip_upgrade_after_purchase(test_user, test_products):
         price=expensive_product.precio_oferta,
     )
 
-    # 3. Crear orden
-    payment_intent = {
-        "id": "pi_vip_test_123",
-        "metadata": {"user_id": test_user.id, "cart_id": cart.id},
-        "receipt_email": test_user.email,
-    }
-
-    order = services.OrderService.create_order_from_payment(
-        test_user.id, cart.id, payment_intent
-    )
+    # 3. Crear el pago y procesar el cobro
+    stripe_api = FakeStripeAPI().install(monkeypatch)
+    PaymentService.create_payment_intent(test_user.id)
+    paid = stripe_api.succeed(stripe_api.last_intent["id"], receipt_email=test_user.email)
+    order = Order.objects.get(pk=process_payment_succeeded(paid).order_id)
 
     # 4. Verificar que usuario es ahora VIP
     test_user.refresh_from_db()
@@ -421,7 +413,7 @@ def test_vip_upgrade_after_purchase(test_user, test_products):
 
 
 @pytest.mark.django_db
-def test_order_duplicate_prevention(test_user, test_products):
+def test_order_duplicate_prevention(test_user, test_products, monkeypatch):
     """✓ Test: prevenir crear órdenes duplicadas para mismo PaymentIntent."""
     from pedidos import services
     from pedidos.exceptions import DuplicateOrderError
@@ -435,16 +427,11 @@ def test_order_duplicate_prevention(test_user, test_products):
         price=test_products[0].precio_oferta,
     )
 
-    # 2. Crear orden
-    payment_intent = {
-        "id": "pi_duplicate_test_123",
-        "metadata": {"user_id": test_user.id, "cart_id": cart.id},
-        "receipt_email": test_user.email,
-    }
-
-    order1 = services.OrderService.create_order_from_payment(
-        test_user.id, cart.id, payment_intent
-    )
+    # 2. Crear el pago y procesar el cobro
+    stripe_api = FakeStripeAPI().install(monkeypatch)
+    PaymentService.create_payment_intent(test_user.id)
+    paid = stripe_api.succeed(stripe_api.last_intent["id"], receipt_email=test_user.email)
+    order1 = Order.objects.get(pk=process_payment_succeeded(paid).order_id)
     assert order1.id is not None
 
     # 3. Recrear carrito para segundo intento
@@ -456,11 +443,9 @@ def test_order_duplicate_prevention(test_user, test_products):
         price=test_products[1].precio_oferta,
     )
 
-    # 4. Intentar crear orden duplicada (debe fallar)
-    with pytest.raises(DuplicateOrderError):
-        services.OrderService.create_order_from_payment(
-            test_user.id, cart.id, payment_intent
-        )
+    # 4. El mismo PaymentIntent entregado otra vez no crea otro pedido
+    assert process_payment_succeeded(paid).order_id == order1.id
+    assert Order.objects.filter(stripe_payment_intent_id=paid["id"]).count() == 1
 
 
 # ==============================================================================

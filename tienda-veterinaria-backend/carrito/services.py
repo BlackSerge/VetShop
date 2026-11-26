@@ -21,6 +21,14 @@ from productos import selectors as producto_selectors
 User = get_user_model()
 
 
+def _lock_cart(cart_id: int) -> Cart:
+    """Primer bloqueo del orden global Cart -> PaymentAttempt -> Producto: serializa con el pago y el webhook."""
+    try:
+        return Cart.objects.select_for_update().get(pk=cart_id)
+    except Cart.DoesNotExist:
+        raise CartNotFoundError(cart_id=cart_id)
+
+
 class CartService:
 
     @staticmethod
@@ -77,6 +85,7 @@ class CartService:
             cart = selectors.get_cart_by_id(cart_id)
         except CartNotFoundError:
             raise CartNotFoundError(cart_id=cart_id)
+        _lock_cart(cart_id)
 
         current_price = product.precio_oferta or product.precio
 
@@ -121,6 +130,7 @@ class CartService:
             cart = selectors.get_cart_by_id(cart_id)
         except CartNotFoundError:
             raise CartNotFoundError(cart_id=cart_id)
+        _lock_cart(cart_id)
 
         cart_item = selectors.get_cart_item_by_id(item_id, cart_id)
         if not cart_item:
@@ -151,6 +161,7 @@ class CartService:
             cart = selectors.get_cart_by_id(cart_id)
         except CartNotFoundError:
             raise CartNotFoundError(cart_id=cart_id)
+        _lock_cart(cart_id)
 
         cart_item = selectors.get_cart_item_by_id(item_id, cart_id)
         if not cart_item:
@@ -166,6 +177,7 @@ class CartService:
             cart = selectors.get_cart_by_id(cart_id)
         except CartNotFoundError:
             raise CartNotFoundError(cart_id=cart_id)
+        _lock_cart(cart_id)
 
         if selectors.cart_is_empty(cart_id):
             raise EmptyCartError()
@@ -201,6 +213,8 @@ class CartService:
             return CartService.create_or_get_user_cart(user_id)
 
         user_cart = CartService.create_or_get_user_cart(user_id)
+        for cart_id in sorted({anonymous_cart.pk, user_cart.pk}):  # dos carritos: por id ascendente
+            _lock_cart(cart_id)
 
         for anon_item in anonymous_cart.items.all():
             user_item, created = CartItem.objects.get_or_create(
@@ -247,7 +261,7 @@ class CartService:
     @staticmethod
     @transaction.atomic
     def update_prices_in_cart(cart_id: int) -> None:
-      
+        _lock_cart(cart_id)
         for item in selectors.get_cart_items(cart_id):
             current_price = item.product.precio_oferta or item.product.precio
             if item.price != current_price:

@@ -1,4 +1,6 @@
 
+import logging
+
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.http import HttpResponse
@@ -8,20 +10,21 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, inline_serializer 
 from rest_framework import serializers
 from .serializers import OrderSerializer
-from .services import PaymentService, OrderService
+from .services import PaymentService
+from .fulfillment import process_payment_succeeded
 from .exceptions import (
     CartEmptyError,
     CartNotFoundError,
     InsufficientStockError,
-    StripePaymentError,
+    PaymentFlowError,
     StripeWebhookError,
-    DuplicateOrderError,
-    OrderNotFoundError,
 )
 from . import selectors
 from usuarios.models import CustomUser
 from operaciones.exceptions import OperationsFrozenError
 from productos import selectors as product_selectors
+
+logger = logging.getLogger("pedidos.payments")
 
 
 class CreatePaymentIntentView(APIView):
@@ -45,9 +48,8 @@ class CreatePaymentIntentView(APIView):
 
     def post(self, request, *args, **kwargs):
         try:
-            client_secret = PaymentService.create_payment_intent(
-            request.user.id, request.data.get("cart_id") 
-            )
+            data = request.data if isinstance(request.data, dict) else {}
+            client_secret = PaymentService.create_payment_intent(request.user.id, data.get("cart_id"))
             return Response({"clientSecret": client_secret})
         except OperationsFrozenError:
             return Response(
@@ -69,11 +71,8 @@ class CreatePaymentIntentView(APIView):
                 {"error": f"Stock insuficiente: {e.message}"},
                 status=status.HTTP_409_CONFLICT,
             )
-        except StripePaymentError as e:
-            return Response(
-                {"error": f"Error con Stripe: {e.message}"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        except PaymentFlowError as e:
+            return Response({"error": e.message, "code": e.code}, status=e.http_status)
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -109,37 +108,21 @@ class StripeWebhookView(APIView):
 
     def post(self, request, *args, **kwargs):
         try:
-           
             event = PaymentService.verify_webhook_signature(
                 request.body, request.META.get("HTTP_STRIPE_SIGNATURE")
             )
-
-            if event["type"] == "payment_intent.succeeded":
-                payment_intent = event["data"]["object"]
-
-                user_id = payment_intent["metadata"].get("user_id")
-                cart_id = payment_intent["metadata"].get("cart_id")
-
-                if user_id and cart_id:
-                    try:
-                    
-                        order = OrderService.create_order_from_payment(
-                            int(user_id), int(cart_id), payment_intent
-                        )
-
-                        OrderService.send_order_confirmation_email(order.id)
-
-                    except (DuplicateOrderError, OrderNotFoundError):
-                    
-                        pass
-                    except Exception as e:
-               
-                        pass
-
-            return HttpResponse(status=200)
-
         except StripeWebhookError:
             return HttpResponse(status=400)
+
+        if event["type"] != "payment_intent.succeeded":
+            return HttpResponse(status=200)
+        try:
+            process_payment_succeeded(event["data"]["object"])
+        except Exception:
+            # Sin un estado final registrado se responde 500 para que Stripe reintente.
+            logger.exception("Webhook %s: no se pudo registrar el resultado del pago", event.get("id"))
+            return HttpResponse(status=500)
+        return HttpResponse(status=200)
 
 
 class OrderListAPIView(generics.ListAPIView):

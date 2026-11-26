@@ -5,10 +5,7 @@ La concurrencia real (cerrojos consultivos, FOR SHARE/FOR UPDATE, drenaje) se
 prueba en operaciones/test_freeze_postgres.py con backend.settings.pg_concurrency.
 """
 
-import hashlib
-import hmac
 import json
-import time
 from decimal import Decimal
 
 import pytest
@@ -40,6 +37,7 @@ from operaciones.freeze import (
 from operaciones.models import OperationsFreeze
 from pedidos.external_calls import external_payment_call
 from pedidos.models import ExternalPaymentCall, Order
+from pedidos.test_support import FakeStripeAPI, post_webhook, webhook_event
 from productos.admin import ProductoAdmin
 from productos.models import Categoria, Producto
 
@@ -173,21 +171,21 @@ def test_payment_refused_when_not_off_without_calling_stripe(buyer, fake_stripe,
 
 
 @pytest.mark.parametrize(
-    "error, outcome",
+    "error, outcome, http_status",
     [
-        (stripe.InvalidRequestError("bad param", "amount"), ExternalPaymentCall.Outcome.REJECTED_PRE_EXECUTION),
-        (stripe.AuthenticationError("bad key"), ExternalPaymentCall.Outcome.REJECTED_PRE_EXECUTION),
-        (stripe.APIConnectionError("timeout"), ExternalPaymentCall.Outcome.INDETERMINATE),
-        (stripe.APIError("500"), ExternalPaymentCall.Outcome.INDETERMINATE),
-        (stripe.RateLimitError("429"), ExternalPaymentCall.Outcome.INDETERMINATE),
+        (stripe.InvalidRequestError("bad param", "amount"), ExternalPaymentCall.Outcome.REJECTED_PRE_EXECUTION, 502),
+        (stripe.AuthenticationError("bad key"), ExternalPaymentCall.Outcome.REJECTED_PRE_EXECUTION, 503),
+        (stripe.APIConnectionError("timeout"), ExternalPaymentCall.Outcome.INDETERMINATE, 503),
+        (stripe.APIError("500"), ExternalPaymentCall.Outcome.INDETERMINATE, 503),
+        (stripe.RateLimitError("429"), ExternalPaymentCall.Outcome.INDETERMINATE, 503),
     ],
 )
-def test_stripe_errors_close_ticket_with_classification(buyer, monkeypatch, error, outcome):
+def test_stripe_errors_close_ticket_with_classification(buyer, monkeypatch, error, outcome, http_status):
     user, cart = buyer
     fake = FakeStripe(error=error)
     monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", fake)
     response = pay(user, cart)
-    assert response.status_code == 403  # comportamiento actual del endpoint ante errores de Stripe
+    assert response.status_code == http_status  # tabla de errores de Stripe de la V8 (antes 403 para todos)
     call = ExternalPaymentCall.objects.get()
     assert call.outcome == outcome
     assert call.error_class == type(error).__name__
@@ -379,41 +377,18 @@ def test_ops_freeze_complete_without_begin_fails():
 # ---------------------------------------------------------------------------
 
 
-def _signed_webhook(payload: bytes, secret: str):
-    timestamp = int(time.time())
-    signature = hmac.new(secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256).hexdigest()
-    return f"t={timestamp},v1={signature}"
-
-
 @pytest.mark.parametrize("state", [State.DRAINING, State.FROZEN])
-def test_webhook_keeps_recording_payments_when_frozen(settings, buyer, state):
+def test_webhook_keeps_recording_payments_when_frozen(settings, buyer, product, monkeypatch, state):
     user, cart = buyer
+    api = FakeStripeAPI().install(monkeypatch)
+    assert pay(user, cart).status_code == 200  # el intento se creó antes de congelar
     set_state(state)
-    event = {
-        "id": "evt_b0",
-        "object": "event",
-        "type": "payment_intent.succeeded",
-        "data": {
-            "object": {
-                "id": "pi_b0_webhook",
-                "object": "payment_intent",
-                "amount": 2000,
-                "currency": "usd",
-                "metadata": {"user_id": str(user.id), "cart_id": str(cart.id)},
-                "receipt_email": None,
-                "shipping": None,
-            }
-        },
-    }
-    payload = json.dumps(event).encode()
-    response = APIClient().post(
-        "/api/pedidos/webhook/",
-        data=payload,
-        content_type="application/json",
-        HTTP_STRIPE_SIGNATURE=_signed_webhook(payload, settings.STRIPE_WEBHOOK_SECRET),
-    )
+    paid = api.succeed(api.last_intent["id"])
+    response = post_webhook(settings, webhook_event(paid))
     assert response.status_code == 200
-    assert Order.objects.filter(stripe_payment_intent_id="pi_b0_webhook", user=user).count() == 1
+    assert Order.objects.filter(stripe_payment_intent_id=paid["id"], user=user).count() == 1
+    product.refresh_from_db()
+    assert product.stock == 48
 
 
 @pytest.mark.parametrize("state", [State.DRAINING, State.FROZEN])
@@ -443,12 +418,12 @@ def test_status_for_staff(admin_client):
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-store"
     data = response.json()
-    assert data["release"] == "phase3-b0"
+    assert data["release"] == "phase3-stage1"
     assert data["freeze"]["state"] == State.DRAINING and data["freeze"]["row_present"] is True
     assert data["advisory_lock"]["supported"] is False  # SQLite
     assert data["external_payment_calls"]["open"] == 1
     assert data["migrations"]["operaciones"] == "0001_initial"
-    assert data["migrations"]["pedidos"] == "0002_externalpaymentcall"
+    assert data["migrations"]["pedidos"] == "0003_payment_attempts"
 
 
 def test_status_not_published_in_api_schema():
@@ -458,14 +433,14 @@ def test_status_not_published_in_api_schema():
 
 @pytest.mark.parametrize("state", [State.DRAINING, State.FROZEN])
 def test_payment_precheck_refuses_before_cart_validation(buyer, fake_stripe, state):
-    """Procedimiento de despliegue: una petición inocua (sin carrito) demuestra la congelación."""
-    user, _ = buyer
+    """Procedimiento de despliegue: una cuenta con el carrito vacío demuestra la congelación sin modificar nada."""
+    empty_user = User.objects.create_user(username="empty_b0", email="empty_b0@example.invalid", password="Empty#Pass123")
     client = APIClient()
-    client.force_authenticate(user=user)
+    client.force_authenticate(user=empty_user)
     set_state(state)
     assert client.post(PAYMENT_URL, {}, format="json").status_code == 503
     set_state(State.OFF)
-    assert client.post(PAYMENT_URL, {}, format="json").status_code == 404  # inocuo: no llega a Stripe
+    assert client.post(PAYMENT_URL, {}, format="json").status_code == 400  # carrito vacío: no llega a Stripe
     assert fake_stripe.calls == 0
 
 

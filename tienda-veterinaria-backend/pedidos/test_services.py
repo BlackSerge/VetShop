@@ -8,7 +8,9 @@ from carrito.models import Cart, CartItem
 from productos.models import Producto
 from usuarios.models import UserActivityLog
 from .models import Order, OrderItem
+from .fulfillment import process_payment_succeeded
 from .services import OrderService, PaymentService
+from .test_support import FakeStripeAPI
 from .exceptions import (
     CartEmptyError,
     InvalidAddressError,
@@ -140,88 +142,64 @@ def test_extract_shipping_from_intent_fallback_to_charges():
 
 
 
+@pytest.fixture
+def stripe_api(monkeypatch):
+    return FakeStripeAPI().install(monkeypatch)
+
+
+SHIPPING = {"name": "John Doe", "address": {"line1": "123 Main St", "city": "Springfield", "postal_code": "12345"}}
+
+
+def _pay(stripe_api, user, **paid_kwargs):
+    """Crea el pago por la vía real y simula el cobro y el webhook. Devuelve (PaymentIntent cobrado, resultado)."""
+    PaymentService.create_payment_intent(user.id)
+    paid = stripe_api.succeed(stripe_api.last_intent["id"], **paid_kwargs)
+    return paid, process_payment_succeeded(paid)
+
+
 @pytest.mark.django_db
-def test_create_order_from_payment_success(test_user, test_cart, test_product):
-    payment_intent = {
-        "id": "pi_unique_test_123",
-        "metadata": {"user_id": test_user.id, "cart_id": test_cart.id},
-        "shipping": {
-            "name": "John Doe",
-            "address": {
-                "line1": "123 Main St",
-                "city": "Springfield",
-                "postal_code": "12345",
-            },
-        },
-        "receipt_email": "john@example.com",
-    }
+def test_create_order_from_payment_success(test_user, test_cart, test_product, stripe_api):
+    paid, result = _pay(stripe_api, test_user, shipping=SHIPPING, receipt_email="john@example.com")
 
-    order = OrderService.create_order_from_payment(
-        test_user.id, test_cart.id, payment_intent
-    )
-
+    order = Order.objects.get(pk=result.order_id)
     assert order.id is not None
     assert order.status == "PAID"
-    assert order.stripe_payment_intent_id == "pi_unique_test_123"
+    assert order.stripe_payment_intent_id == paid["id"]
     assert order.total == Decimal("160.00")  # 2 * $80
     assert order.items.count() == 1
     assert order.items.first().quantity == 2
+    assert order.address == "123 Main St" and order.email == "john@example.com"
 
     test_product.refresh_from_db()
     assert test_product.stock == 48  # 50 - 2
 
 
 @pytest.mark.django_db
-def test_create_order_from_payment_duplicate_prevention(test_user, test_cart, test_product):
-    payment_intent = {
-        "id": "pi_duplicate_test",
-        "metadata": {"user_id": test_user.id, "cart_id": test_cart.id},
-        "shipping": {
-            "name": "John Doe",
-            "address": {
-                "line1": "123 Main St",
-                "city": "Springfield",
-                "postal_code": "12345",
-            },
-        },
-    }
+def test_create_order_from_payment_duplicate_prevention(test_user, test_cart, test_product, stripe_api):
+    paid, first = _pay(stripe_api, test_user, shipping=SHIPPING)
+    assert first.order_id is not None
 
-    order1 = OrderService.create_order_from_payment(
-        test_user.id, test_cart.id, payment_intent
-    )
-    assert order1.id is not None
+    CartItem.objects.create(cart=test_cart, product=test_product, quantity=1, price=Decimal("80.00"))
 
-    test_cart.items.all().delete()
-    CartItem.objects.create(
-        cart=test_cart, product=test_product, quantity=1, price=Decimal("80.00")
-    )
-
-    
-    with pytest.raises(DuplicateOrderError):
-        OrderService.create_order_from_payment(
-            test_user.id, test_cart.id, payment_intent
-        )
+    # El mismo PaymentIntent entregado otra vez no crea otro pedido ni vuelve a descontar stock.
+    again = process_payment_succeeded(paid)
+    assert again.order_id == first.order_id
+    assert Order.objects.filter(stripe_payment_intent_id=paid["id"]).count() == 1
+    test_product.refresh_from_db()
+    assert test_product.stock == 48
 
 
 @pytest.mark.django_db
-def test_create_order_empty_cart(test_user, test_product):
-    empty_cart = Cart.objects.create(user=test_user)
-
-    payment_intent = {
-        "id": "pi_empty_cart_test",
-        "metadata": {"user_id": test_user.id, "cart_id": empty_cart.id},
-    }
+def test_create_order_empty_cart(test_user, test_product, stripe_api):
+    Cart.objects.create(user=test_user)
 
     with pytest.raises(CartEmptyError):
-        OrderService.create_order_from_payment(
-            test_user.id, empty_cart.id, payment_intent
-        )
-
-
+        PaymentService.create_payment_intent(test_user.id)
+    assert stripe_api.calls == []
 
 
 @pytest.mark.django_db
-def test_vip_upgrade_automatic(test_user, test_cart, test_product):
+def test_vip_upgrade_automatic(test_user, test_cart, test_product, stripe_api):
     test_product.precio_oferta = Decimal("1000.00")
     test_product.save()
 
@@ -230,16 +208,9 @@ def test_vip_upgrade_automatic(test_user, test_cart, test_product):
         cart=test_cart, product=test_product, quantity=1, price=Decimal("1000.00")
     )
 
-    payment_intent = {
-        "id": "pi_vip_test",
-        "metadata": {"user_id": test_user.id, "cart_id": test_cart.id},
-    }
-
     assert test_user.is_vip is False
 
-    order = OrderService.create_order_from_payment(
-        test_user.id, test_cart.id, payment_intent
-    )
+    _pay(stripe_api, test_user)
 
     test_user.refresh_from_db()
     assert test_user.is_vip is True

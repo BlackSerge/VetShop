@@ -1,0 +1,46 @@
+"""Única capa que habla con la API de Stripe.
+
+Tiempo de espera de 8 s por petición y sin reintentos automáticos de la librería:
+los reintentos los decide el flujo, que confirma sus marcas de tiempo antes de cada petición.
+"""
+
+import stripe
+
+STRIPE_TIMEOUT_SECONDS = 8
+LIST_PAGE_SIZE = 100
+
+
+def _ensure_http_client() -> None:
+    if stripe.default_http_client is None:
+        stripe.default_http_client = stripe.RequestsClient(timeout=STRIPE_TIMEOUT_SECONDS)
+
+
+def create_payment_intent(attempt):
+    """Parámetros derivados solo de la instantánea persistida: un reintento con la misma clave repite la petición exacta."""
+    _ensure_http_client()
+    return stripe.PaymentIntent.create(
+        amount=attempt.amount_cents,
+        currency=attempt.currency,
+        metadata={"payment_attempt": str(attempt.public_id), "user_id": str(attempt.user_id)},
+        automatic_payment_methods={"enabled": True},
+        idempotency_key=attempt.idempotency_key,
+        max_network_retries=0,
+    )
+
+
+def retrieve_payment_intent(payment_intent_id: str):
+    _ensure_http_client()
+    return stripe.PaymentIntent.retrieve(payment_intent_id, max_network_retries=0)
+
+
+def cancel_payment_intent(payment_intent_id: str):
+    _ensure_http_client()
+    return stripe.PaymentIntent.cancel(payment_intent_id, max_network_retries=0)
+
+
+def list_payment_intents(created_gte: int, created_lte: int, starting_after: str = None):
+    _ensure_http_client()
+    params = {"created": {"gte": created_gte, "lte": created_lte}, "limit": LIST_PAGE_SIZE, "max_network_retries": 0}
+    if starting_after:
+        params["starting_after"] = starting_after
+    return stripe.PaymentIntent.list(**params)

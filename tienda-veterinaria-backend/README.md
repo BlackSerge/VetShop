@@ -139,6 +139,17 @@ pytest carrito -v
 pytest pedidos -v
 ```
 
+## Pagos (`pedidos`)
+
+`create-payment-intent` usa siempre el carrito de `request.user` (un `cart_id` ajeno responde 404) y
+persiste una instantánea (`PaymentAttempt`) con los precios del servidor. El pedido se crea en el webhook
+`payment_intent.succeeded` únicamente desde esa instantánea; si el cobro no puede generar pedido queda como
+`PAID_UNFULFILLED` con una incidencia (`PaymentIncident`) que bloquea nuevos pagos del usuario hasta
+registrarla desde el admin de Django (solo superusuarios; no hace reembolsos ni pedidos). El webhook responde
+500 mientras no quede un estado final registrado: **el endpoint público de Stripe debe estar configurado**
+(`/api/pedidos/webhook/`, evento `payment_intent.succeeded`, `STRIPE_WEBHOOK_SECRET`). Orden de bloqueos:
+`Cart` → `PaymentAttempt` → `Producto`. Detalle: `docs/fases/FASE-3-etapa1-pagos.md`.
+
 ## Congelación de operaciones (mantenimiento)
 
 Para desplegar cambios incompatibles sin riesgo existe una congelación en base de datos

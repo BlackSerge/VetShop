@@ -5,7 +5,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.utils.text import slugify
-from django.db.models import Max
+from django.db.models import F, Max
+from django.utils import timezone
 import uuid
 
 from .models import Categoria, Producto, ImagenProducto, Review
@@ -233,32 +234,48 @@ class ProductService:
 
     @staticmethod
     def decrease_stock(product_id: int, quantity: int) -> Producto:
-     
-        product = selectors.get_product_by_id(product_id)
-        if not product:
+        """Descuento atómico: la fila se bloquea en el UPDATE y el stock nunca queda negativo."""
+        if quantity <= 0:
+            raise InvalidStockError(quantity)
+        updated = Producto.objects.filter(pk=product_id, stock__gte=quantity).update(
+            stock=F("stock") - quantity, updated_at=timezone.now()
+        )
+        product = Producto.objects.filter(pk=product_id).first()
+        if product is None:
             raise ProductNotFoundError(f"id={product_id}")
-
-        if product.stock < quantity:
-            raise InsufficientStockError(
-                product.nombre,
-                available=product.stock,
-                requested=quantity,
-            )
-
-        product.stock -= quantity
-        product.save()
+        if not updated:
+            raise InsufficientStockError(product.nombre, available=product.stock, requested=quantity)
         return product
 
     @staticmethod
     def increase_stock(product_id: int, quantity: int) -> Producto:
-        
-        product = selectors.get_product_by_id(product_id)
-        if not product:
+        if quantity <= 0:
+            raise InvalidStockError(quantity)
+        updated = Producto.objects.filter(pk=product_id).update(
+            stock=F("stock") + quantity, updated_at=timezone.now()
+        )
+        if not updated:
             raise ProductNotFoundError(f"id={product_id}")
+        return Producto.objects.get(pk=product_id)
 
-        product.stock += quantity
-        product.save()
-        return product
+    @staticmethod
+    def _require_ascending(lines) -> None:
+        ids = [product_id for product_id, _ in lines]
+        if ids != sorted(set(ids)):
+            raise ValueError("Las líneas de stock deben ir ordenadas por id de producto ascendente y sin repetir")
+
+    @staticmethod
+    def decrease_stock_ordered(lines) -> None:
+        """`lines`: [(product_id, cantidad)] por id ascendente: cada UPDATE bloquea su fila, así que el orden evita interbloqueos."""
+        ProductService._require_ascending(lines)
+        for product_id, quantity in lines:
+            ProductService.decrease_stock(product_id, quantity)
+
+    @staticmethod
+    def increase_stock_ordered(lines) -> None:
+        ProductService._require_ascending(lines)
+        for product_id, quantity in lines:
+            ProductService.increase_stock(product_id, quantity)
 
 
 class ReviewService:

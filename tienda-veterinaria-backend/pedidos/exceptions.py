@@ -94,3 +94,80 @@ class EmailNotificationError(OrderServiceError):
     def __init__(self, recipient: str):
         message = f"Error al enviar email a '{recipient}'"
         super().__init__(message, "EMAIL_NOTIFICATION_ERROR")
+
+
+class PaymentFlowError(OrderServiceError):
+    """Error del flujo de pago con respuesta HTTP definida. `public_message` nunca contiene texto de Stripe."""
+
+    http_status = 400
+    public_message = "No se pudo iniciar el pago."
+
+    def __init__(self, message: str = "", code: str = "PAYMENT_FLOW_ERROR"):
+        super().__init__(message or self.public_message, code)
+
+
+class PaymentBlockedError(PaymentFlowError):
+    http_status = 409
+    public_message = "Tienes un pago pendiente o sin resolver. No se puede iniciar otro todavía."
+
+    def __init__(self, message: str = ""):
+        super().__init__(message, "PAYMENT_BLOCKED")
+
+
+class PaymentBusyError(PaymentFlowError):
+    http_status = 409
+    public_message = "El pago está siendo procesado por otra petición. Reintenta en unos segundos."
+
+    def __init__(self, message: str = ""):
+        super().__init__(message, "PAYMENT_BUSY")
+
+
+class PaymentAlreadyCompletedError(PaymentFlowError):
+    http_status = 409
+    public_message = "Este pago ya se completó."
+
+    def __init__(self):
+        super().__init__("", "PAYMENT_ALREADY_COMPLETED")
+
+
+class ProductNotAvailableError(PaymentFlowError):
+    http_status = 409
+
+    def __init__(self, product_name: str):
+        super().__init__(f"El producto '{product_name}' ya no está disponible.", "PRODUCT_NOT_AVAILABLE")
+
+
+class InvalidPaymentAmountError(PaymentFlowError):
+    http_status = 400
+    public_message = "El importe del pedido es inferior al mínimo admitido para el pago."
+
+    def __init__(self):
+        super().__init__("", "INVALID_PAYMENT_AMOUNT")
+
+
+class StripeUnavailableError(PaymentFlowError):
+    http_status = 503
+    public_message = "El servicio de pagos no está disponible temporalmente. Reintenta en unos segundos."
+
+    def __init__(self):
+        super().__init__("", "STRIPE_UNAVAILABLE")
+
+
+class StripeRequestRejectedError(PaymentFlowError):
+    http_status = 502
+    public_message = "No se pudo crear el pago. Contacta con soporte si el problema persiste."
+
+    def __init__(self):
+        super().__init__("", "STRIPE_REQUEST_REJECTED")
+
+
+class PaymentUnexpectedError(PaymentFlowError):
+    http_status = 500
+    public_message = "Error inesperado al iniciar el pago."
+
+    def __init__(self):
+        super().__init__("", "PAYMENT_UNEXPECTED")
+
+
+class AdminActionError(Exception):
+    """Acción administrativa rechazada: el mensaje se muestra al superusuario."""

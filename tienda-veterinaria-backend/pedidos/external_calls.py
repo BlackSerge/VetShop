@@ -20,6 +20,7 @@ import logging
 from contextlib import contextmanager
 
 import stripe
+from django.db import transaction
 from django.utils import timezone
 
 from operaciones.freeze import current_backend_pid, external_operation_gate
@@ -70,14 +71,24 @@ def _log_left_in_flight(call: ExternalPaymentCall, recorder: _CallRecorder, caus
 
 
 @contextmanager
-def external_payment_call(kind=ExternalPaymentCall.Kind.PAYMENT_INTENT_CREATE, user_id=None, cart_id=None):
+def external_payment_call(
+    kind=ExternalPaymentCall.Kind.PAYMENT_INTENT_CREATE, user_id=None, cart_id=None, attempt_id=None, on_start=None
+):
+    """`on_start(call)` se ejecuta en la misma transacción que inserta el ticket (contadores del intento).
+
+    Si lanza una excepción, el ticket se deshace y no se llama a Stripe.
+    """
     with external_operation_gate():
-        call = ExternalPaymentCall.objects.create(
-            kind=kind,
-            user_id=user_id,
-            cart_id=cart_id,
-            db_backend_pid=current_backend_pid(),
-        )
+        with transaction.atomic():
+            call = ExternalPaymentCall.objects.create(
+                kind=kind,
+                user_id=user_id,
+                cart_id=cart_id,
+                attempt_id=attempt_id,
+                db_backend_pid=current_backend_pid(),
+            )
+            if on_start is not None:
+                on_start(call)
         recorder = _CallRecorder(call)
         try:
             yield recorder

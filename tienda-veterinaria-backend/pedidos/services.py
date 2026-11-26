@@ -22,12 +22,7 @@ from .exceptions import (
     InvalidOrderStatusError,
     OrderNotFoundError,
 )
-from . import selectors
-from .external_calls import external_payment_call
-from operaciones.exceptions import OperationsFrozenError
-from operaciones.freeze import State as FreezeState, read_state as read_freeze_state
-from carrito import selectors as cart_selectors
-from carrito import services as cart_services
+from . import payment_attempts, selectors
 from productos import services as product_services
 from productos import selectors as product_selectors
 from usuarios.models import UserActivityLog, CustomUser
@@ -41,47 +36,8 @@ VIP_THRESHOLD = Decimal("500.00")
 class PaymentService:
 
     @staticmethod
-    def create_payment_intent(user_id: int, cart_id: int) -> str:
-        # Comprobación previa sin bloqueo, para verificar la congelación con una petición inocua.
-        # No garantiza el drenaje: eso lo hace el cerrojo consultivo justo antes de Stripe.
-        if read_freeze_state() != FreezeState.OFF:
-            raise OperationsFrozenError(read_freeze_state())
-
-        try:
-     
-            try:
-                cart = cart_selectors.get_cart_by_id(cart_id)
-            except Exception:
-                raise CartNotFoundError(user_id)
-
-            if cart_selectors.cart_is_empty(cart_id):
-                raise CartEmptyError()
-
-            
-            validation = cart_services.CartService.validate_cart_stock(cart_id)
-            if validation["invalid_items"]:
-                invalid = validation["invalid_items"][0]
-                raise InsufficientStockError(invalid["product_name"])
-
-            
-            amount = int(cart.total_price * 100)
-
-
-            with external_payment_call(user_id=user_id, cart_id=cart_id) as call:
-                intent = stripe.PaymentIntent.create(
-                    amount=amount,
-                    currency="usd",
-                    metadata={"user_id": user_id, "cart_id": cart_id},
-                    automatic_payment_methods={"enabled": True},
-                )
-                call.mark_succeeded(intent.id)
-
-            return intent.client_secret
-
-        except stripe.error.APIConnectionError as e:
-            raise StripePaymentError(f"Conexión rechazada: {str(e)}")
-        except stripe.error.StripeError as e:
-            raise StripePaymentError(str(e))
+    def create_payment_intent(user_id: int, cart_id=None) -> str:
+        return payment_attempts.create_payment_intent(user_id, cart_id)
 
     @staticmethod
     def verify_webhook_signature(payload: bytes, sig_header: str) -> dict:
@@ -147,94 +103,6 @@ class OrderService:
             "city": city,
             "postal_code": postal_code,
         }
-
-    @staticmethod
-    @transaction.atomic
-    def create_order_from_payment(
-        user_id: int, cart_id: int, payment_intent: dict, shipping_data: dict = None
-    ) -> Order:
-      
-        payment_intent_id = payment_intent.get("id")
-        if selectors.order_exists_for_payment_intent(payment_intent_id):
-            raise DuplicateOrderError(payment_intent_id)
-
-        try:
-            user = CustomUser.objects.get(id=user_id)
-        except CustomUser.DoesNotExist:
-            raise OrderServiceError(f"Usuario id={user_id} no encontrado")
-
-        try:
-            cart = cart_selectors.get_cart_by_id(cart_id)
-        except Exception:
-            raise CartNotFoundError(user_id)
-
-        if cart_selectors.cart_is_empty(cart_id):
-            raise CartEmptyError()
-
-      
-        validation = cart_services.CartService.validate_cart_stock(cart_id)
-        if validation["invalid_items"]:
-            invalid = validation["invalid_items"][0]
-            raise InsufficientStockError(invalid["product_name"])
-
-        if not shipping_data:
-            shipping_data = OrderService.extract_shipping_from_payment_intent(
-                payment_intent
-            )
-
-        full_name = shipping_data.get("full_name") or f"{user.first_name} {user.last_name}"
-        email = shipping_data.get("email") or user.email
-        address = shipping_data.get("address") or "Dirección no provista"
-        city = shipping_data.get("city") or ""
-        postal_code = shipping_data.get("postal_code") or ""
-
-  
-        with transaction.atomic():
-
-            order = Order.objects.create(
-                user=user,
-                full_name=full_name,
-                email=email,
-                address=address,
-                city=city,
-                postal_code=postal_code,
-                total=cart.total_price,
-                status="PAID",
-                stripe_payment_intent_id=payment_intent_id,
-            )
-
-
-            for cart_item in cart.items.all():
-
-                OrderItem.objects.create(
-                    order=order,
-                    product=cart_item.product,
-                    price=cart_item.price,
-                    quantity=cart_item.quantity,
-                )
-
-                try:
-                    product_services.ProductService.decrease_stock(
-                        cart_item.product.id, cart_item.quantity
-                    )
-                except Exception as e:
-                
-                    raise InsufficientStockError(cart_item.product.nombre)
-
-            
-            cart.items.all().delete()
-
-           
-            UserActivityLog.objects.create(
-                user=user,
-                action="PURCHASE",
-                details=f"Orden #{order.id} creada por ${order.total}",
-            )
-
-      
-            OrderService._check_vip_upgrade(user)
-
-        return order
 
     @staticmethod
     def _check_vip_upgrade(user: CustomUser) -> None:
@@ -315,13 +183,14 @@ class OrderService:
         if order.status != "PENDING":
             raise InvalidOrderStatusError(order.status, "CANCEL")
 
-        for item in order.items.all():
-            try:
-                product_services.ProductService.increase_stock(
-                    item.product.id, item.quantity
-                )
-            except Exception:
-                raise OrderServiceError("Error al devolver stock")
+        lines = [
+            (item.product_id, item.quantity)
+            for item in order.items.order_by("product_id")
+        ]
+        try:
+            product_services.ProductService.increase_stock_ordered(lines)
+        except Exception:
+            raise OrderServiceError("Error al devolver stock")
 
         order.status = "CANCELLED"
         order.save()
