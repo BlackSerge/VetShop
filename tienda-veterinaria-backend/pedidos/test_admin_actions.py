@@ -575,4 +575,5 @@ def test_the_standard_change_form_is_read_only_for_everyone(client, root, reconc
         client.force_login(account)
         response = client.post(f"/admin/pedidos/paymentattempt/{reconciling.pk}/change/", {"note": "x"})
         assert response.status_code == 403
+    reconciling.refresh_from_db()
     assert reconciling.status == Status.RECONCILING
