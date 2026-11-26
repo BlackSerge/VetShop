@@ -7,6 +7,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema
 
@@ -34,6 +35,8 @@ from .exceptions import (
     UserInactiveError,
 )
 from . import selectors
+from carrito import services as cart_services
+from carrito.exceptions import CartNotFoundError
 from carrito.models import Cart, CartItem
 from carrito.serializers import CartSerializer
 from carrito.views import CART_SESSION_KEY_HEADER
@@ -48,40 +51,48 @@ def _merge_anonymous_cart(request, user: CustomUser) -> Optional[dict]:
 
     try:
         anon_session_uuid = uuid.UUID(anon_session_key_str)
-        anonymous_cart = Cart.objects.get(
-            session_key=anon_session_uuid,
-            user__isnull=True
-        )
-
-        user_cart, _ = Cart.objects.get_or_create(user=user)
-
-        for anon_item in anonymous_cart.items.all():
-            existing_item = user_cart.items.filter(product=anon_item.product).first()
-
-            if existing_item:
-                new_quantity = existing_item.quantity + anon_item.quantity
-                if new_quantity <= anon_item.product.stock:
-                    existing_item.quantity = new_quantity
-                    existing_item.price = anon_item.product.get_precio_actual
-                    existing_item.save()
-                else:
-                    existing_item.quantity = anon_item.product.stock
-                    existing_item.price = anon_item.product.get_precio_actual
-                    existing_item.save()
-            else:
-                if anon_item.quantity <= anon_item.product.stock:
-                    CartItem.objects.create(
-                        cart=user_cart,
-                        product=anon_item.product,
-                        quantity=anon_item.quantity,
-                        price=anon_item.product.get_precio_actual,
-                    )
-
-        anonymous_cart.delete()
-        return CartSerializer(user_cart, context={"request": request}).data
-
-    except (ValueError, Cart.DoesNotExist):
+    except ValueError:
         return None
+
+    try:
+        # Toda la fusión es atómica: si algo falla no queda ninguna escritura parcial.
+        with transaction.atomic():
+            anonymous_cart = Cart.objects.get(session_key=anon_session_uuid, user__isnull=True)
+            user_cart, _ = Cart.objects.get_or_create(user=user)
+
+            # Ambos carritos, por id ascendente, antes de tocar ninguna línea. Si otra petición ya
+            # fusionó y borró el anónimo mientras se esperaba, el bloqueo no lo encuentra.
+            locked = cart_services.lock_carts([anonymous_cart.pk, user_cart.pk])
+            if locked[anonymous_cart.pk].user_id is not None:
+                return None
+
+            for anon_item in anonymous_cart.items.all():
+                existing_item = user_cart.items.filter(product=anon_item.product).first()
+
+                if existing_item:
+                    new_quantity = existing_item.quantity + anon_item.quantity
+                    if new_quantity <= anon_item.product.stock:
+                        existing_item.quantity = new_quantity
+                        existing_item.price = anon_item.product.get_precio_actual
+                        existing_item.save()
+                    else:
+                        existing_item.quantity = anon_item.product.stock
+                        existing_item.price = anon_item.product.get_precio_actual
+                        existing_item.save()
+                else:
+                    if anon_item.quantity <= anon_item.product.stock:
+                        CartItem.objects.create(
+                            cart=user_cart,
+                            product=anon_item.product,
+                            quantity=anon_item.quantity,
+                            price=anon_item.product.get_precio_actual,
+                        )
+
+            anonymous_cart.delete()
+    except (Cart.DoesNotExist, CartNotFoundError):
+        return None
+
+    return CartSerializer(user_cart, context={"request": request}).data
 
 
 def _get_client_ip(request) -> str:

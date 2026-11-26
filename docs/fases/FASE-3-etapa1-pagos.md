@@ -139,7 +139,9 @@ el procesamiento (Stripe reintenta). El webhook no se congela (B0).
   (savepoint) y el intento queda `PAID_UNFULFILLED` (`insufficient_stock` / `product_deleted`).
 - `OrderService.cancel_order` devuelve el stock con líneas ordenadas.
 - **Orden global: `Cart` → `PaymentAttempt` (id ascendente) → `Producto` (id ascendente).** Todas las
-  escrituras del carrito (`añadir`, `actualizar`, `eliminar`, `vaciar`, `fusionar`, `update_prices`)
+  escrituras del carrito (`añadir`, `actualizar`, `eliminar`, `vaciar`, `fusionar`, `update_prices` y la
+  fusión del carrito anónimo al iniciar sesión o registrarse, `usuarios.views._merge_anonymous_cart`, que
+  es atómica y bloquea ambos carritos con `carrito.services.lock_carts`)
   toman ahora el bloqueo del `Cart` (dos carritos por id ascendente). Las transiciones de pago usan
   `SET LOCAL lock_timeout = 5 s`; un tiempo agotado o un interbloqueo (40P01) deshace la transacción y
   responde 409 reintentable (webhook: 500).

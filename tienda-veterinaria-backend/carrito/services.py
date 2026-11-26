@@ -29,6 +29,14 @@ def _lock_cart(cart_id: int) -> Cart:
         raise CartNotFoundError(cart_id=cart_id)
 
 
+def lock_carts(cart_ids) -> dict:
+    """Bloquea varios carritos por id ascendente, sea cual sea su origen (anónimo o autenticado).
+
+    Mismo mecanismo que `_lock_cart`; debe llamarse dentro de una transacción. Devuelve {id: Cart}.
+    """
+    return {cart_id: _lock_cart(cart_id) for cart_id in sorted(set(cart_ids))}
+
+
 class CartService:
 
     @staticmethod
@@ -213,8 +221,7 @@ class CartService:
             return CartService.create_or_get_user_cart(user_id)
 
         user_cart = CartService.create_or_get_user_cart(user_id)
-        for cart_id in sorted({anonymous_cart.pk, user_cart.pk}):  # dos carritos: por id ascendente
-            _lock_cart(cart_id)
+        lock_carts([anonymous_cart.pk, user_cart.pk])
 
         for anon_item in anonymous_cart.items.all():
             user_item, created = CartItem.objects.get_or_create(

@@ -7,6 +7,7 @@ Solo se ejecuta con la excepción estricta de conftest.py:
 Cada hilo usa su propia conexión. Solo se sustituye la API de Stripe.
 """
 
+import re
 import threading
 import time
 from datetime import timedelta
@@ -16,6 +17,7 @@ import psycopg2
 import pytest
 import stripe
 from django.db import IntegrityError, connection, transaction
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -744,3 +746,135 @@ def test_database_constraints_on_postgres():
         PaymentIncident.objects.create(kind=Kind.MULTIPLE_ATTEMPTS_PAID, user=user)
     PaymentIncident.objects.filter(kind=Kind.MULTIPLE_ATTEMPTS_PAID).update(status="RESOLVED")
     PaymentIncident.objects.create(kind=Kind.MULTIPLE_ATTEMPTS_PAID, user=user)  # una nueva abierta ya es posible
+
+
+# ---------------------------------------------------------------------------
+# A-10: fusión del carrito anónimo al iniciar sesión frente al webhook
+# ---------------------------------------------------------------------------
+
+
+def merge_request(anonymous_cart):
+    return RequestFactory().post("/", HTTP_X_CART_SESSION=str(anonymous_cart.session_key))
+
+
+def merge_world(api, anonymous_is_lower):
+    """Usuario con un intento PENDING ya cobrado (P x2 en su carrito) y un carrito anónimo con P x3 y Q x1."""
+    from usuarios import views as usuarios_views
+
+    user = make_user("merger")
+    product = make_product("P", price="10.00", stock=50)
+    other = make_product("Q", price="5.00", stock=50)
+
+    def anonymous():
+        cart = Cart.objects.create()
+        CartItem.objects.create(cart=cart, product=product, quantity=3, price=Decimal("0.01"))
+        CartItem.objects.create(cart=cart, product=other, quantity=1, price=Decimal("0.01"))
+        return cart
+
+    anon = anonymous() if anonymous_is_lower else None
+    attempt, paid = paid_attempt(api, user, product, quantity=2)
+    anon = anon or anonymous()
+    assert (anon.pk < Cart.objects.get(user=user).pk) == anonymous_is_lower
+    return user, product, other, anon, attempt, paid, usuarios_views
+
+
+def assert_nothing_committed_yet(user, product, anon, attempt):
+    """Mientras una de las dos operaciones espera, la otra no ha confirmado nada."""
+    assert Cart.objects.filter(pk=anon.pk).exists() and not Order.objects.exists()
+    assert PaymentAttempt.objects.get(pk=attempt.pk).status == Status.PENDING
+    assert list(CartItem.objects.filter(cart__user=user).values_list("quantity", flat=True)) == [2]
+
+
+def assert_final_state(user, product, other, anon, attempt, merge_result):
+    """Estado final único, sea cual sea el orden: 2 (propios) + 3 (anónimo) - 2 (pagados) = 3; Q intacto."""
+    assert merge_result is not None
+    assert {i.product_id: (i.quantity, i.price) for i in CartItem.objects.filter(cart__user=user)} == {
+        product.pk: (3, Decimal("10.00")),
+        other.pk: (1, Decimal("5.00")),
+    }
+    assert not Cart.objects.filter(pk=anon.pk).exists() and not CartItem.objects.filter(cart_id=anon.pk).exists()
+    order = Order.objects.get()
+    line = order.items.get()
+    assert (order.user, order.total, line.product, line.quantity, line.price) == (
+        user, Decimal("20.00"), product, 2, Decimal("10.00")
+    )
+    attempt.refresh_from_db()
+    assert attempt.status == Status.COMPLETED and attempt.order == order
+    product.refresh_from_db()
+    other.refresh_from_db()
+    assert (product.stock, other.stock) == (48, 50)
+
+
+@pytest.mark.parametrize("anonymous_is_lower", [True, False], ids=["anon_lower_id", "anon_higher_id"])
+def test_webhook_waits_for_the_login_merge_that_holds_both_carts(api, monkeypatch, anonymous_is_lower):
+    user, product, other, anon, attempt, paid, views = merge_world(api, anonymous_is_lower)
+    carts_locked = pause_after(monkeypatch, carrito_services, "lock_carts")
+    merger = Worker(lambda: views._merge_anonymous_cart(merge_request(anon), user))
+    carts_locked.wait_reached()  # la fusión tiene los dos carritos bloqueados y no ha escrito nada confirmado
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()  # el webhook está realmente bloqueado en PostgreSQL
+    assert not webhook.done
+    assert_nothing_committed_yet(user, product, anon, attempt)
+    carts_locked.release()
+    merger.join()
+    webhook.join()
+    assert merger.error is None and webhook.error is None
+    assert_final_state(user, product, other, anon, attempt, merger.result)
+
+
+@pytest.mark.parametrize("anonymous_is_lower", [True, False], ids=["anon_lower_id", "anon_higher_id"])
+def test_login_merge_waits_for_the_webhook_and_loses_no_quantity(api, monkeypatch, anonymous_is_lower):
+    user, product, other, anon, attempt, paid, views = merge_world(api, anonymous_is_lower)
+    holding_locks = pause_at(monkeypatch, "webhook_after_locks")
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    holding_locks.wait_reached()  # el webhook tiene el carrito del usuario bloqueado
+    merger = Worker(lambda: views._merge_anonymous_cart(merge_request(anon), user))
+    wait_for_lock_waiters()  # la fusión está realmente bloqueada en PostgreSQL
+    assert not merger.done
+    assert_nothing_committed_yet(user, product, anon, attempt)
+    holding_locks.release()
+    webhook.join()
+    merger.join()
+    assert merger.error is None and webhook.error is None
+    assert_final_state(user, product, other, anon, attempt, merger.result)
+
+
+def test_second_simultaneous_merge_of_the_same_anonymous_cart_is_a_no_op(api, monkeypatch):
+    from usuarios import views
+
+    user = make_user("doublemerge")
+    product = make_product("P", price="10.00", stock=50)
+    fill_cart(user, (product, 2))
+    anon = Cart.objects.create()
+    CartItem.objects.create(cart=anon, product=product, quantity=3, price=Decimal("0.01"))
+    carts_locked = pause_after(monkeypatch, carrito_services, "lock_carts")
+    first = Worker(lambda: views._merge_anonymous_cart(merge_request(anon), user))
+    carts_locked.wait_reached()
+    second = Worker(lambda: views._merge_anonymous_cart(merge_request(anon), user))
+    wait_for_lock_waiters()
+    assert not second.done
+    carts_locked.release()
+    first.join()
+    second.join()
+    assert first.error is None and second.error is None
+    assert first.result is not None and second.result is None  # el segundo ya no encuentra el carrito anónimo
+    assert list(CartItem.objects.filter(cart__user=user).values_list("quantity", flat=True)) == [5]  # no se duplica
+    assert not Cart.objects.filter(pk=anon.pk).exists()
+
+
+@pytest.mark.parametrize("anonymous_is_lower", [True, False], ids=["anon_lower_id", "anon_higher_id"])
+def test_login_merge_locks_carts_in_ascending_order_before_the_first_write(api, anonymous_is_lower):
+    user, product, other, anon, attempt, paid, views = merge_world(api, anonymous_is_lower)
+    user_cart_id = Cart.objects.get(user=user).pk
+    with CaptureQueriesContext(connection) as queries:
+        assert views._merge_anonymous_cart(merge_request(anon), user) is not None
+    statements = [q["sql"] for q in queries.captured_queries]
+    lock_positions, locked_ids = [], []
+    for index, sql in enumerate(statements):
+        if sql.lstrip().upper().startswith("SELECT") and 'FROM "carrito_cart"' in sql and "FOR UPDATE" in sql:
+            lock_positions.append(index)
+            locked_ids.append(int(re.search(r'"carrito_cart"\."id" = (\d+)', sql).group(1)))
+    assert locked_ids == sorted([anon.pk, user_cart_id])
+    write = re.compile(r'^(INSERT INTO|UPDATE|DELETE FROM) "carrito_cart(item)?"', re.IGNORECASE)
+    first_write = next(i for i, sql in enumerate(statements) if write.match(sql.lstrip()))
+    assert max(lock_positions) < first_write  # ninguna línea ni borrado antes de tener los dos bloqueos
