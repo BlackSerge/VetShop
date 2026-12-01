@@ -16,6 +16,15 @@ Plataforma **e-commerce veterinaria integral** para centralizar catálogo, carri
 
 ---
 
+## 🔐 Auditoría y calidad
+
+El proyecto se está reconstruyendo a partir de una auditoría de seguridad completa, con una tarea por commit, pruebas (incluida concurrencia real en PostgreSQL) y todo el proceso documentado, con sus puntos fuertes y débiles:
+
+- [`docs/AUDITORIA.md`](docs/AUDITORIA.md): hallazgos, estado de cada tarea, decisiones, riesgos y hoja de ruta.
+- [`docs/arquitectura/pagos.md`](docs/arquitectura/pagos.md): diseño del flujo de pagos (instantánea, idempotencia, bloqueos, webhook, congelación).
+
+---
+
 ## 🧰 Stack Tecnológico
 
 ### Backend

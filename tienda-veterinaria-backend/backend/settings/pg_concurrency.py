@@ -1,7 +1,7 @@
 """
 Configuración para las pruebas de concurrencia en PostgreSQL (solo local y aislado).
 
-Uso (ver docs/fases/FASE-3-B0-congelacion.md):
+Uso (ver docs/AUDITORIA.md (§8)):
     VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1 \
     VETSHOP_CONCURRENCY_DB_URL=postgres://<usuario>:<clave>@vetshop-concurrency-pg:5432/vetshop_concurrency \
     pytest --ds=backend.settings.pg_concurrency -m postgres

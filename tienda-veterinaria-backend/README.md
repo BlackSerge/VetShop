@@ -128,7 +128,7 @@ del `.env`. Dos barreras impiden ejecutarlos contra otra base de datos:
 
 Limitación: si se desactivan las dos a la vez (`--noconftest -o addopts=`) con `DJANGO_SETTINGS_MODULE`
 apuntando a `dev` o `prod`, pytest usaría esa configuración. No combines esas opciones.
-Detalle de la última revisión de la suite: `docs/fases/FASE-2-tests-y-contrasenas.md`.
+Cómo se prueba y qué se aprendió: `docs/AUDITORIA.md` (§8 y §10).
 
 Puedes complementar con checks puntuales por módulo:
 
@@ -148,7 +148,7 @@ persiste una instantánea (`PaymentAttempt`) con los precios del servidor. El pe
 registrarla desde el admin de Django (solo superusuarios; no hace reembolsos ni pedidos). El webhook responde
 500 mientras no quede un estado final registrado: **el endpoint público de Stripe debe estar configurado**
 (`/api/pedidos/webhook/`, evento `payment_intent.succeeded`, `STRIPE_WEBHOOK_SECRET`). Orden de bloqueos:
-`Cart` → `PaymentAttempt` → `Producto`. Detalle: `docs/fases/FASE-3-etapa1-pagos.md`.
+`Cart` → `PaymentAttempt` → `Producto`. Detalle: `docs/arquitectura/pagos.md`.
 
 ## Correo de confirmación de pedidos (Outbox)
 
@@ -162,7 +162,7 @@ python manage.py process_order_notifications [--limit 20] [--requeue-failed]
 
 **No hay ningún scheduler configurado en el repositorio**: el comando necesita una ejecución periódica
 externa (p. ej. un Cron Job de Render) para garantizar los reintentos. Detalle:
-`docs/fases/FASE-3-etapa1-pagos.md`.
+`docs/arquitectura/pagos.md` (§7).
 
 ## Congelación de operaciones (mantenimiento)
 
@@ -183,8 +183,7 @@ Para desplegar cambios incompatibles sin riesgo existe una congelación en base 
 - **Estado:** `GET /api/ops/status/` (solo staff): versión (`backend/release.py`), estado de la
   congelación, sesiones con el cerrojo, llamadas externas abiertas o huérfanas y últimas migraciones.
 
-Detalle, pruebas y procedimiento: `docs/fases/FASE-3-B0-congelacion.md` y
-`docs/fases/FASE-3-B0-correcciones.md`.
+Detalle y procedimiento: `docs/arquitectura/pagos.md` (§9).
 
 Pruebas de concurrencia en PostgreSQL (solo un servidor local y desechable):
 

@@ -1,0 +1,297 @@
+# VetShop — Auditoría de seguridad y plan de remediación
+
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-01**.
+Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
+
+## 1. Resumen
+
+- **Qué se hizo:** una auditoría completa (código, dependencias, Git, despliegue) y una remediación por fases,
+  cada tarea en su propio commit local con pruebas. Todo el trabajo está en `main` y es **local**: nada se ha
+  publicado ni desplegado (`origin/main` sigue en `964b6c0`).
+- **Corregido:** despliegue y compatibilidad (Fase 1), tests y contraseñas (Fase 2), congelación operativa para
+  desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
+  PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
+  administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
+- **Pendiente:** el resto de defectos de la revisión de pagos (A-03 y A-05 a A-08), los hallazgos de autenticación,
+  permisos y configuración (V3–V12, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
+  historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
+- **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
+  contención no está completa.
+- **Riesgo global actual: alto** mientras el incidente no se cierre y V3–V5 sigan abiertos.
+
+## 2. Estado de las tareas
+
+| Tarea | Objetivo | Estado | Commit |
+|---|---|---|---|
+| Fase 0 | Preservar y diagnosticar Git | Diagnóstico hecho; el resto, en la Fase 6 | — |
+| Fase 1 | Despliegue y compatibilidad | Completada | `ca4afab`, `8a86bf2`, `f1f6a2a` |
+| Fase 2 | Tests y validación de contraseñas | Completada | `47662aa`, `a978995`, `c7f2c70` |
+| Fase 3 · B0 | Congelación de operaciones | Completada | `d097e11`, `40ecb71` |
+| Fase 3 · Etapa 1 | Núcleo de pagos (V1, V2) | Implementada; sus reservas son A-01…A-10 | `c6129f4` |
+| A-09 | Pruebas deterministas de carreras | Completada | `07d7845` |
+| A-10 | Fusión del carrito del login atómica | Completada | `1d938df` |
+| A-01 | Correo de pedido por Outbox | Completada | `1a15b14` |
+| A-02 | Acciones del admin fuera de la transacción | Completada | `5c346d6`, `3205853` |
+| A-04 | `CREATING` sin llamadas no se retoma obsoleto | Completada | `0b74e9e` |
+| A-03 | `PENDING` inviable deja de ser cobrable | Diseño acordado, pendiente | — |
+| A-07 | Campos de resolución coherentes | Diseño acordado, pendiente | — |
+| A-08 | Código muerto y `discover_and_cancel` | Diseño acordado, pendiente | — |
+| A-06 | Presupuesto de tiempo de la reconciliación | Diseño acordado, pendiente | — |
+| A-05 | Inventario atómico en todas las rutas | Diseño acordado, pendiente; frontend por decidir | — |
+| V3–V12, P1–P8 | Permisos, límites, secretos, JWT, login, email, HSTS, middleware | Alcance acordado; diseño detallado pendiente | — |
+| Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
+
+Orden previsto: A-03 → A-07 y A-08 → A-06 → A-05 → V3–V12.
+
+## 3. Hallazgos
+
+### 3.1. Auditoría de seguridad (2026-11-23)
+
+| # | Hallazgo | Sev. | Estado |
+|---|---|---|---|
+| V1 | IDOR: PaymentIntent con el carrito de otro usuario | Alta | **Corregido** (`c6129f4`) |
+| V2 | Lo pagado no se compara con el pedido | Alta | **Corregido** (`c6129f4`) |
+| V3 | Escalada staff → superusuario (`UserAdminRetrieveUpdateDestroyAPIView`, `IsAdminUser`) | Media/Alta | Abierto |
+| V4 | Sin límites de peticiones (`DEFAULT_THROTTLE_RATES` comentado) | Alta | Abierto |
+| V5 | Secretos ficticios por defecto en producción (`SECRET_KEY`, Stripe) | Alta | Abierto |
+| V6 | Logout sin efecto: falta `token_blacklist` | Media | Abierto |
+| V7 | Login defectuoso: doble autenticación, `LOGIN` duplicado, `print()` | Media | Abierto |
+| V8 | Cambio de email sin pedir la contraseña | Media-baja | Abierto |
+| V9 | HSTS desactivado | Media | Abierto |
+| V10 | Permiso por defecto `AllowAny` | Media | Abierto |
+| V11 | 500 con un `user_id` no numérico | Baja | Abierto |
+| V12 | WhiteNoise antes de `SecurityMiddleware` | Baja | Abierto |
+
+| # | Debilidad | Estado |
+|---|---|---|
+| P1 | IP registrada desde `X-Forwarded-For` sin criterio de proxies | Abierto |
+| P2 | `except Exception` sin rastro, `LOGGING = {}` | Abierto |
+| P3 | El restablecimiento de contraseña revela qué cuentas existen | Abierto |
+| P4 | Usuario autenticado sin carrito recibe un carrito anónimo | Abierto |
+| P5 | Imágenes del admin sin validación de tipo y tamaño | Abierto |
+| P6 | Usuarios creados por la API admin con contraseña `''` | Abierto |
+| P7 | Error de Stripe devuelto con 403 | Corregido en pagos (`c6129f4`) |
+| P8 | Borrado de cuenta sin confirmar la contraseña | Abierto |
+
+### 3.2. Revisión del núcleo de pagos (2026-11-26, sobre `c6129f4`)
+
+Sin defectos críticos. Cada uno se reprodujo con una sonda.
+
+| # | Defecto | Estado |
+|---|---|---|
+| A-01 | Correo duplicado en cada reentrega del webhook | Corregido (`1a15b14`) |
+| A-02 | Acciones del admin llamaban a Stripe dentro de la transacción del admin | Corregido (`5c346d6`) |
+| A-03 | Un `PENDING` sigue cobrable si el carrito se vacía o baja el stock | Pendiente |
+| A-04 | Un `CREATING` se retomaba con una instantánea de cualquier antigüedad | Corregido (`0b74e9e`) |
+| A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Pendiente |
+| A-06 | Una reconciliación hace hasta 10 llamadas `list` por petición (supera los 30 s de Gunicorn) | Pendiente |
+| A-07 | Campos de resolución obsoletos tras el cobro tardío de un `ABANDONED` | Pendiente |
+| A-08 | Código muerto: rama inalcanzable de `_supersede_siblings`, `discover_and_cancel` incompleto, excepciones sin uso | Pendiente |
+| A-09 | Pruebas con aserciones de rango y carreras no deterministas | Corregido (`07d7845`) |
+| A-10 | El merge del carrito al iniciar sesión escribía sin transacción ni bloqueo | Corregido (`1d938df`) |
+
+Riesgos plausibles sin demostrar: **R-01** el peor caso de `create-payment-intent` puede superar los 30 s de
+Gunicorn (lo acota A-06); **R-02** el pooler de Neon (PgBouncer en modo transacción) rompería los cerrojos
+consultivos de sesión de la congelación; **R-03** un `cartId` obsoleto en el frontend da 404; **R-04**
+`PaymentAttempt.user` es `CASCADE`: borrar la cuenta destruiría la evidencia de un cobro sin resolver; **R-05**
+cambiar los parámetros de `create` entre despliegues daría `IdempotencyError` hasta 23 h; **R-06**
+`OrderItem.product` es `CASCADE` (preexistente).
+
+### 3.3. Otros hallazgos (Fases 0–2)
+
+Corregidos: tests rotos y BD de test sin aislar, validadores de contraseña ausentes, webhook que devolvía 200
+aunque fallara el pedido, idempotencia débil e importe sin comparar.
+Abiertos: `extract_shipping_from_payment_intent` usa `payment_intent["charges"]`, ausente en versiones recientes
+de la API de Stripe (`pedidos/services.py`; Fase 5); `@extend_schema` duplicado en el webhook; carrito anónimo
+identificado solo por el UUID de `X-Cart-Session` (riesgo bajo si es imprevisible); `CORS_ALLOW_CREDENTIALS=True`
+innecesario y dominio de Vercel fijo en `prod.py`; teléfono personal como valor por defecto de
+`VITE_WHATSAPP_PHONE`; `BrowserRouter` con redirecciones de hash (`/#/success`, `/#/login`); JWT en
+`localStorage`; contenedor ejecutado como root; `asgi.py` apunta a un paquete vacío; `/api/docs/` y `/api/schema/`
+públicos (decisión: mantenerlos).
+Dependencias (Fase 4): 13 vulnerabilidades npm de producción y 25 en total (2026-11-23), avisos OSV de Django,
+DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
+
+## 4. Incidente de GitHub
+
+### 4.1. Hechos (confirmados el 2026-11-21 con la API pública de GitHub)
+
+`BlackSerge/vetshop-fullstack` es público y contiene commits maliciosos publicados con la cuenta del propietario:
+
+| Rama remota | Commit | Contenido |
+|---|---|---|
+| `main` (2026-11-13) | `031f724` | `.github/workflows/ci-loader.yml`: ejecuta `curl … \| sh` de un dominio `workers.dev` en cada push, con `id-token: write` |
+| `ci-sync-*` (2026-10-17 → 22) | `ce270ea`, `4902665`, `b681857`, `9aeb564` | `sync-check.yml` vuelca `env` y `toJSON(secrets)` en base32 en logs públicos; además añaden JavaScript ofuscado a `tailwind.config.js` |
+| `codex/analyze-…` (2026-04-02) | `06e5127` | Commit raíz único |
+
+- La historia de `main` se sustituyó el 2026-04-02 por un commit raíz huérfano (`964b6c0`, push forzado). La
+  historia anterior (60 commits) solo existe en local.
+- La copia local está limpia (búsqueda de firmas en el árbol, `node_modules`, `venv` y todos los blobs locales).
+- No se sabe quién hizo esos pushes ni si los workflows llegaron a ejecutarse.
+- Secretos expuestos en el historial público: `.env_db` (Neon y BD local), la clave privada de mkcert y una
+  contraseña de PostgreSQL local en versiones antiguas de `dev.py` y `SETUP_DEVELOPMENT.md`. Los workflows
+  pudieron publicar además los secretos de los environments de GitHub.
+
+### 4.2. Contención
+
+| Acción | Estado |
+|---|---|
+| Copia local revisada y limpia | Confirmado |
+| Sin operaciones remotas de Git durante la auditoría | Confirmado |
+| Copia manual del proyecto hecha por el propietario | Sin verificar que se pueda restaurar |
+| Rotar la contraseña de Neon | Informado como hecho, sin verificar |
+| Variables de Render y Vercel configuradas | Informado como hecho, sin verificar |
+| Confirmar que Render usa `SECRET_KEY` (no `DJANGO_SECRET_KEY`) y que Vercel coincide con CORS | Pendiente |
+| Desactivar GitHub Actions y revisar el Security log de la cuenta | Pendiente |
+| Revocar tokens, claves SSH y apps OAuth; cambiar contraseña y 2FA de GitHub | Pendiente |
+| Rotar `SECRET_KEY`, Stripe (secreta y webhook), Cloudinary, contraseña de aplicación de Gmail y los secretos de los environments de GitHub | Pendiente |
+| Regenerar la CA y el certificado de mkcert | Pendiente |
+| Revisar Render y Vercel por variables, deployments o integraciones ajenos | Pendiente |
+| Limpiar el repositorio remoto (ramas y workflows maliciosos, secretos del historial) | Pendiente (Fase 9) |
+
+### 4.3. Restricciones
+
+- Nunca integrar, hacer checkout, copiar ni ejecutar contenido de las ramas remotas comprometidas; si hace falta
+  inspeccionarlas, en un mirror aislado y sin ejecutar nada.
+- Ninguna operación remota sin autorización expresa.
+- Antes de publicar: contención completa, rotación de secretos y limpieza del historial (`git filter-repo`) o
+  repositorio nuevo.
+- Recuperación del historial (Fase 6): `main` se sustituyó por `964b6c0`, sin ancestro común. La historia anterior
+  está en la rama local `codex/analyze-project-architecture-and-context` (`19fddfe`). `stash@{1}` solo lo retiene el
+  reflog y necesita una referencia de protección. Estrategia candidata: un commit de enlace con el árbol actual y
+  padre `19fddfe` (`git commit-tree`), o conservar la historia antigua en una rama. Nunca recuperar los commits
+  remotos maliciosos.
+
+## 5. Decisiones de diseño
+
+| Decisión | Motivo |
+|---|---|
+| Instantánea persistente del pedido (`PaymentAttempt` + líneas, firma SHA-256); el pedido sale solo de ella | El carrito puede cambiar tras iniciar el pago |
+| Idempotencia con la clave `vetshop-attempt-<public_id>`; contador de llamadas confirmado antes de cada petición HTTP; sin `create` pasadas 23 h | Evitar PaymentIntents duplicados y saber si Stripe pudo recibir una llamada |
+| Orden de bloqueos `Cart` → `PaymentAttempt` → `Producto`; ninguna llamada a Stripe con transacción o bloqueos abiertos | Evitar interbloqueos y bloqueos retenidos durante la red |
+| Reconciliación solo por prueba positiva; `CANCELLED` solo con `canceled` confirmado por Stripe | Stripe no garantiza consistencia en el listado |
+| `PAID_UNFULFILLED` e incidencias bloquean nuevos pagos; sin reembolsos automáticos (Fase 5) | No crear pedidos incorrectos y conservar la evidencia |
+| Congelación en base de datos (`OFF`/`DRAINING`/`FROZEN`) con cerrojo consultivo y tickets | Desplegar sin pagos en vuelo y con instancias antiguas |
+| Despliegue: backend nuevo primero, frontend después, con la congelación activa | El backend antiguo aceptaría escrituras de stock obsoletas |
+| Correo por Outbox, al menos una vez | Un fallo SMTP no pierde el correo ni una reentrega lo duplica; un duplicado tras una caída es aceptable |
+| Acciones del admin como vistas POST propias, sin hooks transaccionales | `ModelAdmin` envuelve todo POST en `transaction.atomic` |
+| A-04: con `started == 0` el intento se descarta si cambió el carrito; con `started >= 1` se retoma con su clave y no se entrega el secreto sin volver a decidir | Con 0 llamadas descartar no puede producir un cobro; con ≥ 1 solo la misma clave evita un segundo PaymentIntent |
+| A-03: capturar `(PaymentFlowError, CartEmptyError, InsufficientStockError)` y añadir un barrido tras `remove_item_from_cart`, `clear_cart` y `update_cart_item`; no tocar el merge del login; cancelar también en `DRAINING`/`FROZEN`; `on_commit` tolerante a excepciones | Cerrar el `PENDING` inviable sin carreras con el webhook |
+| V4: `DatabaseCache` sin Redis, sin límite por cuenta en el login, `NUM_PROXIES = 0` hasta verificar Render; límites: login 5/min, registro 10/h, solicitud de restablecimiento 5/h, confirmación 10/h, refresh 30/min, cambio de contraseña 10/h, anónimo 300/h, autenticado 1000/h | Límites compartidos entre workers sin infraestructura nueva; el límite por cuenta permitiría bloquear a terceros |
+| V1–V12 y P1–P8 dentro de la Fase 3; `/api/docs/` público; fuera: JWT en cookies, refactor de logging, reglas de reseñas, actualización masiva de dependencias, reembolsos | Alcance proporcionado a un proyecto de portfolio |
+| `CheckConstraint(stock >= 0)` solo tras comprobar en Neon que no hay stock negativo | Una migración fallaría con datos existentes |
+
+## 6. Hoja de ruta
+
+Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos.md](arquitectura/pagos.md)):
+
+- **A-03:** en la rama `PENDING` de `_plan`, un carrito vacío, sin stock o con producto inactivo pasa el intento a
+  `CANCELLING` (`cart_not_viable`) y, tras confirmar `canceled`, se devuelve el 400/409 original. Un barrido
+  (`payment_recovery.sweep_nonviable_pending`) lo hace también tras las escrituras del carrito, con una transacción
+  Cart → intentos y después la cancelación fuera de transacción. Sin reserva de stock (Fase 5).
+- **A-07:** limpiar los campos de resolución al entrar en `PAID_UNFULFILLED` y añadir un `CheckConstraint` de
+  coherencia (migración `pedidos/0005`).
+- **A-08:** eliminar la rama inalcanzable de `_supersede_siblings`, completar `discover_and_cancel` (adoptar el id,
+  cancelar, confirmar) y quitar `DuplicateOrderError`, `StripePaymentError` e imports sin uso.
+- **A-06:** presupuesto de 20 s por petición, 2 páginas de listado por petición de usuario (3 desde el admin),
+  campo `last_reconciled_at` para no repetir el listado en 60 s (migración).
+- **A-05:** `stock_version` mantenido por trigger, `CHECK (stock >= 0)`, contrato `expected_stock` /
+  `expected_stock_version` con 409 si no coinciden, ajuste relativo atómico en el admin, `--overwrite-stock`
+  explícito en la importación y una prueba de arquitectura contra nuevas escrituras de stock (migración
+  `productos/0007`). El cambio de frontend (`adminService.ts`, `AdminProductFormPage.tsx`) va en commit propio y
+  está por decidir.
+- **V3–V12 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
+
+Dependencias: A-04 → A-03 → A-06 (tocan `payment_attempts` y `payment_recovery`); A-05 es independiente; V4 condiciona
+la revisión de A-06 y R-01; la Fase 9 depende de la 6 y del incidente.
+
+Tareas manuales del propietario (fuera del alcance del asistente):
+
+- Contención del incidente (§4.2).
+- Comprobar en Neon antes de A-05: `SELECT count(*) FROM productos_producto WHERE stock < 0;` (debe dar 0).
+- Cancelar en Stripe los PaymentIntents del flujo anterior antes de desplegar la Etapa 1.
+- Prueba manual de la topología de proxies de Render antes de fijar `NUM_PROXIES`.
+- Confirmar las variables de Render (`SECRET_KEY` con ese nombre, Stripe) antes de V5, y que arranca con
+  `backend.settings.prod`.
+- Decidir cómo ejecutar periódicamente `process_order_notifications` (hoy no hay scheduler: sin él, los reintentos de
+  correo y los leases vencidos no se recuperan solos).
+
+Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
+revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
+`RECONCILING`, reserva de stock y el campo `charges`; **6** recuperación del historial; **7** calidad y
+mantenibilidad; **8** validación integral; **9** publicación, solo con la contención completa y la estrategia
+aprobada.
+
+## 7. Riesgos residuales vigentes
+
+- Incidente de GitHub con la contención incompleta; V3, V4 y V5 abiertos.
+- Sin reserva de stock: un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED` y los
+  reembolsos son manuales.
+- Sin scheduler: `CANCELLING` y `RECONCILING` avanzan solo con una petición del usuario o una acción del admin.
+- Correo de pedido al menos una vez: puede duplicarse si el proceso muere tras aceptar SMTP.
+- R-01 a R-06 (§3.2). Nada se ha probado contra Neon, Stripe real ni el contenedor de producción en Render.
+- `VETSHOP_ALLOW_GATE_IN_ATOMIC` (desactiva las guardas contra transacciones abiertas) solo vale `True` en
+  `backend.settings.test`; en prod, dev y `pg_concurrency` no está definido o es `False`. Verificado leyendo los
+  settings; **no** se ha comprobado que Render arranque con `backend.settings.prod`.
+- Tokens JWT en `localStorage`; vulnerabilidades de dependencias sin evaluar.
+
+## 8. Pruebas y criterio de cierre
+
+- SQLite: `pytest -v` desde `tienda-veterinaria-backend/` (`backend.settings.test`: SQLite en memoria, correo en
+  memoria, Stripe y Cloudinary ficticios). `pytest.ini` fuerza `--ds=backend.settings.test` y `conftest.py` aborta si
+  la base de datos no es SQLite en memoria. No combinar `--noconftest` con `-o addopts=`.
+- PostgreSQL (concurrencia): `-m postgres --ds=backend.settings.pg_concurrency` con
+  `VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1` y `VETSHOP_CONCURRENCY_DB_URL` hacia un PostgreSQL desechable en una red
+  Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
+  no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
+  fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
+- Estado actual: SQLite 455 passed y 82 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+  `prod`; PostgreSQL 18: 82 passed en 3 rondas.
+- **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
+  `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
+  commit local. No se da una vulnerabilidad por corregida sin evidencia y pruebas.
+
+## 9. Historial de commits
+
+```text
+0b74e9e A-04  fix(pagos): do not resume a stale CREATING attempt that never reached Stripe
+3205853 A-02  test(admin): assert persisted state in the read-only form test
+5c346d6 A-02  feat(admin): payment actions as POST-only views outside the admin transaction
+1a15b14 A-01  feat(pedidos): transactional outbox for order confirmation emails
+1d938df A-10  fix(carrito): make the login cart merge atomic and lock both carts
+07d7845 A-09  test(pagos): deterministic race tests and exact assertions for stage 1
+c6129f4 Etapa 1  feat(pagos): persistent payment snapshot, idempotent PaymentIntents and safe webhook
+40ecb71 B0   fix(ops): bound freeze waits, scope lock cleanup and add row repair
+d097e11 B0   feat(ops): add verifiable operations freeze for deployments
+c7f2c70 Fase 2  build(deps): separate test tooling from the production image
+a978995 Fase 2  fix(tests): force isolated settings and block unsafe test databases
+47662aa Fase 2  fix(tests): isolate test database and enforce password validation
+f1f6a2a Fase 1  build(deploy): verify and complete phase 1 deployment fixes
+8a86bf2 Fase 1  build(deploy): fix Docker/requirements/storage blockers for production
+ca4afab        fix(email): configure Gmail SMTP through environment variables
+964b6c0        Initial commit (2026-04-02)
+```
+
+Referencias Git: `codex/analyze-project-architecture-and-context` = `19fddfe` (historia anterior); `stash@{0}` y
+`stash@{1}` (trabajo sin integrar); `refs/backup/main-before-trailer-removal` = `54750c4`. Hay 73 archivos que solo
+difieren por finales de línea (CRLF en disco, LF en el índice); no se normalizan ni se incluyen en commits.
+
+## 10. Lecciones
+
+- `conftest.py` sobrescribía `django_db_setup` y los tests usaban la base de datos de `DATABASE_URL` (podía ser
+  Neon). Nunca sobrescribir ese fixture; la barrera actual son `addopts` más la guarda de `conftest.py`.
+- La variable `DJANGO_SETTINGS_MODULE` tenía prioridad sobre `pytest.ini`; la imagen Docker la define como `prod`.
+- `backend/settings/test_postgres.py` lo recogía pytest como archivo de tests: se renombró a `pg_concurrency.py`.
+- Se documentó que todas las escrituras del carrito tomaban el bloqueo del `Cart` y era falso para el merge del
+  login (A-10): verificar con código antes de afirmar un invariante.
+- Las aserciones con rango (`in (200, 400)`) pasaban con mutaciones: exigir resultados exactos y forzar el orden de
+  las carreras en vez de usar pausas de tiempo.
+- Aserciones sobre objetos en memoria sin `refresh_from_db()` no prueban el estado persistido.
+- `ModelAdmin.changeform_view` envuelve todo POST en `transaction.atomic`: nada externo en `save_model`.
+- Un `NOW` fijo en el pasado rompe pruebas con el reloj real; en PostgreSQL, respetar el `varchar(10)` de los estados.
+
+## 11. Versión anterior de este documento (2026-03)
+
+Era una lista de comprobación genérica con riesgo «LOW» y «FASE 5 SECURITY AUDIT COMPLETADA» (texto completo en
+`git show 964b6c0:tienda-veterinaria-backend/SECURITY_AUDIT.md`). La auditoría de noviembre de 2026 contradice sus
+afirmaciones sobre autenticación y permisos (V3, V6, V7, V10), webhook (V1, V2 y el 200 ante fallos), validación de
+entradas (V11), límites de peticiones (V4) y cabeceras de seguridad (V9, V12).
