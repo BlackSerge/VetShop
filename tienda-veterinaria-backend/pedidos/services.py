@@ -6,22 +6,16 @@ from django.db import transaction
 from django.conf import settings
 import stripe
 
-from .models import Order, OrderItem
+from .models import Order
 from .exceptions import (
     OrderServiceError,
-    CartEmptyError,
-    CartNotFoundError,
-    InsufficientStockError,
     InvalidAddressError,
-    StripePaymentError,
     StripeWebhookError,
-    DuplicateOrderError,
     InvalidOrderStatusError,
     OrderNotFoundError,
 )
 from . import payment_attempts, selectors
 from productos import services as product_services
-from productos import selectors as product_selectors
 from usuarios.models import UserActivityLog, CustomUser
 
 

@@ -416,7 +416,6 @@ def test_vip_upgrade_after_purchase(test_user, test_products, monkeypatch):
 def test_order_duplicate_prevention(test_user, test_products, monkeypatch):
     """✓ Test: prevenir crear órdenes duplicadas para mismo PaymentIntent."""
     from pedidos import services
-    from pedidos.exceptions import DuplicateOrderError
 
     # 1. Crear carrito
     cart = Cart.objects.create(user=test_user)

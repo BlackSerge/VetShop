@@ -749,3 +749,30 @@ def test_database_rejects_incoherent_resolution_fields(user):
         resolved_at=timezone.now(),
     )
 
+
+# ---------------------------------------------------------------------------
+# Hermanos de un intento completado
+# ---------------------------------------------------------------------------
+
+
+def test_an_active_sibling_is_never_modified_and_is_reported_as_critical(user, caplog):
+    """La restricción única lo impide en la base de datos: si aun así apareciera, solo se registra."""
+    from types import SimpleNamespace
+
+    from pedidos.fulfillment import FulfillmentResult, _supersede_siblings
+
+    completing = SimpleNamespace(pk=1, public_id="completing")
+    active = PaymentAttempt(pk=2, user=user, status=Status.PENDING, may_fulfill=True, stripe_payment_intent_id="pi_x")
+    result = FulfillmentResult(status="COMPLETED")
+    _supersede_siblings(completing, [completing, active], order=None, result=result)
+    assert active.status == Status.PENDING and active.may_fulfill and result.cancel_attempt_ids == []
+    assert any(r.levelname == "CRITICAL" for r in caplog.records)
+
+
+def test_a_dead_code_cleanup_leaves_no_reference_to_the_removed_symbols():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    removed = ("DuplicateOrderError", "StripePaymentError")
+    sources = [p for p in root.rglob("*.py") if "venv" not in p.parts and p.name != "test_fulfillment.py"]
+    assert [p.name for p in sources if any(name in p.read_text(encoding="utf-8") for name in removed)] == []

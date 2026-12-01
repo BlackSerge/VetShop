@@ -48,14 +48,6 @@ class InvalidAddressError(OrderServiceError):
         super().__init__(message, "INVALID_ADDRESS")
 
 
-class StripePaymentError(OrderServiceError):
-   
-
-    def __init__(self, error_message: str):
-        message = f"Error de pago Stripe: {error_message}"
-        super().__init__(message, "STRIPE_PAYMENT_ERROR")
-
-
 class StripeWebhookError(OrderServiceError):
    
 
@@ -70,14 +62,6 @@ class PaymentIntentNotFoundError(OrderServiceError):
     def __init__(self, intent_id: str):
         message = f"PaymentIntent '{intent_id}' no encontrado en Stripe"
         super().__init__(message, "PAYMENT_INTENT_NOT_FOUND")
-
-
-class DuplicateOrderError(OrderServiceError):
-    
-
-    def __init__(self, payment_intent_id: str):
-        message = f"Orden para PaymentIntent '{payment_intent_id}' ya existe"
-        super().__init__(message, "DUPLICATE_ORDER")
 
 
 class InvalidOrderStatusError(OrderServiceError):

@@ -314,13 +314,15 @@ def _supersede_siblings(attempt, attempts, order, result: FulfillmentResult) -> 
             sibling.superseded_by_order = order
             sibling.cancel_on_discovery = True
             sibling.save(update_fields=["superseded_by_order", "cancel_on_discovery", "updated_at"])
-        elif sibling.status in (Status.ABANDONED, Status.CANCELLING, Status.CREATING, Status.PENDING, Status.RECONCILING):
+        elif sibling.status == Status.ABANDONED:
             sibling.status = Status.CANCELLING_SUPERSEDED
             sibling.may_fulfill = False
             sibling.cancel_requested_reason = "order_completed"
             sibling.save(update_fields=["status", "may_fulfill", "cancel_requested_reason", "updated_at"])
-            if sibling.stripe_payment_intent_id:
-                result.cancel_attempt_ids.append(sibling.pk)
+            result.cancel_attempt_ids.append(sibling.pk)
+        elif sibling.status in PaymentAttempt.ACTIVE_STATUSES:
+            # Inalcanzable: la restricción única deja un solo intento cumplible por usuario. No se toca su estado.
+            logger.critical("Intento %s activo junto al intento %s que genera el pedido", sibling.public_id, attempt.public_id)
 
 
 def _after_commit(result: FulfillmentResult) -> None:

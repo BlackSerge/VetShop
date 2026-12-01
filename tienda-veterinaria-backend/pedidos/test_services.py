@@ -14,7 +14,6 @@ from .test_support import FakeStripeAPI
 from .exceptions import (
     CartEmptyError,
     InvalidAddressError,
-    DuplicateOrderError,
     InvalidOrderStatusError,
 )
 
