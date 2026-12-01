@@ -238,12 +238,14 @@ def _plan(user_id: int) -> _Plan:
 
         try:
             current = build_snapshot(cart)
-        except PaymentFlowError:
+        except (PaymentFlowError, CartEmptyError, InsufficientStockError):
+            # Carrito vacío, sin stock o con productos no disponibles: el PaymentIntent no debe seguir cobrable.
+            # Tras confirmar la cancelación, la siguiente ronda devuelve el error del carrito.
             current = None
         if current is not None and current.signature == active.items_signature and active.stripe_payment_intent_id:
             return _Plan("reuse", active.pk)
         active.status = PaymentAttempt.Status.CANCELLING
-        active.cancel_requested_reason = "content_changed"
+        active.cancel_requested_reason = "content_changed" if current is not None else "cart_not_viable"
         active.save(update_fields=["status", "cancel_requested_reason", "updated_at"])
         return _Plan("cancel", active.pk)
 

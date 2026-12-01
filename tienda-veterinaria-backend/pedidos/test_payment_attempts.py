@@ -273,6 +273,53 @@ def test_changed_cart_when_previous_intent_was_already_paid_reports_completed(ap
     assert Order.objects.count() == 1 and only_attempt().status == Status.COMPLETED
 
 
+@pytest.mark.parametrize(
+    "make_unviable, status_code, code",
+    [
+        (lambda cart, product: CartItem.objects.filter(cart=cart).delete(), 400, None),  # la vista no añade `code` a estos dos errores
+        (lambda cart, product: product.__class__.objects.filter(pk=product.pk).update(stock=1), 409, None),
+        (lambda cart, product: product.__class__.objects.filter(pk=product.pk).update(is_active=False), 409, "PRODUCT_NOT_AVAILABLE"),
+    ],
+    ids=["empty_cart", "insufficient_stock", "inactive_product"],
+)
+def test_pending_attempt_with_an_unviable_cart_is_cancelled_in_stripe(
+    api, user, product, cart, make_unviable, status_code, code
+):
+    pay(user)
+    pending = only_attempt()
+    make_unviable(cart, product)
+    response = pay(user)
+    assert response.status_code == status_code and response.json().get("code") == code
+    pending.refresh_from_db()
+    assert (pending.status, pending.may_fulfill, pending.cancel_requested_reason) == (
+        Status.CANCELLED, False, "cart_not_viable",
+    )
+    assert api.intents[pending.stripe_payment_intent_id]["status"] == "canceled"  # su secreto ya no sirve para pagar
+    assert PaymentAttempt.objects.count() == 1 and len(api.created_calls()) == 1
+
+
+def test_pending_attempt_already_paid_when_the_cart_is_emptied_keeps_the_payment(api, user, cart):
+    pay(user)
+    api.succeed(api.last_intent["id"])  # el webhook todavía no llegó
+    CartItem.objects.filter(cart=cart).delete()
+    response = pay(user)
+    assert response.status_code == 409 and response.json()["code"] == "PAYMENT_ALREADY_COMPLETED"
+    order = Order.objects.get()  # el pedido sale de la instantánea pagada, no del carrito vacío
+    assert only_attempt().status == Status.COMPLETED and only_attempt().order_id == order.pk
+
+
+def test_pending_attempt_with_an_unviable_cart_and_unconfirmed_cancellation_stays_blocked(api, user, cart):
+    pay(user)
+    CartItem.objects.filter(cart=cart).delete()
+    api.cancel_script.append(stripe.APIConnectionError("down"))
+    api.retrieve_error = stripe.APIConnectionError("down")
+    response = pay(user)
+    assert response.status_code == 409 and response.json()["code"] == "PAYMENT_BLOCKED"
+    attempt = only_attempt()
+    assert attempt.status == Status.CANCELLING and attempt.may_fulfill
+    assert PaymentIncident.objects.get().kind == PaymentIncident.Kind.CANCEL_UNCONFIRMED
+
+
 def test_same_cart_when_previous_intent_was_already_paid_processes_it(api, user, cart):
     pay(user)
     api.succeed(api.last_intent["id"])

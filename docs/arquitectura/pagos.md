@@ -58,7 +58,8 @@ Decisión al pedir un pago (`payment_attempts._plan`, con Cart → intentos bloq
 | `CREATING` sin llamadas a Stripe | Firma igual al carrito actual → retomarlo. Si no, `FAILED` (`superseded_before_call`) y crear uno nuevo, o devolver el error del carrito si ya no es viable |
 | `CREATING` con llamadas | Retomarlo con su clave y parámetros; el secreto no se entrega sin volver a decidir |
 | `PENDING` con la misma firma | `retrieve` y devolver el mismo `client_secret` |
-| `PENDING` con otra firma | `CANCELLING` → cancelar en Stripe → solo si confirma `canceled` se crea el nuevo |
+| `PENDING` con otra firma | `CANCELLING` (`content_changed`) → cancelar en Stripe → solo si confirma `canceled` se crea el nuevo |
+| `PENDING` con el carrito vacío, sin stock o con un producto no disponible | `CANCELLING` (`cart_not_viable`) → cancelar en Stripe → devolver el error del carrito (400/409). Si ya estaba cobrado, se procesa el cobro y 409 `PAYMENT_ALREADY_COMPLETED` |
 | `RECONCILING` / `CANCELLING` / `CANCELLING_SUPERSEDED` | Intentar avanzar; si sigue sin certeza, 409 |
 | Nada bloquea | Validar el carrito y crear el intento |
 

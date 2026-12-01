@@ -573,6 +573,30 @@ def test_webhook_waits_for_a_payment_request_and_the_request_reports_it_complete
     assert product.stock == 8
 
 
+def test_payment_request_with_an_emptied_cart_never_loses_the_paid_order_to_the_webhook(api, monkeypatch):
+    """El pago (carrito vaciado) pasa el intento a CANCELLING mientras el webhook del cobro espera el bloqueo."""
+    user = make_user("c4c")
+    product = make_product("P", price="10.00", stock=10)
+    attempt, paid = paid_attempt(api, user, product, quantity=2)
+    CartItem.objects.filter(cart__user=user).delete()
+    attempts_locked = pause_after(monkeypatch, payment_attempts, "lock_user_attempts")
+    payer = Worker(lambda: pay(user))
+    attempts_locked.wait_reached()  # la petición de pago tiene Cart e intentos bloqueados
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()
+    assert not webhook.done
+    attempts_locked.release()
+    payer.join()
+    webhook.join()
+    assert webhook.error is None and payer.error is None
+    assert payer.result.status_code == 409 and payer.result.json()["code"] == "PAYMENT_ALREADY_COMPLETED"
+    attempt.refresh_from_db()
+    assert attempt.status == Status.COMPLETED and attempt.cancel_requested_reason == "cart_not_viable"
+    assert Order.objects.count() == 1 and Order.objects.get().items.get().quantity == 2  # desde la instantánea
+    product.refresh_from_db()
+    assert product.stock == 8
+
+
 # ---------------------------------------------------------------------------
 # Orden de bloqueos observado en el SQL (M10, M11)
 # ---------------------------------------------------------------------------

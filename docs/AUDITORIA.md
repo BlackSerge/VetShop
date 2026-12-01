@@ -12,7 +12,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
-- **Pendiente:** el resto de defectos de la revisión de pagos (A-03 y A-05 a A-08), los hallazgos de autenticación,
+- **Pendiente:** el resto de defectos de la revisión de pagos (A-05 a A-08 y el barrido de A-03), los hallazgos de autenticación,
   permisos y configuración (V3–V12, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
@@ -33,7 +33,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | A-01 | Correo de pedido por Outbox | Completada | `1a15b14` |
 | A-02 | Acciones del admin fuera de la transacción | Completada | `5c346d6`, `3205853` |
 | A-04 | `CREATING` sin llamadas no se retoma obsoleto | Completada | `0b74e9e` |
-| A-03 | `PENDING` inviable deja de ser cobrable | Diseño acordado, pendiente | — |
+| A-03 | `PENDING` inviable deja de ser cobrable | Completada la corrección en `_plan`; el barrido tras escrituras del carrito, aplazado | ver `git log --grep=A-03` |
 | A-07 | Campos de resolución coherentes | Diseño acordado, pendiente | — |
 | A-08 | Código muerto y `discover_and_cancel` | Diseño acordado, pendiente | — |
 | A-06 | Presupuesto de tiempo de la reconciliación | Diseño acordado, pendiente | — |
@@ -41,7 +41,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V3–V12, P1–P8 | Permisos, límites, secretos, JWT, login, email, HSTS, middleware | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: A-03 → A-07 y A-08 → A-06 → A-05 → V3–V12.
+Orden previsto: A-07 y A-08 → A-06 → A-05 → V3–V12. El barrido de A-03 se valorará junto con A-06.
 
 ## 3. Hallazgos
 
@@ -81,7 +81,7 @@ Sin defectos críticos. Cada uno se reprodujo con una sonda.
 |---|---|---|
 | A-01 | Correo duplicado en cada reentrega del webhook | Corregido (`1a15b14`) |
 | A-02 | Acciones del admin llamaban a Stripe dentro de la transacción del admin | Corregido (`5c346d6`) |
-| A-03 | Un `PENDING` sigue cobrable si el carrito se vacía o baja el stock | Pendiente |
+| A-03 | Un `PENDING` sigue cobrable si el carrito se vacía o baja el stock | Corregido al pedir pago; barrido aplazado |
 | A-04 | Un `CREATING` se retomaba con una instantánea de cualquier antigüedad | Corregido (`0b74e9e`) |
 | A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Pendiente |
 | A-06 | Una reconciliación hace hasta 10 llamadas `list` por petición (supera los 30 s de Gunicorn) | Pendiente |
@@ -175,7 +175,7 @@ DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
 | Correo por Outbox, al menos una vez | Un fallo SMTP no pierde el correo ni una reentrega lo duplica; un duplicado tras una caída es aceptable |
 | Acciones del admin como vistas POST propias, sin hooks transaccionales | `ModelAdmin` envuelve todo POST en `transaction.atomic` |
 | A-04: con `started == 0` el intento se descarta si cambió el carrito; con `started >= 1` se retoma con su clave y no se entrega el secreto sin volver a decidir | Con 0 llamadas descartar no puede producir un cobro; con ≥ 1 solo la misma clave evita un segundo PaymentIntent |
-| A-03: capturar `(PaymentFlowError, CartEmptyError, InsufficientStockError)` y añadir un barrido tras `remove_item_from_cart`, `clear_cart` y `update_cart_item`; no tocar el merge del login; cancelar también en `DRAINING`/`FROZEN`; `on_commit` tolerante a excepciones | Cerrar el `PENDING` inviable sin carreras con el webhook |
+| A-03: en la rama `PENDING` de `_plan`, capturar `(PaymentFlowError, CartEmptyError, InsufficientStockError)` y cancelar el intento (`cart_not_viable`); el barrido tras escrituras del carrito queda aplazado | La corrección en `_plan` cierra el caso al volver a pagar con 5 líneas; el barrido añadiría una llamada a Stripe en las escrituras del carrito para reducir una ventana que sin reserva de stock no desaparece |
 | V4: `DatabaseCache` sin Redis, sin límite por cuenta en el login, `NUM_PROXIES = 0` hasta verificar Render; límites: login 5/min, registro 10/h, solicitud de restablecimiento 5/h, confirmación 10/h, refresh 30/min, cambio de contraseña 10/h, anónimo 300/h, autenticado 1000/h | Límites compartidos entre workers sin infraestructura nueva; el límite por cuenta permitiría bloquear a terceros |
 | V1–V12 y P1–P8 dentro de la Fase 3; `/api/docs/` público; fuera: JWT en cookies, refactor de logging, reglas de reseñas, actualización masiva de dependencias, reembolsos | Alcance proporcionado a un proyecto de portfolio |
 | `CheckConstraint(stock >= 0)` solo tras comprobar en Neon que no hay stock negativo | Una migración fallaría con datos existentes |
@@ -184,10 +184,9 @@ DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
 
 Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos.md](arquitectura/pagos.md)):
 
-- **A-03:** en la rama `PENDING` de `_plan`, un carrito vacío, sin stock o con producto inactivo pasa el intento a
-  `CANCELLING` (`cart_not_viable`) y, tras confirmar `canceled`, se devuelve el 400/409 original. Un barrido
-  (`payment_recovery.sweep_nonviable_pending`) lo hace también tras las escrituras del carrito, con una transacción
-  Cart → intentos y después la cancelación fuera de transacción. Sin reserva de stock (Fase 5).
+- **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
+  `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
+  `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
 - **A-07:** limpiar los campos de resolución al entrar en `PAID_UNFULFILLED` y añadir un `CheckConstraint` de
   coherencia (migración `pedidos/0005`).
 - **A-08:** eliminar la rama inalcanzable de `_supersede_siblings`, completar `discover_and_cancel` (adoptar el id,
@@ -201,7 +200,7 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
   está por decidir.
 - **V3–V12 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
-Dependencias: A-04 → A-03 → A-06 (tocan `payment_attempts` y `payment_recovery`); A-05 es independiente; V4 condiciona
+Dependencias: A-06 y el barrido de A-03 tocan `payment_attempts` y `payment_recovery`; A-05 es independiente; V4 condiciona
 la revisión de A-06 y R-01; la Fase 9 depende de la 6 y del incidente.
 
 Tareas manuales del propietario (fuera del alcance del asistente):
@@ -244,8 +243,8 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 455 passed y 82 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
-  `prod`; PostgreSQL 18: 82 passed en 3 rondas.
+- Estado actual: SQLite 460 passed y 83 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+  `prod`; PostgreSQL 18: 83 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
   commit local. No se da una vulnerabilidad por corregida sin evidencia y pruebas.
