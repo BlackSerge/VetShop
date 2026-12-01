@@ -172,7 +172,10 @@ bloqueado o en curso, 502/503 Stripe, 503 congelación.
 - No hay tareas en segundo plano: `CANCELLING` y `RECONCILING` avanzan con una nueva petición del usuario o una
   acción del admin.
 - El listado de Stripe no tiene consistencia documentada: solo cuentan las pruebas positivas.
-- Un `ABANDONED` sin id no se puede cancelar; se cancela o se registra su cobro si su PaymentIntent aparece.
+- Un `ABANDONED` sin id no se puede cancelar hasta descubrir su PaymentIntent (webhook o acción «Reconciliar»).
+  Con un único candidato coherente se adopta el id y pasa a `CANCELLING_SUPERSEDED` (cancelación con confirmación o
+  cobro registrado sin otro pedido); con varios candidatos, importe distinto o búsqueda incompleta no cambia nada y
+  abre una incidencia que no bloquea al usuario.
 - Un segundo cobro no puede impedirse del todo, solo detectarse y resolverse a mano.
 - Solo se procesa `payment_intent.succeeded`.
 - Tras la muerte de un proceso en mitad de `create`, el reintento inmediato espera hasta 10 s y puede responder 409.

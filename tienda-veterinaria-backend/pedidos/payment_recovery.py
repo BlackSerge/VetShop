@@ -248,23 +248,56 @@ def _adopt_candidate(attempt: PaymentAttempt, intent):
     return None
 
 
+def _awaits_discovery(attempt: PaymentAttempt) -> bool:
+    return attempt.status == PaymentAttempt.Status.ABANDONED and attempt.cancel_on_discovery
+
+
 def discover_and_cancel(attempt_id: int) -> str:
-    """ABANDONED con `cancel_on_discovery`: busca su PaymentIntent y lo cancela o registra su cobro."""
+    """ABANDONED con `cancel_on_discovery` (otro intento ya generó el pedido): busca su PaymentIntent.
+
+    Solo un único candidato coherente se adopta: el intento pasa a CANCELLING_SUPERSEDED, como un hermano con id
+    conocido, y `advance_cancellation` lo cancela con confirmación de Stripe o registra su cobro sin otro pedido.
+    Sin prueba positiva no cambia nada; la ambigüedad abre una incidencia (no bloquea: el usuario ya tiene su pedido).
+    """
     ensure_no_open_transaction("discover_and_cancel")
     attempt = PaymentAttempt.objects.get(pk=attempt_id)
-    if attempt.status != PaymentAttempt.Status.ABANDONED or not attempt.cancel_on_discovery:
+    if not _awaits_discovery(attempt):
         return attempt.status
     try:
-        candidates, _ = _list_candidates(attempt)
+        candidates, incomplete = _list_candidates(attempt)
     except Exception as exc:
         logger.warning("Búsqueda del intento %s abandonado: el listado falló (%s)", attempt.public_id, type(exc).__name__)
         return attempt.status
-    for intent in candidates:
-        if intent["status"] == "succeeded":
-            process_succeeded(intent)
-        elif intent["status"] in PAYABLE_STATUSES:
-            try:
-                stripe_gateway.cancel_payment_intent(intent["id"])
-            except Exception as exc:
-                logger.warning("No se pudo cancelar %s: %s", intent["id"], type(exc).__name__)
+
+    with payment_transaction():
+        attempt = _lock_one(attempt_id)
+        if not _awaits_discovery(attempt):
+            return attempt.status
+        Kind = PaymentIncident.Kind
+        if incomplete:
+            open_incident(Kind.RECONCILE_INCOMPLETE_SEARCH, attempt=attempt, details={"pages": RECONCILE_MAX_PAGES})
+            return attempt.status
+        if not candidates:
+            return attempt.status
+        if len(candidates) > 1:
+            open_incident(
+                Kind.RECONCILE_MULTIPLE_CANDIDATES, attempt=attempt,
+                details={"candidates": sorted(c["id"] for c in candidates)},
+            )
+            return attempt.status
+        intent = candidates[0]
+        if intent["amount"] != attempt.amount_cents or intent["currency"] != attempt.currency:
+            open_incident(
+                Kind.RECONCILE_AMOUNT_MISMATCH, attempt=attempt, payment_intent_id=intent["id"],
+                amount_cents=intent["amount"], currency=intent["currency"],
+            )
+            return attempt.status
+        attempt.stripe_payment_intent_id = intent["id"]
+        attempt.status = PaymentAttempt.Status.CANCELLING_SUPERSEDED
+        attempt.cancel_on_discovery = False
+        attempt.cancel_requested_reason = "order_completed"
+        attempt.save(
+            update_fields=["stripe_payment_intent_id", "status", "cancel_on_discovery", "cancel_requested_reason", "updated_at"]
+        )
+    advance_cancellation(attempt_id)
     return PaymentAttempt.objects.values_list("status", flat=True).get(pk=attempt_id)

@@ -776,3 +776,93 @@ def test_a_dead_code_cleanup_leaves_no_reference_to_the_removed_symbols():
     removed = ("DuplicateOrderError", "StripePaymentError")
     sources = [p for p in root.rglob("*.py") if "venv" not in p.parts and p.name != "test_fulfillment.py"]
     assert [p.name for p in sources if any(name in p.read_text(encoding="utf-8") for name in removed)] == []
+
+
+# ---------------------------------------------------------------------------
+# Descubrimiento del PaymentIntent de un intento abandonado cuando otro ya generó el pedido
+# ---------------------------------------------------------------------------
+
+
+def superseded_abandoned(api, settings, user):
+    """A abandonado sin id de PaymentIntent (respuesta perdida) y B completado: A queda `cancel_on_discovery`."""
+    attempt_a, intent_a = abandoned_attempt(api, user)
+    _, intent_b = start_payment(api, user)
+    assert webhook(settings, api.succeed(intent_b["id"])).status_code == 200
+    attempt_a.refresh_from_db()
+    assert attempt_a.status == Status.ABANDONED and attempt_a.cancel_on_discovery
+    assert attempt_a.stripe_payment_intent_id is None
+    api.calls.clear()
+    return attempt_a, intent_a
+
+
+def test_discovered_payable_intent_is_adopted_and_cancelled_with_confirmation(api, settings, user, cart):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.CANCELLED
+    attempt.refresh_from_db()
+    assert (attempt.stripe_payment_intent_id, attempt.may_fulfill, attempt.cancel_on_discovery) == (intent["id"], False, False)
+    assert intent["status"] == "canceled" and ("cancel", intent["id"]) in api.calls
+
+
+def test_discovered_intent_already_cancelled_in_stripe_is_recorded_as_cancelled(api, settings, user, cart):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    intent["status"] = "canceled"
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.CANCELLED
+    attempt.refresh_from_db()
+    assert attempt.stripe_payment_intent_id == intent["id"] and not attempt.cancel_on_discovery
+
+
+def test_discovered_paid_intent_is_recorded_without_a_second_order(api, settings, user, cart, product):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    api.succeed(intent["id"])
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.PAID_UNFULFILLED
+    attempt.refresh_from_db()
+    assert attempt.failure_reason == "paid_after_superseded" and attempt.stripe_payment_intent_id == intent["id"]
+    assert Order.objects.count() == 1
+    product.refresh_from_db()
+    assert product.stock == 48  # descontado solo por el pedido de B
+    assert PaymentIncident.objects.get(kind=Kind.PAID_AFTER_SUPERSEDED).status == "OPEN"
+
+
+def test_discovered_intent_with_an_ambiguous_cancellation_stays_blocked_until_stripe_confirms(api, settings, user, cart):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    api.cancel_script.append(stripe.APIConnectionError("down"))
+    api.retrieve_error = stripe.APIConnectionError("down")
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.CANCELLING_SUPERSEDED
+    attempt.refresh_from_db()
+    assert attempt.stripe_payment_intent_id == intent["id"] and not attempt.cancel_on_discovery
+    assert PaymentIncident.objects.get(kind=Kind.CANCEL_UNCONFIRMED).status == "OPEN"
+    api.retrieve_error = None
+    assert payment_recovery.advance_cancellation(attempt.pk) == payment_recovery.CANCELLED  # el reintento normal lo cierra
+    assert PaymentIncident.objects.get(kind=Kind.CANCEL_UNCONFIRMED).status == "RESOLVED"
+
+
+@pytest.mark.parametrize(
+    "prepare, kind",
+    [
+        (lambda api, intent: api._new_intent({**intent, "metadata": intent["metadata"]}), Kind.RECONCILE_MULTIPLE_CANDIDATES),
+        (lambda api, intent: intent.update(amount=1), Kind.RECONCILE_AMOUNT_MISMATCH),
+        (lambda api, intent: setattr(api, "list_page_size", 1) or [api._new_intent({"amount": 1, "currency": "usd", "metadata": {}}) for _ in range(12)],
+         Kind.RECONCILE_INCOMPLETE_SEARCH),
+    ],
+    ids=["multiple_candidates", "amount_mismatch", "incomplete_search"],
+)
+def test_discovery_without_positive_proof_changes_nothing_and_opens_an_incident(api, settings, user, cart, prepare, kind):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    prepare(api, intent)
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.ABANDONED
+    attempt.refresh_from_db()
+    assert attempt.stripe_payment_intent_id is None and attempt.cancel_on_discovery
+    assert [c for c in api.calls if c[0] == "cancel"] == []
+    assert PaymentIncident.objects.get(kind=kind, attempt=attempt).status == "OPEN"
+    assert kind not in PaymentIncident.BLOCKING_KINDS  # el usuario ya tiene su pedido: no se le bloquea
+
+
+def test_discovery_with_no_candidate_or_a_failed_listing_changes_nothing(api, settings, user, cart):
+    attempt, intent = superseded_abandoned(api, settings, user)
+    intent["metadata"] = {}  # Stripe no devuelve ningún candidato de este intento
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.ABANDONED
+    api.list_error = stripe.APIConnectionError("down")
+    assert payment_recovery.discover_and_cancel(attempt.pk) == Status.ABANDONED
+    attempt.refresh_from_db()
+    assert attempt.stripe_payment_intent_id is None and attempt.cancel_on_discovery
+    assert not PaymentIncident.objects.filter(attempt=attempt).exclude(kind=Kind.ADMIN_OVERRIDE_ABANDON).exists()

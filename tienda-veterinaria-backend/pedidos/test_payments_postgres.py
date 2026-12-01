@@ -996,3 +996,59 @@ def test_called_attempt_is_never_discarded_and_its_stale_secret_is_not_delivered
     assert old.status == Status.CANCELLED and api.intents[old.stripe_payment_intent_id]["status"] == "canceled"
     assert new.status == Status.PENDING and new.amount_cents == 3000
     assert second.result.json()["clientSecret"] == api.intents[new.stripe_payment_intent_id]["client_secret"]
+
+
+# ---------------------------------------------------------------------------
+# Descubrimiento de un intento abandonado frente al webhook de su cobro tardío
+# ---------------------------------------------------------------------------
+
+
+def discoverable_paid(api, name):
+    """A abandonado sin id (respuesta perdida) cuyo PaymentIntent se cobra; B ya generó el pedido."""
+    user = make_user(name)
+    product = make_product("P", price="10.00", stock=10)
+    fill_cart(user, (product, 2))
+    attempt_a, intent_a = abandoned_with_charge(api, user)
+    assert pay(user).status_code == 200
+    attempt_b = PaymentAttempt.objects.filter(user=user).exclude(pk=attempt_a.pk).get()
+    process_payment_succeeded(api.succeed(attempt_b.stripe_payment_intent_id))
+    attempt_a.refresh_from_db()
+    assert attempt_a.status == Status.ABANDONED and attempt_a.cancel_on_discovery
+    return attempt_a, api.succeed(intent_a["id"]), product
+
+
+def assert_late_charge_recorded_once(attempt, product):
+    attempt.refresh_from_db()
+    assert attempt.status == Status.PAID_UNFULFILLED and attempt.failure_reason == "paid_after_superseded"
+    assert Order.objects.count() == 1 and PaymentIncident.objects.filter(kind=Kind.PAID_AFTER_SUPERSEDED).count() == 1
+    product.refresh_from_db()
+    assert product.stock == 8  # solo el pedido de B descontó
+
+
+def test_discovery_that_listed_before_the_webhook_changes_nothing_once_the_charge_is_recorded(api, monkeypatch):
+    attempt, paid, product = discoverable_paid(api, "disc_a")
+    listed = pause_after(monkeypatch, payment_recovery, "_list_candidates")
+    discovery = Worker(lambda: payment_recovery.discover_and_cancel(attempt.pk))
+    listed.wait_reached()  # ya tiene el candidato, sin transacción ni bloqueos
+    process_payment_succeeded(paid)  # el webhook registra el cobro mientras tanto
+    listed.release()
+    discovery.join()
+    assert discovery.error is None and discovery.result == Status.PAID_UNFULFILLED
+    assert [c for c in api.calls if c[0] == "cancel" and c[1] == paid["id"]] == []  # revalidó bajo bloqueo
+    assert_late_charge_recorded_once(attempt, product)
+
+
+def test_webhook_waiting_behind_the_discovery_records_the_charge_once(api, monkeypatch):
+    attempt, paid, product = discoverable_paid(api, "disc_b")
+    locked = pause_after(monkeypatch, payment_recovery, "_lock_one")
+    discovery = Worker(lambda: payment_recovery.discover_and_cancel(attempt.pk))
+    locked.wait_reached()  # la búsqueda tiene Cart e intentos bloqueados y aún no adoptó el id
+    webhook = Worker(lambda: process_payment_succeeded(paid))
+    wait_for_lock_waiters()
+    assert not webhook.done
+    locked.release()
+    discovery.join()
+    webhook.join()
+    assert discovery.error is None and webhook.error is None
+    assert discovery.result == Status.PAID_UNFULFILLED
+    assert_late_charge_recorded_once(attempt, product)

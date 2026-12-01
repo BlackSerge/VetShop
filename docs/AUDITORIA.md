@@ -12,7 +12,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
-- **Pendiente:** el resto de defectos de la revisión de pagos (A-05, A-06, `discover_and_cancel` de A-08 y el barrido de A-03), los hallazgos de autenticación,
+- **Pendiente:** el resto de defectos de la revisión de pagos (A-05, A-06 y el barrido de A-03), los hallazgos de autenticación,
   permisos y configuración (V3–V12, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
@@ -35,13 +35,13 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | A-04 | `CREATING` sin llamadas no se retoma obsoleto | Completada | `0b74e9e` |
 | A-03 | `PENDING` inviable deja de ser cobrable | Completada la corrección en `_plan`; el barrido tras escrituras del carrito, aplazado | ver `git log --grep=A-03` |
 | A-07 | Campos de resolución coherentes | Completada | ver `git log --grep=A-07` |
-| A-08 | Código muerto y `discover_and_cancel` | Código muerto eliminado; `discover_and_cancel` pendiente | ver `git log --grep=A-08` |
+| A-08 | Código muerto y `discover_and_cancel` | Completada | ver `git log --grep=A-08` |
 | A-06 | Presupuesto de tiempo de la reconciliación | Diseño acordado, pendiente | — |
 | A-05 | Inventario atómico en todas las rutas | Diseño acordado, pendiente; frontend por decidir | — |
 | V3–V12, P1–P8 | Permisos, límites, secretos, JWT, login, email, HSTS, middleware | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: `discover_and_cancel` (resto de A-08) → A-06 → A-05 → V3–V12. El barrido de A-03 se valorará junto con A-06.
+Orden previsto: A-06 → A-05 → V3–V12. El barrido de A-03 se valorará junto con A-06.
 
 ## 3. Hallazgos
 
@@ -86,7 +86,7 @@ Sin defectos críticos. Cada uno se reprodujo con una sonda.
 | A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Pendiente |
 | A-06 | Una reconciliación hace hasta 10 llamadas `list` por petición (supera los 30 s de Gunicorn) | Pendiente |
 | A-07 | Campos de resolución obsoletos tras el cobro tardío de un `ABANDONED` | Corregido |
-| A-08 | Código muerto: rama inalcanzable de `_supersede_siblings`, `discover_and_cancel` incompleto, excepciones sin uso | Código muerto eliminado; `discover_and_cancel` pendiente |
+| A-08 | Código muerto: rama inalcanzable de `_supersede_siblings`, `discover_and_cancel` incompleto, excepciones sin uso | Corregido |
 | A-09 | Pruebas con aserciones de rango y carreras no deterministas | Corregido (`07d7845`) |
 | A-10 | El merge del carrito al iniciar sesión escribía sin transacción ni bloqueo | Corregido (`1d938df`) |
 
@@ -188,9 +188,6 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 - **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
   `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
   `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
-- **A-08 (resto):** completar `payment_recovery.discover_and_cancel`: adoptar el id descubierto, cancelar solo si es
-  cancelable, confirmar `canceled` y marcar `CANCELLED`; con estado ambiguo, incidencia `cancel_unconfirmed`; con
-  varios candidatos, incidencia `reconcile_multiple_candidates`.
 - **A-06:** presupuesto de 20 s por petición, 2 páginas de listado por petición de usuario (3 desde el admin),
   campo `last_reconciled_at` para no repetir el listado en 60 s (migración).
 - **A-05:** `stock_version` mantenido por trigger, `CHECK (stock >= 0)`, contrato `expected_stock` /
@@ -243,8 +240,8 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 464 passed y 83 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
-  `prod`; PostgreSQL 18: 83 passed en 3 rondas.
+- Estado actual: SQLite 472 passed y 85 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+  `prod`; PostgreSQL 18: 85 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
   commit local. No se da una vulnerabilidad por corregida sin evidencia y pruebas.
