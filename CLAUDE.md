@@ -46,8 +46,11 @@ rotarlo.
   host local de la lista cerrada y base `vetshop_concurrency*`, en un PostgreSQL desechable dentro de una red
   Docker `--internal`. SQLite no prueba `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`.
 - Al ejecutar código en contenedores, enmascarar el `.env` real con un archivo vacío (`base.py` hace
-  `load_dotenv()`). Limpiar contenedores, redes e imágenes de prueba (el disco está al ~94 %). No usar `rm -rf` con
-  rutas en variables.
+  `load_dotenv()`). Limpiar contenedores y redes de prueba (el disco está al ~94 %). No usar `rm -rf` con rutas en
+  variables.
+- **Sin descargas** (la conexión es de datos móviles): usar solo las imágenes locales fijas `python:3.12-slim`
+  (con el volumen `vetshop-venv312dev`) y `postgres:18`, siempre con `docker run --pull never`; no borrarlas. Nunca
+  `docker pull`, `pip install` ni `npm install` desde la red sin autorización.
 
 **Pagos y concurrencia:** orden de bloqueos `Cart` → `PaymentAttempt` (id ascendente) → `Producto` (id ascendente);
 ninguna llamada a Stripe con transacción o bloqueos abiertos; no marcar cancelado un PaymentIntent sin
