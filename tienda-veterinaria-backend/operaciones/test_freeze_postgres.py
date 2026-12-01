@@ -42,7 +42,7 @@ from operaciones.freeze import (
     release_advisory_locks_after_request,
 )
 from operaciones.models import OperationsFreeze
-from pedidos.models import ExternalPaymentCall
+from pedidos.models import ExternalPaymentCall, PaymentAttempt
 from productos.admin import ProductoAdmin
 from productos.models import Categoria, Producto
 from productos.serializers import ProductoCreateUpdateSerializer
@@ -266,6 +266,15 @@ def test_f15_no_advisory_lock_survives_requests_with_persistent_connections(monk
     assert not granted_holders()
 
     monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", lambda **kw: Intent(2))
+    # Un intento retomado tras una llamada indeterminada no entrega su secreto sin volver a decidir (retrieve).
+    attempt = PaymentAttempt.objects.get(user=buyer[0])
+    monkeypatch.setattr(
+        "pedidos.services.stripe.PaymentIntent.retrieve",
+        lambda pi_id, **kw: {
+            "id": pi_id, "status": "requires_payment_method", "amount": attempt.amount_cents,
+            "currency": attempt.currency, "client_secret": f"{pi_id}_secret_fake",
+        },
+    )
     assert pay(*buyer).status_code == 200
     assert not granted_holders()
     assert current_backend_pid() == pid_before  # la conexión persistente se reutiliza

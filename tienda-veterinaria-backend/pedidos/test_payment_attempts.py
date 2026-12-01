@@ -464,18 +464,116 @@ def test_process_death_after_saving_the_id_reuses_the_attempt(api, user, cart, m
     assert len(api.created_calls()) == 1 and ("retrieve", attempt.stripe_payment_intent_id) in api.calls
 
 
-def test_process_death_after_the_attempt_is_persisted_resumes_the_same_attempt(api, user, cart, monkeypatch):
+def die_before_the_first_call(monkeypatch, api, user):
+    """El proceso muere tras persistir el intento y antes de llamar a Stripe: queda CREATING con started=0."""
     crash_at(monkeypatch, "after_attempt_persisted")
     with pytest.raises(ProcessDeath):
         pay(user)
-    assert only_attempt().status == Status.CREATING and api.calls == []
+    attempt = only_attempt()
+    assert attempt.status == Status.CREATING and attempt.stripe_calls_started == 0 and api.calls == []
     monkeypatch.undo()
     api.install(monkeypatch)
-    # Aunque el carrito cambie, se retoma el intento existente con su instantánea.
+    return attempt
+
+
+def assert_discarded_before_call(attempt, api):
+    attempt.refresh_from_db()
+    assert (attempt.status, attempt.may_fulfill, attempt.failure_reason) == (
+        Status.FAILED, False, "superseded_before_call",
+    )
+    assert ("create", attempt.idempotency_key) not in api.calls  # su clave nunca llegó a Stripe
+
+
+def test_uncalled_attempt_with_the_same_content_is_resumed_whatever_its_age(api, user, cart, monkeypatch):
+    stale = die_before_the_first_call(monkeypatch, api, user)
+    PaymentAttempt.objects.filter(pk=stale.pk).update(created_at=timezone.now() - timedelta(days=30))
+    response = pay(user)
+    assert response.status_code == 200
+    attempt = only_attempt()
+    assert attempt.pk == stale.pk and attempt.status == Status.PENDING and attempt.amount_cents == 16000
+    assert api.created_calls() == [("create", stale.idempotency_key)]
+    assert response.json()["clientSecret"] == api.intents[attempt.stripe_payment_intent_id]["client_secret"]
+
+
+def test_uncalled_attempt_with_a_changed_quantity_is_discarded_and_recreated(api, user, cart, monkeypatch):
+    stale = die_before_the_first_call(monkeypatch, api, user)
     CartItem.objects.filter(cart=cart).update(quantity=5)
     assert pay(user).status_code == 200
+    assert_discarded_before_call(stale, api)
+    fresh = PaymentAttempt.objects.exclude(pk=stale.pk).get()
+    assert fresh.status == Status.PENDING and fresh.amount_cents == 40000 and api.last_intent["amount"] == 40000
+    assert api.created_calls() == [("create", fresh.idempotency_key)]
+
+
+def test_uncalled_attempt_after_a_price_rise_never_charges_the_old_price(api, user, cart, product, monkeypatch):
+    stale = die_before_the_first_call(monkeypatch, api, user)
+    product.precio_oferta = Decimal("200.00")  # 80 → 200, el escenario de la auditoría
+    product.save()
+    assert pay(user).status_code == 200
+    assert_discarded_before_call(stale, api)
+    fresh = PaymentAttempt.objects.exclude(pk=stale.pk).get()
+    assert fresh.amount_cents == 40000 and api.last_intent["amount"] == 40000
+    assert [c[0] for c in api.calls] == ["create"]
+
+
+@pytest.mark.parametrize(
+    "make_unviable, status_code, code",
+    [
+        (lambda cart, product: CartItem.objects.filter(cart=cart).delete(), 400, None),  # la vista no añade `code` a estos dos errores
+        (lambda cart, product: product.__class__.objects.filter(pk=product.pk).update(stock=1), 409, None),
+        (lambda cart, product: product.__class__.objects.filter(pk=product.pk).update(is_active=False), 409, "PRODUCT_NOT_AVAILABLE"),
+    ],
+    ids=["empty_cart", "insufficient_stock", "inactive_product"],
+)
+def test_uncalled_attempt_with_an_unviable_cart_is_discarded_and_the_error_returned(
+    api, user, cart, product, monkeypatch, make_unviable, status_code, code
+):
+    stale = die_before_the_first_call(monkeypatch, api, user)
+    make_unviable(cart, product)
+    response = pay(user)
+    assert response.status_code == status_code and response.json().get("code") == code
+    assert_discarded_before_call(stale, api)
+    assert PaymentAttempt.objects.count() == 1 and api.calls == []
+
+
+def test_called_attempt_is_resumed_with_its_key_but_its_old_price_is_never_delivered(api, user, cart, product, monkeypatch):
+    crash_at(monkeypatch, "after_call_started")  # started=1: Stripe pudo recibir la llamada
+    with pytest.raises(ProcessDeath):
+        pay(user)
+    old = only_attempt()
+    assert old.stripe_calls_started == 1 and api.calls == []
+    monkeypatch.undo()
+    api.install(monkeypatch)
+    age_open_tickets()
+    product.precio_oferta = Decimal("200.00")
+    product.save()
+
+    response = pay(user)
+
+    assert response.status_code == 200
+    old.refresh_from_db()
+    new = PaymentAttempt.objects.exclude(pk=old.pk).get()
+    # La clave del intento antiguo se reutiliza una sola vez (nunca otro PaymentIntent para ella); su
+    # PaymentIntent, con el precio antiguo, se cancela en Stripe y el secreto entregado es el del nuevo.
+    assert api.created_calls() == [("create", old.idempotency_key), ("create", new.idempotency_key)]
+    assert old.status == Status.CANCELLED and api.intents[old.stripe_payment_intent_id]["status"] == "canceled"
+    assert new.status == Status.PENDING and new.amount_cents == 40000
+    assert response.json()["clientSecret"] == api.intents[new.stripe_payment_intent_id]["client_secret"]
+
+
+def test_called_attempt_with_the_same_content_is_reused_after_a_retrieve(api, user, cart, monkeypatch):
+    crash_at(monkeypatch, "after_call_started")
+    with pytest.raises(ProcessDeath):
+        pay(user)
+    monkeypatch.undo()
+    api.install(monkeypatch)
+    age_open_tickets()
+    response = pay(user)
     attempt = only_attempt()
-    assert attempt.amount_cents == 16000 and api.last_intent["amount"] == 16000
+    assert response.status_code == 200 and attempt.status == Status.PENDING
+    assert response.json()["clientSecret"] == api.intents[attempt.stripe_payment_intent_id]["client_secret"]
+    # Retomado sin comparar con el carrito: se vuelve a decidir (retrieve) antes de entregar el secreto.
+    assert [c[0] for c in api.calls] == ["create", "retrieve"]
 
 
 def test_idempotency_window_exceeded_goes_to_reconciling_without_calling_create(api, user, cart):

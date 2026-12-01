@@ -878,3 +878,97 @@ def test_login_merge_locks_carts_in_ascending_order_before_the_first_write(api, 
     write = re.compile(r'^(INSERT INTO|UPDATE|DELETE FROM) "carrito_cart(item)?"', re.IGNORECASE)
     first_write = next(i for i, sql in enumerate(statements) if write.match(sql.lstrip()))
     assert max(lock_positions) < first_write  # ninguna línea ni borrado antes de tener los dos bloqueos
+
+
+# ---------------------------------------------------------------------------
+# CREATING con y sin llamadas a Stripe frente a una petición concurrente
+# ---------------------------------------------------------------------------
+
+
+def creating_world(name):
+    user = make_user(name)
+    cart = fill_cart(user, (make_product("P", price="10.00", stock=50), 1))
+    return user, cart, CartItem.objects.get(cart=cart)
+
+
+def test_uncalled_attempt_discarded_while_its_request_is_paused_is_never_sent(api, monkeypatch):
+    """A persiste su intento y se detiene antes de llamar a Stripe; B, con otro contenido, lo descarta."""
+    user, cart, item = creating_world("creating_discard")
+    persisted = pause_at(monkeypatch, "after_attempt_persisted")
+    first = Worker(lambda: pay(user))
+    persisted.wait_reached()  # transacción de A confirmada: CREATING con started=0 y sin bloqueos
+    old = PaymentAttempt.objects.get()
+    CartService.update_cart_item(cart.pk, item.pk, 3)
+    second = pay(user)
+    assert second.status_code == 200
+    persisted.release()
+    first.join()
+    assert first.error is None and first.result.status_code == 200
+    old.refresh_from_db()
+    new = PaymentAttempt.objects.exclude(pk=old.pk).get()
+    assert (old.status, old.may_fulfill, old.failure_reason) == (Status.FAILED, False, "superseded_before_call")
+    assert new.status == Status.PENDING and new.amount_cents == 3000
+    assert api.created_calls() == [("create", new.idempotency_key)]  # la clave de A nunca llegó a Stripe
+    # A vuelve a decidir y recibe el mismo PaymentIntent que B, con el contenido actual.
+    assert first.result.json()["clientSecret"] == second.json()["clientSecret"]
+
+
+def test_request_past_its_last_check_skips_stripe_when_its_attempt_was_discarded(api, monkeypatch):
+    """A ya pasó `_prepare_call`; B descarta el intento; A lo ve bajo bloqueo y no llama a Stripe (409)."""
+    user, cart, item = creating_world("creating_skip")
+    prepared = pause_after(monkeypatch, payment_attempts, "_prepare_call")
+    first = Worker(lambda: pay(user))
+    prepared.wait_reached()  # A decidió «go» y no retiene ningún bloqueo
+    old = PaymentAttempt.objects.get()
+    CartService.update_cart_item(cart.pk, item.pk, 3)
+    assert pay(user).status_code == 200
+    prepared.release()
+    first.join()
+    assert first.error is None
+    assert first.result.status_code == 409 and first.result.json()["code"] == "PAYMENT_BUSY"
+    old.refresh_from_db()
+    new = PaymentAttempt.objects.exclude(pk=old.pk).get()
+    assert old.status == Status.FAILED and old.stripe_calls_started == 0
+    assert api.created_calls() == [("create", new.idempotency_key)]
+    assert not ExternalPaymentCall.objects.filter(attempt=old).exists()
+
+
+def test_called_attempt_is_never_discarded_and_its_stale_secret_is_not_delivered(api, monkeypatch):
+    """A confirmó `started=1` y va a llamar a Stripe; B, con otro contenido, retoma el intento con su clave."""
+    user, cart, item = creating_world("creating_called")
+    started = pause_at(monkeypatch, "after_call_started")
+    first = Worker(lambda: pay(user))
+    started.wait_reached()  # ticket y contador confirmados; la petición HTTP aún no salió
+    old = PaymentAttempt.objects.get()
+    assert old.stripe_calls_started == 1
+    CartService.update_cart_item(cart.pk, item.pk, 3)
+
+    plans, in_flight_seen = [], []
+    original_plan, original_live = payment_attempts._plan, payment_attempts._live_call_in_flight
+
+    def recording_plan(user_id):
+        plans.append(original_plan(user_id))
+        return plans[-1]
+
+    def recording_live(*args, **kwargs):
+        result = original_live(*args, **kwargs)
+        in_flight_seen.append(result)
+        return result
+
+    monkeypatch.setattr(payment_attempts, "_plan", recording_plan)
+    monkeypatch.setattr(payment_attempts, "_live_call_in_flight", recording_live)
+    second = Worker(lambda: pay(user))
+    assert wait_until(lambda: True in in_flight_seen)  # B retomó el intento de A y espera su llamada en curso
+    assert plans[0] == payment_attempts._Plan("create", old.pk, fresh=False)  # nunca se descarta con started=1
+    started.release()
+    first.join()
+    second.join()
+    assert first.error is None and second.error is None
+    assert first.result.status_code == 200 and second.result.status_code == 200
+    old.refresh_from_db()
+    new = PaymentAttempt.objects.exclude(pk=old.pk).get()
+    # Una sola llamada con la clave de A; su PaymentIntent (precio antiguo) se cancela y B recibe el nuevo.
+    assert api.created_calls() == [("create", old.idempotency_key), ("create", new.idempotency_key)]
+    assert old.status == Status.CANCELLED and api.intents[old.stripe_payment_intent_id]["status"] == "canceled"
+    assert new.status == Status.PENDING and new.amount_cents == 3000
+    assert second.result.json()["clientSecret"] == api.intents[new.stripe_payment_intent_id]["client_secret"]

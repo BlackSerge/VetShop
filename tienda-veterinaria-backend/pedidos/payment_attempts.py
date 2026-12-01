@@ -91,8 +91,12 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class _Plan:
-    action: str  # create | reuse | cancel | reconcile
+    action: str  # create | reuse | cancel | reconcile | reject
     attempt_id: int
+    # False: se retoma un intento cuya instantánea no se comparó con el carrito actual. Su secreto no se entrega
+    # sin volver a decidir (firma igual → reutilizar; distinta → cancelar).
+    fresh: bool = True
+    error: Exception = None  # reject: error del carrito actual, que se lanza tras confirmar la transacción
 
 
 class SkipStripeCall(Exception):
@@ -223,7 +227,10 @@ def _plan(user_id: int) -> _Plan:
             return _Plan("create", attempt.pk)
 
         if active.status == PaymentAttempt.Status.CREATING:
-            return _Plan("create", active.pk)
+            if active.stripe_calls_started:
+                # Stripe pudo recibir la llamada: misma clave y mismos parámetros, nunca un segundo PaymentIntent.
+                return _Plan("create", active.pk, fresh=False)
+            return _plan_uncalled(user_id, cart, active)
         if active.status == PaymentAttempt.Status.RECONCILING:
             return _Plan("reconcile", active.pk)
         if active.status == PaymentAttempt.Status.CANCELLING:
@@ -239,6 +246,30 @@ def _plan(user_id: int) -> _Plan:
         active.cancel_requested_reason = "content_changed"
         active.save(update_fields=["status", "cancel_requested_reason", "updated_at"])
         return _Plan("cancel", active.pk)
+
+
+def _plan_uncalled(user_id: int, cart: Cart, attempt: PaymentAttempt) -> _Plan:
+    """CREATING sin llamadas a Stripe: solo se retoma si su instantánea sigue coincidiendo con el carrito.
+
+    `stripe_calls_started` se confirma antes de cada petición HTTP, así que con 0 Stripe no recibió nada y el
+    intento se puede descartar sin riesgo de cobro. Requiere el bloqueo Cart → intentos.
+    """
+    try:
+        current = build_snapshot(cart)
+    except (PaymentFlowError, CartEmptyError, InsufficientStockError) as exc:
+        _discard_uncalled(attempt)
+        return _Plan("reject", attempt.pk, error=exc)
+    if current.signature == attempt.items_signature:
+        return _Plan("create", attempt.pk)
+    _discard_uncalled(attempt)  # antes de crear el nuevo: un solo intento cumplible por usuario
+    return _Plan("create", _persist_attempt(user_id, cart, current).pk)
+
+
+def _discard_uncalled(attempt: PaymentAttempt) -> None:
+    attempt.status = PaymentAttempt.Status.FAILED
+    attempt.may_fulfill = False
+    attempt.failure_reason = "superseded_before_call"
+    attempt.save(update_fields=["status", "may_fulfill", "failure_reason", "updated_at"])
 
 
 def _raise_if_charge_unresolved(user_id: int, attempts) -> None:
@@ -267,8 +298,10 @@ def create_payment_intent(user_id: int, cart_id=None) -> str:
         if plan.action == "create":
             crash_points.crash_point("after_attempt_persisted")
             secret = _create_in_stripe(plan.attempt_id)
-            if secret is not None:
+            if secret is not None and plan.fresh:
                 return secret
+        elif plan.action == "reject":
+            raise plan.error
         elif plan.action == "reuse":
             secret = _client_secret_for_pending(plan.attempt_id)
             if secret is not None:
