@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 import stripe
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -693,3 +693,59 @@ def test_stock_functions_are_atomic_conditional_updates(monkeypatch):
     ProductService.decrease_stock(item.pk, 1)
     assert Producto.objects.get(pk=item.pk).stock == 9
     assert stale.stock == 3
+
+
+# ---------------------------------------------------------------------------
+# Un cobro tardío de un intento abandonado reabre la resolución sin heredar la anterior
+# ---------------------------------------------------------------------------
+
+RESOLUTION_FIELDS = ("resolution_kind", "resolution_note", "resolved_by_id", "resolved_at")
+
+
+def test_late_payment_of_an_abandoned_attempt_reopens_the_resolution_without_the_abandon_decision(
+    api, settings, user, cart
+):
+    attempt, intent = abandoned_attempt(api, user)
+    assert (attempt.resolution_status, attempt.resolution_kind) == ("RESOLVED", "ADMIN_OVERRIDE")
+    assert attempt.uncertainty_acknowledged and attempt.resolved_by_id and attempt.resolved_at
+
+    assert webhook(settings, api.succeed(intent["id"])).status_code == 200
+    attempt.refresh_from_db()
+    assert attempt.status == Status.PAID_UNFULFILLED and attempt.resolution_status == "OPEN"
+    assert [getattr(attempt, field) for field in RESOLUTION_FIELDS] == ["", "", None, None]
+    assert attempt.uncertainty_acknowledged is False
+    # La evidencia del abandono sigue en su incidencia, con la nota, el autor y la fecha originales.
+    abandon = PaymentIncident.objects.get(kind=Kind.ADMIN_OVERRIDE_ABANDON)
+    assert abandon.resolution_note == "sin respuesta de Stripe" and abandon.resolved_by and abandon.resolved_at
+
+    admin = make_user("root_late")
+    admin.is_superuser = admin.is_active = True
+    admin.save()
+    resolution.resolve_paid_attempt(attempt.pk, "REFUNDED", "reembolsado en el panel", admin)
+    attempt.refresh_from_db()
+    assert (attempt.resolution_status, attempt.resolution_kind, attempt.resolved_by) == ("RESOLVED", "REFUNDED", admin)
+    abandon.refresh_from_db()
+    assert abandon.resolution_note == "sin respuesta de Stripe" and abandon.resolved_by != admin
+
+
+def test_database_rejects_incoherent_resolution_fields(user):
+    base = dict(user=user, amount_cents=100, total=1, items_signature="x", status=Status.PAID_UNFULFILLED, may_fulfill=False)
+    admin = make_user("root_check")
+    incoherent = [
+        dict(resolution_status="OPEN", resolution_kind="REFUNDED"),
+        dict(resolution_status="OPEN", resolved_at=timezone.now()),
+        dict(resolution_status="OPEN", resolved_by=admin),
+        dict(resolution_status="", resolved_at=timezone.now()),
+        dict(resolution_status="RESOLVED"),
+        dict(resolution_status="RESOLVED", resolution_kind="REFUNDED"),
+        dict(resolution_status="RESOLVED", resolved_at=timezone.now()),
+    ]
+    for extra in incoherent:
+        with pytest.raises(IntegrityError), transaction.atomic():
+            PaymentAttempt.objects.create(**base, **extra)
+    PaymentAttempt.objects.create(**base, resolution_status="OPEN")
+    PaymentAttempt.objects.create(
+        **{**base, "status": Status.CANCELLED}, resolution_status="RESOLVED", resolution_kind="OTHER",
+        resolved_at=timezone.now(),
+    )
+

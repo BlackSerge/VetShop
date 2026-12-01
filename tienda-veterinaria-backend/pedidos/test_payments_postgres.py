@@ -140,7 +140,7 @@ def abandoned_with_charge(api, user):
     attempt = PaymentAttempt.objects.get(user=user)
     PaymentAttempt.objects.filter(pk=attempt.pk).update(
         status=Status.ABANDONED, may_fulfill=False, failure_reason="admin_declared_abandoned",
-        resolution_status="RESOLVED", resolution_kind="ADMIN_OVERRIDE",
+        resolution_status="RESOLVED", resolution_kind="ADMIN_OVERRIDE", resolved_at=timezone.now(),
     )
     return attempt, api.last_intent
 

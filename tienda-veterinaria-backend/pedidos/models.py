@@ -183,6 +183,16 @@ class PaymentAttempt(models.Model):
             ),
             models.CheckConstraint(condition=models.Q(amount_cents__gt=0), name="paymentattempt_amount_positive"),
             models.CheckConstraint(
+                condition=(
+                    models.Q(resolution_status="RESOLVED", resolved_at__isnull=False) & ~models.Q(resolution_kind="")
+                    | (
+                        ~models.Q(resolution_status="RESOLVED")
+                        & models.Q(resolved_at__isnull=True, resolved_by__isnull=True, resolution_kind="")
+                    )
+                ),
+                name="paymentattempt_resolution_coherent",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(
                     status__in=[
                         "CREATING", "PENDING", "RECONCILING", "CANCELLING", "CANCELLING_SUPERSEDED",

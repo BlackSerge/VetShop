@@ -29,7 +29,7 @@ tareas y los hallazgos están en [../AUDITORIA.md](../AUDITORIA.md).
 - **`ExternalPaymentCall`:** ticket de cada llamada a Stripe, confirmado antes de la petición HTTP.
 - **`OrderNotification`:** evento del Outbox de correos.
 
-Restricciones en la base de datos: como mucho un intento con `may_fulfill` en `CREATING`/`PENDING`/`RECONCILING`/
+Restricciones en la base de datos: los campos de resolución son coherentes (`RESOLVED` exige `resolved_at` y tipo; si no, deben estar vacíos); como mucho un intento con `may_fulfill` en `CREATING`/`PENDING`/`RECONCILING`/
 `CANCELLING` por usuario; `may_fulfill` es verdadero exactamente en esos estados; un PaymentIntent y un pedido como
 máximo por intento; una línea por producto; una incidencia por (PaymentIntent, tipo).
 

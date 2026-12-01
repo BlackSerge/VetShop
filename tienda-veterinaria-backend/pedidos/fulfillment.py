@@ -184,7 +184,13 @@ def _paid_without_order(attempt: PaymentAttempt, reason: str, kind, payment_inte
     attempt.status = Status.PAID_UNFULFILLED
     attempt.may_fulfill = False
     attempt.failure_reason = reason
+    # Un intento ya resuelto (p. ej. abandonado) vuelve a abrirse sin heredar la decisión anterior, que queda en su incidencia.
     attempt.resolution_status = PaymentAttempt.ResolutionStatus.OPEN
+    attempt.resolution_kind = ""
+    attempt.resolution_note = ""
+    attempt.uncertainty_acknowledged = False
+    attempt.resolved_by = None
+    attempt.resolved_at = None
     attempt.save()
     if kind is not None:
         open_incident(
