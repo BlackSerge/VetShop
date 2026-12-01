@@ -9,8 +9,8 @@ Léelos al empezar. Si algo contradice el repositorio, verifica primero y corrig
 E-commerce veterinario full-stack de portfolio: Django 6 + DRF + PostgreSQL (backend, `tienda-veterinaria-backend/`)
 y React 19 + Vite + TypeScript (frontend, `tienda-veterinaria-frontend/`); Stripe, Cloudinary, Render, Vercel y Neon.
 Objetivo: mejorar seguridad, integridad de pagos, mantenibilidad y calidad conservando las funcionalidades, con
-cambios proporcionados al alcance (no es una aplicación empresarial) y todo el proceso documentado. El propietario
-está aprendiendo React, Django, PostgreSQL y Git: explica las decisiones y avisa antes de comandos destructivos.
+cambios proporcionados al alcance (no es una aplicación empresarial) y todo el proceso documentado. Justifica las
+decisiones técnicas relevantes y avisa antes de cualquier comando destructivo.
 
 Estado actual: ver `docs/AUDITORIA.md` §2. Rama de trabajo: `main`, solo con commits locales.
 
