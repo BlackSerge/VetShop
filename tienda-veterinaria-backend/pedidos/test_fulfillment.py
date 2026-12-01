@@ -362,7 +362,7 @@ def test_two_orders_competing_for_the_last_units_never_make_stock_negative(api, 
 
 
 # ---------------------------------------------------------------------------
-# Pagos tardíos y varios intentos (V5 §3, V7 §1, V8 §1)
+# Pagos tardíos y varios intentos
 # ---------------------------------------------------------------------------
 
 

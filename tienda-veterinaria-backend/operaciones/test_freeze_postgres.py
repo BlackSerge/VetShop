@@ -1,5 +1,5 @@
 """
-B0 (Fase 3): concurrencia real de la congelación en PostgreSQL.
+Concurrencia real de la congelación en PostgreSQL.
 
 Solo se ejecuta con la excepción estricta de conftest.py:
     VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1 VETSHOP_CONCURRENCY_DB_URL=... \
@@ -105,7 +105,7 @@ def wait_until(predicate, timeout=5.0):
     return predicate()
 
 
-# F10 ------------------------------------------------------------------------
+# Drenaje de una llamada a Stripe en curso ------------------------------------------------------------------------
 
 
 def test_f10_drain_waits_for_in_flight_stripe_call(monkeypatch, product):
@@ -144,7 +144,7 @@ def test_f10_drain_waits_for_in_flight_stripe_call(monkeypatch, product):
     assert not ExternalPaymentCall.objects.filter(outcome=ExternalPaymentCall.Outcome.IN_FLIGHT).exists()
 
 
-# F11 ------------------------------------------------------------------------
+# Muerte del proceso durante la llamada ------------------------------------------------------------------------
 
 
 def test_f11_process_death_releases_lock_and_leaves_orphan_ticket(product, django_user_model):
@@ -180,7 +180,7 @@ def test_f11_process_death_releases_lock_and_leaves_orphan_ticket(product, djang
     assert ticket.outcome == ExternalPaymentCall.Outcome.IN_FLIGHT  # sigue indeterminado
 
 
-# F12 ------------------------------------------------------------------------
+# Muerte del proceso que activa la congelación ------------------------------------------------------------------------
 
 
 def test_f12_activation_dies_in_draining_and_is_resumable(monkeypatch, product):
@@ -194,7 +194,7 @@ def test_f12_activation_dies_in_draining_and_is_resumable(monkeypatch, product):
     assert FreezeService.complete(timeout=1).frozen  # idempotente
 
 
-# F13 ------------------------------------------------------------------------
+# Escritura local en curso ------------------------------------------------------------------------
 
 
 def test_f13_local_write_in_progress_completes_before_freeze(monkeypatch, product, django_user_model):
@@ -238,7 +238,7 @@ def test_f13_local_write_in_progress_completes_before_freeze(monkeypatch, produc
     assert product.nombre == "Escrito antes de congelar"
 
 
-# F14 ------------------------------------------------------------------------
+# Petición nueva con el cerrojo exclusivo tomado ------------------------------------------------------------------------
 
 
 def test_f14_payment_attempt_waits_when_exclusive_is_briefly_held(monkeypatch, product):
@@ -252,7 +252,7 @@ def test_f14_payment_attempt_waits_when_exclusive_is_briefly_held(monkeypatch, p
     assert calls == []
 
 
-# F15 ------------------------------------------------------------------------
+# Conexiones persistentes y red de seguridad ------------------------------------------------------------------------
 
 
 def test_f15_no_advisory_lock_survives_requests_with_persistent_connections(monkeypatch, product):
@@ -287,7 +287,7 @@ def test_f15_no_advisory_lock_survives_requests_with_persistent_connections(monk
     assert not granted_holders()
 
 
-# M9 -------------------------------------------------------------------------
+# Pagos simultáneos y activación de la congelación -------------------------------------------------------------------------
 
 
 def test_m9_many_payments_and_freeze_activation(monkeypatch, product):
@@ -335,7 +335,7 @@ def test_m9_many_payments_and_freeze_activation(monkeypatch, product):
     assert len(windows) == before
 
 
-# Pruebas de las correcciones I1-I4 ---------------------------------------------
+# Esperas acotadas, red de seguridad y reparación de la fila ---------------------------------------------
 
 FREEZE_TABLE = OperationsFreeze._meta.db_table
 OTHER_LOCK_KEY = 424242
@@ -428,7 +428,7 @@ def test_i1_complete_total_wait_is_bounded_by_timeout():
     assert FreezeService.complete(timeout=5).frozen
 
 
-def test_i2_request_finished_releases_only_the_forgotten_b0_lock(monkeypatch, product, caplog):
+def test_i2_request_finished_releases_only_the_forgotten_freeze_lock(monkeypatch, product, caplog):
     buyer = make_buyer(product, "i2")
     seen_during_call = []
 

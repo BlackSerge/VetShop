@@ -717,7 +717,7 @@ def test_process_death_during_the_call_releases_the_advisory_lock_and_is_recover
     monkeypatch.setattr(crash_points, "crash_point", fire)
     results = parallel(lambda: pay(user))
     assert isinstance(results[0], ProcessDeath)
-    assert not granted_holders()  # el cerrojo de B0 se libera aunque muera la petición
+    assert not granted_holders()  # el cerrojo de la congelación se libera aunque muera la petición
     attempt = PaymentAttempt.objects.get()
     assert attempt.status == Status.CREATING and attempt.unrecorded_stripe_calls == 1
     monkeypatch.undo()
@@ -749,7 +749,7 @@ def test_database_constraints_on_postgres():
 
 
 # ---------------------------------------------------------------------------
-# A-10: fusión del carrito anónimo al iniciar sesión frente al webhook
+# Fusión del carrito anónimo al iniciar sesión frente al webhook
 # ---------------------------------------------------------------------------
 
 

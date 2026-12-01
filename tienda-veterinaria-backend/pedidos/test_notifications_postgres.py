@@ -1,10 +1,10 @@
-"""A-01: reclamación, leases y concurrencia de la Outbox en PostgreSQL real.
+"""Reclamación, leases y concurrencia de la Outbox en PostgreSQL real.
 
 Solo se ejecuta con la excepción estricta de conftest.py:
     VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1 VETSHOP_CONCURRENCY_DB_URL=... \
     pytest --ds=backend.settings.pg_concurrency -m postgres
 
-Usa la infraestructura determinista de A-09: pause_at, Worker y la espera real a bloqueos.
+Usa la infraestructura determinista de carreras: pause_at, Worker y la espera real a bloqueos.
 """
 
 from datetime import timedelta

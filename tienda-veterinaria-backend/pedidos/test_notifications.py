@@ -1,4 +1,4 @@
-"""A-01: Outbox transaccional de correos de pedido (lógica y restricciones en SQLite).
+"""Outbox transaccional de correos de pedido (lógica y restricciones en SQLite).
 
 Las reclamaciones concurrentes y los bloqueos se prueban en PostgreSQL en
 pedidos/test_notifications_postgres.py: SQLite no tiene SKIP LOCKED ni bloqueos de fila.

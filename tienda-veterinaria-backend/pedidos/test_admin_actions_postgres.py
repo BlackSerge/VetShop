@@ -1,4 +1,4 @@
-"""A-02: acciones administrativas de pagos en PostgreSQL real.
+"""Acciones administrativas de pagos en PostgreSQL real.
 
 Solo se ejecuta con la excepción estricta de conftest.py:
     VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1 VETSHOP_CONCURRENCY_DB_URL=... \

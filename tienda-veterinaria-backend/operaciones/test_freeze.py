@@ -1,5 +1,5 @@
 """
-B0 (Fase 3): congelación de operaciones. Pruebas de lógica en SQLite.
+Congelación de operaciones: pruebas de lógica en SQLite.
 
 La concurrencia real (cerrojos consultivos, FOR SHARE/FOR UPDATE, drenaje) se
 prueba en operaciones/test_freeze_postgres.py con backend.settings.pg_concurrency.
@@ -53,8 +53,8 @@ def set_state(state):
 
 @pytest.fixture
 def product():
-    cat = Categoria.objects.create(nombre="Cat B0", slug="cat-b0")
-    return Producto.objects.create(nombre="Pienso B0", precio=Decimal("10.00"), stock=50, categoria=cat, sku="B0-1")
+    cat = Categoria.objects.create(nombre="Cat Freeze", slug="cat-freeze")
+    return Producto.objects.create(nombre="Pienso Freeze", precio=Decimal("10.00"), stock=50, categoria=cat, sku="FRZ-1")
 
 
 @pytest.fixture
@@ -185,7 +185,7 @@ def test_stripe_errors_close_ticket_with_classification(buyer, monkeypatch, erro
     fake = FakeStripe(error=error)
     monkeypatch.setattr("pedidos.services.stripe.PaymentIntent.create", fake)
     response = pay(user, cart)
-    assert response.status_code == http_status  # tabla de errores de Stripe de la V8 (antes 403 para todos)
+    assert response.status_code == http_status  # tabla de errores de Stripe (antes 403 para todos)
     call = ExternalPaymentCall.objects.get()
     assert call.outcome == outcome
     assert call.error_class == type(error).__name__
@@ -313,7 +313,7 @@ def test_django_admin_writes_raise_when_frozen(superuser, product):
     with pytest.raises(PermissionDenied):
         model_admin.delete_queryset(request, Producto.objects.filter(pk=product.pk))
     product.refresh_from_db()
-    assert product.nombre == "Pienso B0"
+    assert product.nombre == "Pienso Freeze"
     assert Producto.objects.filter(pk=product.pk).exists()
 
 

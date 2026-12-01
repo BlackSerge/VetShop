@@ -96,7 +96,7 @@ def assert_writes_allowed() -> None:
 
 
 def _held_locks(conn) -> dict:
-    """Cerrojos de B0 que tiene la sesión actual de `conn`.
+    """Cerrojos de la congelación que tiene la sesión actual de `conn`.
 
     Solo se liberan los cerrojos anotados aquí, nunca otros cerrojos consultivos de la sesión.
     """
@@ -184,7 +184,7 @@ def release_advisory_locks_after_request(sender=None, **kwargs) -> None:
         held = getattr(conn, _HELD_LOCKS_ATTR, None)
         if not held or not (held["shared"] or held["exclusive"]):
             continue
-        logger.error("Cerrojo consultivo de B0 sin liberar al terminar la petición: %s", held)
+        logger.error("Cerrojo consultivo de la congelación sin liberar al terminar la petición: %s", held)
         for mode in ("shared", "exclusive"):
             for _ in range(held[mode]):
                 _release_lock(conn, mode)

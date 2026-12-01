@@ -1,4 +1,4 @@
-"""A-10: la fusión del carrito anónimo al iniciar sesión es atómica y bloquea ambos carritos por id ascendente.
+"""La fusión del carrito anónimo al iniciar sesión es atómica y bloquea ambos carritos por id ascendente.
 
 La carrera con el webhook se prueba en PostgreSQL en pedidos/test_payments_postgres.py.
 """

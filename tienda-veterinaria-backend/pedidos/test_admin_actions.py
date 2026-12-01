@@ -1,4 +1,4 @@
-"""A-02: acciones administrativas de pagos mediante vistas propias (SQLite).
+"""Acciones administrativas de pagos mediante vistas propias (SQLite).
 
 La ausencia de transacción abierta durante las llamadas a Stripe y la concurrencia entre administradores se
 prueban en PostgreSQL en pedidos/test_admin_actions_postgres.py.
@@ -215,7 +215,7 @@ def test_superuser_resolves_an_incident(client, root, open_incident):
 def test_actions_are_available_while_operations_are_frozen(client, root, paid_unfulfilled):
     from operaciones.models import OperationsFreeze
 
-    OperationsFreeze.objects.filter(pk=1).update(state="FROZEN")  # B0 congela pagos y catálogo, no la resolución
+    OperationsFreeze.objects.filter(pk=1).update(state="FROZEN")  # la congelación afecta a pagos y catálogo, no a la resolución
     client.force_login(root)
     client.post(attempt_url(paid_unfulfilled, "resolve"), {"resolution_kind": "OTHER", "note": "ok"})
     paid_unfulfilled.refresh_from_db()

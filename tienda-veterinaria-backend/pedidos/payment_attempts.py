@@ -1,4 +1,4 @@
-"""Creación segura de PaymentIntents a partir de una instantánea persistente (diseño V8).
+"""Creación segura de PaymentIntents a partir de una instantánea persistente.
 
 Orden de bloqueos: Cart -> PaymentAttempt (id ascendente) -> Producto. Ninguna llamada a
 Stripe se hace con bloqueos activos: la instantánea se confirma antes, `stripe_calls_started`

@@ -30,7 +30,7 @@ def set_local_lock_timeout(lock_timeout: float = None) -> None:
 def ensure_no_open_transaction(operation: str) -> None:
     """Las llamadas a Stripe no se hacen con una transacción abierta: retendría bloqueos de Cart e intentos.
 
-    Mismo ajuste que el cerrojo de B0 (`VETSHOP_ALLOW_GATE_IN_ATOMIC`): solo las pruebas de SQLite, que
+    Mismo ajuste que el cerrojo de la congelación (`VETSHOP_ALLOW_GATE_IN_ATOMIC`): solo las pruebas de SQLite, que
     corren dentro de una transacción, lo activan.
     """
     if connection.in_atomic_block and not getattr(settings, "VETSHOP_ALLOW_GATE_IN_ATOMIC", False):

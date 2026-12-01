@@ -13,7 +13,7 @@ import os
 
 import pytest
 
-# Excepción estricta (Fase 3): PostgreSQL local y aislado solo para las pruebas de
+# Excepción estricta: PostgreSQL local y aislado solo para las pruebas de
 # concurrencia. Cualquier otra configuración sigue exigiendo SQLite en memoria.
 _PG_TEST_SETTINGS = "backend.settings.pg_concurrency"
 _PG_ALLOWED_HOSTS = {"vetshop-concurrency-pg", "localhost", "127.0.0.1"}

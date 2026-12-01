@@ -69,7 +69,7 @@ def age_open_tickets():
 
 
 # ---------------------------------------------------------------------------
-# V1: el carrito siempre es el del usuario autenticado
+# Propiedad: el carrito siempre es el del usuario autenticado
 # ---------------------------------------------------------------------------
 
 
@@ -317,7 +317,7 @@ def test_may_fulfill_must_match_the_status(user, status, may_fulfill):
 
 
 # ---------------------------------------------------------------------------
-# Errores de Stripe en `create` (tabla V3 §6) y contadores (V7 §3.1)
+# Errores de Stripe en `create` y contadores
 # ---------------------------------------------------------------------------
 
 
@@ -398,7 +398,7 @@ def test_started_counter_is_committed_before_each_http_call(api, user, cart, mon
 
 
 # ---------------------------------------------------------------------------
-# Recuperación tras una respuesta indeterminada o una caída (V7 §3.2)
+# Recuperación tras una respuesta indeterminada o una caída
 # ---------------------------------------------------------------------------
 
 
