@@ -25,7 +25,9 @@ PAYABLE_STATUSES = ("requires_payment_method", "requires_confirmation", "require
 
 RECONCILE_WINDOW_BEFORE = timedelta(minutes=5)
 RECONCILE_WINDOW_AFTER = timedelta(minutes=60)
-RECONCILE_MAX_PAGES = 10
+# Las llamadas `list` son secuenciales (timeout de 8 s cada una): 2 páginas de 100 caben de sobra en los 30 s de
+# Gunicorn. Si queda más, la búsqueda es incompleta y abre una incidencia en lugar de concluir nada.
+RECONCILE_MAX_PAGES = 2
 
 _CANCELLABLE_FROM = (
     PaymentAttempt.Status.CREATING,

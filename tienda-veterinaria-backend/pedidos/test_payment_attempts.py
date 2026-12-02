@@ -725,7 +725,7 @@ def test_reconcile_multiple_candidates_opens_incident_without_choosing(api, reco
     assert not any(call[0] == "cancel" for call in api.calls)
 
 
-def test_reconcile_incomplete_search_after_ten_pages(api, reconciling):
+def test_reconcile_incomplete_search_after_two_pages(api, reconciling):
     from pedidos import payment_recovery
 
     api.list_page_size = 1
@@ -733,7 +733,23 @@ def test_reconcile_incomplete_search_after_ten_pages(api, reconciling):
         api.orphan_intent(5, {"other": "x"})
     assert payment_recovery.reconcile_attempt(reconciling.pk) == Status.RECONCILING
     assert PaymentIncident.objects.get().kind == PaymentIncident.Kind.RECONCILE_INCOMPLETE_SEARCH
-    assert len([c for c in api.calls if c[0] == "list"]) == 10
+    assert len([c for c in api.calls if c[0] == "list"]) == 2
+
+
+def test_reconcile_finds_a_candidate_on_the_second_page(api, reconciling):
+    from pedidos import payment_recovery
+
+    api.list_page_size = 1
+    api.orphan_intent(5, {"other": "x"})  # más reciente: ocupa la primera página
+    assert payment_recovery.reconcile_attempt(reconciling.pk) == Status.PENDING
+    assert len([c for c in api.calls if c[0] == "list"]) == 2
+
+
+def test_worst_case_reconciliation_fits_in_the_gunicorn_timeout():
+    from pedidos import payment_recovery, stripe_gateway
+
+    # Gunicorn mata el worker a los 30 s; las llamadas `list` son secuenciales y cada una espera como mucho el timeout.
+    assert payment_recovery.RECONCILE_MAX_PAGES * stripe_gateway.STRIPE_TIMEOUT_SECONDS <= 20
 
 
 def test_reconcile_list_failure_changes_nothing(api, reconciling):
