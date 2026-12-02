@@ -47,6 +47,7 @@ cp .env.example .env
 | `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
 | `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |
+| `HSTS_SECONDS` | No | Duración de HSTS en segundos (3600 por defecto; subir, p. ej. a 31536000, cuando todo funcione bien por HTTPS) |
 | `STRIPE_PUBLIC_KEY` | No | Se lee pero el backend no la usa (la usa el frontend como `VITE_STRIPE_PUBLIC_KEY`) |
 
 `DEBUG` no se lee del entorno: es `True` en `backend/settings/dev.py` y `False` en `backend/settings/prod.py`.

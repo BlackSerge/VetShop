@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 CORS = "corsheaders.middleware.CorsMiddleware"
 SECURITY = "django.middleware.security.SecurityMiddleware"
@@ -13,18 +15,24 @@ WHITENOISE = "whitenoise.middleware.WhiteNoiseMiddleware"
 COMMON = "django.middleware.common.CommonMiddleware"
 
 
-def load_prod_middleware():
+def load_prod(*names, **extra_env):
+    """Valores de `backend.settings.prod` tras cargarlo con variables de entorno ficticias."""
     env = {
         **{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")},
         "DJANGO_SETTINGS_MODULE": "backend.settings.prod",
         "EMAIL_HOST_USER": "usuario@example.invalid",
         "EMAIL_HOST_PASSWORD": "ficticia",
         "PYTHONDONTWRITEBYTECODE": "1",
+        **extra_env,
     }
-    code = "import json; from backend.settings import prod; print(json.dumps(prod.MIDDLEWARE))"
+    code = f"import json; from backend.settings import prod; print(json.dumps([getattr(prod, n) for n in {list(names)!r}]))"
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def load_prod_middleware():
+    return load_prod("MIDDLEWARE")[0]
 
 
 def test_security_middleware_runs_before_the_static_files_and_common_middleware():
@@ -37,3 +45,18 @@ def test_cors_headers_wrap_every_response_generator():
     middleware = load_prod_middleware()
     assert middleware[0] == CORS
     assert middleware.index(CORS) < middleware.index(SECURITY)
+
+
+def test_hsts_starts_progressively_without_subdomains_or_preload():
+    seconds, subdomains, preload = load_prod("SECURE_HSTS_SECONDS", "SECURE_HSTS_INCLUDE_SUBDOMAINS", "SECURE_HSTS_PRELOAD")
+    # El dominio es un subdominio compartido de onrender.com: ni includeSubDomains ni preload tienen sentido.
+    assert (seconds, subdomains, preload) == (3600, False, False)
+
+
+def test_hsts_duration_can_be_raised_from_the_environment():
+    assert load_prod("SECURE_HSTS_SECONDS", HSTS_SECONDS="31536000") == [31536000]
+
+
+def test_an_invalid_hsts_duration_stops_the_start_instead_of_being_ignored():
+    with pytest.raises(AssertionError, match="ValueError"):
+        load_prod("SECURE_HSTS_SECONDS", HSTS_SECONDS="un-año")

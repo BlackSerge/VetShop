@@ -83,7 +83,7 @@ Detalle en los README del backend y del frontend.
 - **Render:** `SECRET_KEY` (no `DJANGO_SECRET_KEY`), `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
   `CLOUDINARY_API_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
   `FRONTEND_URL`; Render define `RENDER_EXTERNAL_HOSTNAME` y `PORT`. Opcionales: `DEFAULT_FROM_EMAIL`,
-  `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `WEB_CONCURRENCY`.
+  `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `WEB_CONCURRENCY`, `HSTS_SECONDS` (3600 por defecto).
 - **Vercel:** `VITE_API_BASE_URL` (termina en `/api`), `VITE_STRIPE_PUBLIC_KEY`, `VITE_WHATSAPP_PHONE` (opcional).
 - `DEBUG` no se lee del entorno (`True` en `dev.py`, `False` en `prod.py`); `VETSHOP_ALLOW_GATE_IN_ATOMIC` tampoco
   (solo `backend/settings/test.py` lo pone a `True`).

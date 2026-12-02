@@ -52,6 +52,12 @@ SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
+# HSTS progresivo: empezar con 1 h y subir `HSTS_SECONDS` (p. ej. 31536000) cuando todo funcione bien por HTTPS.
+# Sin includeSubDomains ni preload: el dominio es un subdominio compartido de onrender.com.
+SECURE_HSTS_SECONDS = int(os.getenv('HSTS_SECONDS', '3600'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+
 
 # --- Correo: en produccion las credenciales SMTP son obligatorias ---
 # Sin esto Django arrancaria igual y el correo (p. ej. recuperacion de
