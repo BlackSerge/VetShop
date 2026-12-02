@@ -41,12 +41,23 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
     username = serializers.CharField(validators=[validate_no_numeric_only])
     first_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
     last_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
-    
-    
+    # Con una sesión robada, cambiar el email y restablecer la contraseña daría la cuenta de forma permanente.
+    current_password = serializers.CharField(write_only=True, required=False, style={'input_type': 'password'})
+
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_vip')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_vip', 'current_password')
         read_only_fields = ('id', 'username', 'is_staff', 'is_vip')
+
+    def validate(self, attrs):
+        current_password = attrs.pop('current_password', None)
+        new_email = attrs.get('email')
+        if new_email is not None and new_email.lower() != (self.instance.email or '').lower():
+            if not current_password or not self.instance.check_password(current_password):
+                raise serializers.ValidationError(
+                    {'current_password': 'Para cambiar el email hay que indicar la contraseña actual.'}
+                )
+        return attrs
 
         
 class PasswordChangeSerializer(serializers.Serializer):

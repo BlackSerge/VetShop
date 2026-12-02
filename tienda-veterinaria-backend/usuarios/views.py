@@ -233,6 +233,11 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
 
     def delete(self, request, *args, **kwargs):
         user = self.get_object()
+        if not user.check_password(request.data.get("current_password") or ""):
+            return Response(
+                {"current_password": "Para eliminar la cuenta hay que indicar la contraseña actual."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         UserService.log_activity(
             user,
             "ACCOUNT_DELETED",
