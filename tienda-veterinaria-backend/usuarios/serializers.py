@@ -77,6 +77,10 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     new_password_confirm = serializers.CharField(required=True, style={'input_type': 'password'})
 
 
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+
+
 class MessageResponseSerializer(serializers.Serializer):
     message = serializers.CharField()
     

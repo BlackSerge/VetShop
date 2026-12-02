@@ -13,7 +13,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
 - **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), los hallazgos de autenticación,
-  permisos y configuración (V5–V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
+  permisos y configuración (V5, V7, V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
   contención no está completa.
@@ -42,10 +42,11 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V9, V10 | HSTS progresivo y permiso por defecto `IsAuthenticated` | Completadas | ver `git log --grep=V9`, `--grep=V10` |
 | V3 | Solo un superusuario gestiona cuentas privilegiadas | Completada | ver `git log --grep=V3` |
 | V4 | Límites de peticiones con caché compartida | Completada; antes de desplegar hay que fijar `TRUSTED_PROXY_COUNT` (§6) | ver `git log --grep=V4` |
-| V5–V8, P1–P8 | Secretos, JWT, login, email | Alcance acordado; diseño detallado pendiente | — |
+| V6 | Refresh tokens invalidados al rotar y al cerrar sesión | Completada (backend y panel) | ver `git log --grep=V6` |
+| V5, V7, V8, P1–P8 | Secretos, login, email | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: V6 (más delicada) → V5, V7, V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
+Orden previsto: V5, V7, V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
 
 ## 3. Hallazgos
 
@@ -58,7 +59,7 @@ Orden previsto: V6 (más delicada) → V5, V7, V8 y P1–P8. El barrido de A-03 
 | V3 | Escalada staff → superusuario (`UserAdminRetrieveUpdateDestroyAPIView`, `IsAdminUser`) | Media/Alta | Corregido (staff gestiona solo clientes; `is_staff` solo lo cambia un superusuario) |
 | V4 | Sin límites de peticiones (`DEFAULT_THROTTLE_RATES` comentado) | Alta | Corregido (límites por IP y por usuario; el webhook está exento) |
 | V5 | Secretos ficticios por defecto en producción (`SECRET_KEY`, Stripe) | Alta | Abierto |
-| V6 | Logout sin efecto: falta `token_blacklist` | Media | Abierto |
+| V6 | Logout sin efecto: falta `token_blacklist` | Media | Corregido (blacklist activa; el logout invalida el refresh propio) |
 | V7 | Login defectuoso: doble autenticación, `LOGIN` duplicado, `print()` | Media | Abierto |
 | V8 | Cambio de email sin pedir la contraseña | Media-baja | Abierto |
 | V9 | HSTS desactivado | Media | Corregido (empieza en 3600 s, sin `includeSubDomains` ni `preload`; `HSTS_SECONDS` lo sube) |
@@ -194,7 +195,7 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 - **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
   `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
   `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
-- **V5–V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
+- **V5, V7, V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
 Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
 
@@ -213,8 +214,8 @@ Tareas manuales del propietario (fuera del alcance del asistente):
   correo y los leases vencidos no se recuperan solos).
 
 Paso final del frontend (junto con la revisión de la interfaz): sustituir el `node_modules` instalado en Windows por
-una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluido el envío de `expected_stock`
-de A-05, que hoy está revisado a mano pero sin compilar.
+una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluidos el envío de `expected_stock`
+de A-05 y la gestión de tokens de V6 (refresco único, refresh rotado y logout), revisados a mano pero sin compilar.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
@@ -240,6 +241,9 @@ aprobada.
   `backend.settings.test`; en prod, dev y `pg_concurrency` no está definido o es `False`. Verificado leyendo los
   settings; **no** se ha comprobado que Render arranque con `backend.settings.prod`.
 - Tokens JWT en `localStorage`; vulnerabilidades de dependencias sin evaluar.
+- V6: la tabla de tokens emitidos crece con cada inicio de sesión; `python manage.py flushexpiredtokens` la limpia
+  (sin scheduler, como el Outbox). Si el access caduca justo al cerrar sesión, el reintento tras el refresco envía el
+  refresh anterior y el backend responde 400: la sesión local se cierra igual y el refresh nuevo caduca en 1 día.
 
 ## 8. Pruebas y criterio de cierre
 
@@ -251,7 +255,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 557 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+- Estado actual: SQLite 564 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
   `prod`; PostgreSQL 18: 89 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un

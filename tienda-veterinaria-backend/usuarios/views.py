@@ -4,6 +4,8 @@ from rest_framework import generics, status, filters
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth import get_user_model
 from django.conf import settings
@@ -18,6 +20,7 @@ from .serializers import (
     UserProfileUpdateSerializer,
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
+    LogoutSerializer,
     MessageResponseSerializer,
     PasswordChangeSerializer,
     AdminUserSerializer,
@@ -453,13 +456,24 @@ class ThrottledTokenRefreshView(TokenRefreshView):
 class LogoutView(APIView):
 
     permission_classes = (IsAuthenticated,)
-    serializer_class = MessageResponseSerializer
+    serializer_class = LogoutSerializer
 
     @extend_schema(
+        request=LogoutSerializer,
         responses={200: MessageResponseSerializer},
     )
 
     def post(self, request):
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            token = RefreshToken(serializer.validated_data["refresh"])
+        except TokenError:
+            return Response({"detail": "Refresh token inválido."}, status=status.HTTP_400_BAD_REQUEST)
+        # Solo el propio usuario puede cerrar su sesión: el refresh debe ser suyo.
+        if str(token.get(settings.SIMPLE_JWT["USER_ID_CLAIM"])) != str(request.user.pk):
+            return Response({"detail": "Refresh token inválido."}, status=status.HTTP_400_BAD_REQUEST)
+        token.blacklist()
         UserService.log_activity(
             request.user,
             "LOGOUT",
