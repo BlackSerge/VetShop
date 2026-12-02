@@ -82,6 +82,7 @@ export interface ProductSubmitData {
   categoria: number | null; 
   sku: string;
   stock: number; 
+  expected_stock?: number;
   is_active: boolean;
   is_featured: boolean;
   marca: string;

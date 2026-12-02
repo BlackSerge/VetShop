@@ -41,6 +41,8 @@ export default function AdminProductFormPage(): JSX.Element {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Stock con el que se cargó el producto: el backend solo aplica un cambio si el stock sigue valiendo eso.
+  const [originalStock, setOriginalStock] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [categoriesOptions, setCategoriesOptions] = useState<SelectOption[]>([]);
 
@@ -62,6 +64,7 @@ export default function AdminProductFormPage(): JSX.Element {
 
         if (isEditing && slug) {
           const data = await adminService.getProduct(slug);
+          setOriginalStock(Number(data.stock ?? 0));
           setProductData({
             nombre: data.nombre,
             descripcion_corta: data.descripcion_corta || '',
@@ -116,6 +119,7 @@ export default function AdminProductFormPage(): JSX.Element {
           : Number(productData.categoria),
       sku: productData.sku,
       stock: Number(productData.stock), 
+      ...(isEditing && originalStock !== null ? { expected_stock: originalStock } : {}),
       is_active: productData.is_active,
       is_featured: productData.is_featured,
       marca: productData.marca,
