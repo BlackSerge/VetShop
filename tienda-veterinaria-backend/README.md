@@ -81,6 +81,8 @@ python manage.py createsuperuser
 python manage.py migrate_products_from_json
 ```
 
+En productos que ya existen no se toca el stock (reflejaría ventas ya hechas); `--overwrite-stock` lo sobrescribe.
+
 ### Levantar servidor
 
 ```bash

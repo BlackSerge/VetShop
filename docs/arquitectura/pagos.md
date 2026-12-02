@@ -95,6 +95,8 @@ Solo `payment_intent.succeeded`, con firma verificada. Con el bloqueo Cart → i
 
 ## 6. Inventario y bloqueos
 
+- **Administración:** el stock solo cambia con un `UPDATE` condicional (`ProductService.change_stock`: `stock = expected_stock` o 409); el panel envía el stock con el que cargó el formulario. Guardar el resto de campos (API y admin de Django) nunca escribe la columna `stock`, así que una venta concurrente no se pierde.
+
 - `decrease_stock` / `increase_stock` son `UPDATE` condicionales con `F()` (`stock >= cantidad`); las variantes
   `*_ordered` exigen líneas por id ascendente y, si falta stock, deshacen el descuento parcial (el intento queda
   `PAID_UNFULFILLED`).

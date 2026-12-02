@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 from .models import Categoria, Producto, ImagenProducto, Review
 from django.utils.text import slugify
 
@@ -104,9 +105,16 @@ class ProductoSerializer(serializers.ModelSerializer):
         read_only_fields = ['slug', 'created_at', 'updated_at', 'get_precio_actual']
 
 
+class StockConflict(APIException):
+    status_code = 409
+    default_code = "stock_conflict"
+
+
 class ProductoCreateUpdateSerializer(serializers.ModelSerializer):
     
     categoria_info = SimpleCategoriaSerializer(source='categoria', read_only=True)
+    # Stock con el que se cargó el formulario: un cambio solo se aplica si el stock sigue valiendo eso.
+    expected_stock = serializers.IntegerField(write_only=True, required=False, min_value=0)
    
 
     class Meta:
@@ -117,9 +125,33 @@ class ProductoCreateUpdateSerializer(serializers.ModelSerializer):
             'precio', 'precio_oferta', 'categoria',
             'categoria_info',
             'sku', 'stock',
-            'is_active', 'is_featured','marca','tipo_mascota', 'slug'
+            'is_active', 'is_featured','marca','tipo_mascota', 'slug', 'expected_stock'
         ]
         read_only_fields = ['id', 'slug']
+
+    def create(self, validated_data):
+        validated_data.pop('expected_stock', None)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        from .exceptions import StockBaseRequiredError, StockConflictError
+        from .services import ProductService
+
+        stock = validated_data.pop('stock', None)
+        expected_stock = validated_data.pop('expected_stock', None)
+        try:
+            # Primero el stock: si hay conflicto, no se guarda nada de la petición.
+            ProductService.change_stock(instance.pk, stock, expected_stock)
+        except StockConflictError as exc:
+            raise StockConflict(exc.message)
+        except StockBaseRequiredError as exc:
+            raise serializers.ValidationError({'stock': [exc.message]})
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        # Nunca la columna `stock`: el valor leído al cargar el producto pisaría una venta concurrente.
+        instance.save(update_fields=[*validated_data, 'updated_at'])
+        instance.refresh_from_db(fields=['stock'])
+        return instance
     
     def validate_stock(self, value):
         if value < 0:

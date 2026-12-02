@@ -20,6 +20,8 @@ from .exceptions import (
     ProductNotFoundError,
     InvalidPriceError,
     InvalidStockError,
+    StockBaseRequiredError,
+    StockConflictError,
     DuplicateReviewError,
     InvalidRatingError,
     ImageUploadError,
@@ -255,6 +257,7 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
                 tipo_mascota=serializer.validated_data.get("tipo_mascota"),
                 categoria_id=serializer.validated_data.get("categoria").id if serializer.validated_data.get("categoria") else None,
                 is_featured=serializer.validated_data.get("is_featured"),
+                expected_stock=serializer.validated_data.get("expected_stock"),
             )
 
             return Response(
@@ -262,7 +265,9 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
                 status=status.HTTP_200_OK,
             )
 
-        except (InvalidPriceError, InvalidStockError) as e:
+        except StockConflictError as e:
+            return Response({"detail": e.message}, status=status.HTTP_409_CONFLICT)
+        except (InvalidPriceError, InvalidStockError, StockBaseRequiredError) as e:
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
         except ProductNotFoundError as e:
             return Response({"detail": e.message}, status=status.HTTP_404_NOT_FOUND)

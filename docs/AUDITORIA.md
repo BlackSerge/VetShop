@@ -12,7 +12,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
-- **Pendiente:** el resto de defectos de la revisión de pagos (A-05 y el barrido de A-03), los hallazgos de autenticación,
+- **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), los hallazgos de autenticación,
   permisos y configuración (V3–V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
@@ -37,13 +37,13 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | A-07 | Campos de resolución coherentes | Completada | ver `git log --grep=A-07` |
 | A-08 | Código muerto y `discover_and_cancel` | Completada | ver `git log --grep=A-08` |
 | A-06 | Duración acotada de la reconciliación | Completada | ver `git log --grep=A-06` |
-| A-05 | Inventario atómico en todas las rutas | Diseño acordado, pendiente; frontend por decidir | — |
+| A-05 | Escrituras de stock sin descuentos perdidos | Completada (backend y panel) | ver `git log --grep=A-05` |
 | V11, V12 | `user_id` inválido y orden del middleware | Completadas | ver `git log --grep=V11`, `--grep=V12` |
 | V9, V10 | HSTS progresivo y permiso por defecto `IsAuthenticated` | Completadas | ver `git log --grep=V9`, `--grep=V10` |
 | V3–V8, P1–P8 | Permisos de cuentas, límites, secretos, JWT, login, email | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: A-05 → V3–V8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
+Orden previsto: V3–V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
 
 ## 3. Hallazgos
 
@@ -85,7 +85,7 @@ Sin defectos críticos. Cada uno se reprodujo con una sonda.
 | A-02 | Acciones del admin llamaban a Stripe dentro de la transacción del admin | Corregido (`5c346d6`) |
 | A-03 | Un `PENDING` sigue cobrable si el carrito se vacía o baja el stock | Corregido al pedir pago; barrido aplazado |
 | A-04 | Un `CREATING` se retomaba con una instantánea de cualquier antigüedad | Corregido (`0b74e9e`) |
-| A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Pendiente |
+| A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Corregido (concurrencia optimista con `expected_stock`) |
 | A-06 | Una reconciliación hace hasta 10 llamadas `list` por petición (supera los 30 s de Gunicorn) | Corregido (2 páginas como máximo) |
 | A-07 | Campos de resolución obsoletos tras el cobro tardío de un `ABANDONED` | Corregido |
 | A-08 | Código muerto: rama inalcanzable de `_supersede_siblings`, `discover_and_cancel` incompleto, excepciones sin uso | Corregido |
@@ -182,6 +182,7 @@ DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
 | V1–V12 y P1–P8 dentro de la Fase 3; `/api/docs/` público; fuera: JWT en cookies, refactor de logging, reglas de reseñas, actualización masiva de dependencias, reembolsos | Alcance proporcionado a un proyecto de portfolio |
 | Al entrar en `PAID_UNFULFILLED` se limpian los campos de resolución (la decisión de abandono queda en su incidencia) y una restricción de base de datos exige coherencia entre `resolution_status`, `resolved_at`, `resolved_by` y `resolution_kind` | Un cobro tardío de un intento abandonado no debe heredar su resolución ni permitir que la siguiente la sobrescriba |
 | A-06: como máximo 2 páginas de `list` por reconciliación (200 PaymentIntents); el resto, búsqueda incompleta con incidencia. Se descarta el presupuesto de tiempo por petición y el campo `last_reconciled_at` | 2 × 8 s cabe en los 30 s de Gunicorn sin migración ni lógica nueva; la repetición la limitará V4 |
+| A-05: el stock solo cambia con un `UPDATE` condicional (`stock = expected_stock`), con 409 si cambió; un `stock` sin `expected_stock` solo se acepta si no cambia el valor (compatibilidad con el panel anterior); el resto de campos se guarda sin la columna `stock`; el admin de Django lo muestra de solo lectura al editar; la importación JSON no pisa el stock existente sin `--overwrite-stock`. Se descarta `stock_version` con triggers | Cubre la pérdida de descuentos sin columna nueva ni triggers por motor. Límite aceptado: si el stock vuelve exactamente al mismo número (vendo 2 y repongo 2) el guardado no lo detecta |
 | `CheckConstraint(stock >= 0)` solo tras comprobar en Neon que no hay stock negativo | Una migración fallaría con datos existentes |
 
 ## 6. Hoja de ruta
@@ -191,25 +192,24 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 - **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
   `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
   `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
-- **A-05:** `stock_version` mantenido por trigger, `CHECK (stock >= 0)`, contrato `expected_stock` /
-  `expected_stock_version` con 409 si no coinciden, ajuste relativo atómico en el admin, `--overwrite-stock`
-  explícito en la importación y una prueba de arquitectura contra nuevas escrituras de stock (migración
-  `productos/0007`). El cambio de frontend (`adminService.ts`, `AdminProductFormPage.tsx`) va en commit propio y
-  está por decidir.
 - **V3–V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
-Dependencias: A-05 es independiente; V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
+Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
 
 Tareas manuales del propietario (fuera del alcance del asistente):
 
 - Contención del incidente (§4.2).
-- Comprobar en Neon antes de A-05: `SELECT count(*) FROM productos_producto WHERE stock < 0;` (debe dar 0).
+- Comprobar en Neon antes de añadir `CHECK (stock >= 0)`: `SELECT count(*) FROM productos_producto WHERE stock < 0;` (debe dar 0).
 - Cancelar en Stripe los PaymentIntents del flujo anterior antes de desplegar la Etapa 1.
 - Prueba manual de la topología de proxies de Render antes de fijar `NUM_PROXIES`.
 - Confirmar las variables de Render (`SECRET_KEY` con ese nombre, Stripe) antes de V5, y que arranca con
   `backend.settings.prod`.
 - Decidir cómo ejecutar periódicamente `process_order_notifications` (hoy no hay scheduler: sin él, los reintentos de
   correo y los leases vencidos no se recuperan solos).
+
+Paso final del frontend (junto con la revisión de la interfaz): sustituir el `node_modules` instalado en Windows por
+una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluido el envío de `expected_stock`
+de A-05, que hoy está revisado a mano pero sin compilar.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
@@ -240,8 +240,8 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 509 passed y 85 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
-  `prod`; PostgreSQL 18: 85 passed en 3 rondas.
+- Estado actual: SQLite 526 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+  `prod`; PostgreSQL 18: 89 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
   commit local. No se da una vulnerabilidad por corregida sin evidencia y pruebas.

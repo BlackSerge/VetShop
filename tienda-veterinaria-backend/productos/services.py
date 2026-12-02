@@ -20,7 +20,8 @@ from .exceptions import (
     InvalidRatingError,
     ImageUploadError,
     DuplicateCategoryError,
-    
+    StockBaseRequiredError,
+    StockConflictError,
 )
 from . import selectors
 
@@ -184,11 +185,14 @@ class ProductService:
         categoria_id: Optional[int] = None,
         is_featured: Optional[bool] = None,
         is_active: Optional[bool] = None,
+        expected_stock: Optional[int] = None,
     ) -> Producto:
         
         product = selectors.get_product_by_id(product_id)
         if not product:
             raise ProductNotFoundError(f"id={product_id}")
+        # Primero el stock: si hay conflicto, no se guarda nada de la petición.
+        ProductService.change_stock(product_id, stock, expected_stock)
 
         if precio is not None:
             ProductService.validate_price(precio)
@@ -200,10 +204,6 @@ class ProductService:
                 product.precio_oferta = Decimal(str(precio_oferta))
             else:
                 product.precio_oferta = None
-
-        if stock is not None:
-            ProductService.validate_stock(stock)
-            product.stock = stock
 
         if categoria_id is not None:
             if categoria_id:
@@ -229,8 +229,29 @@ class ProductService:
         if is_active is not None:
             product.is_active = is_active
 
-        product.save()
+        # Nunca la columna `stock`: el valor leído al cargar el producto pisaría una venta concurrente.
+        product.save(update_fields=[f.name for f in product._meta.concrete_fields if f.name not in ("id", "stock")])
+        product.refresh_from_db(fields=["stock"])
         return product
+
+    @staticmethod
+    def change_stock(product_id: int, stock: Optional[int], expected_stock: Optional[int]) -> None:
+        """Ajuste absoluto del stock con concurrencia optimista: solo si sigue valiendo lo que se cargó.
+
+        `stock == expected_stock` significa que no se quiso cambiar. Sin `expected_stock` solo se admite el valor actual
+        (un panel antiguo que reenvía el stock sin tocarlo); cualquier cambio sin base se rechaza.
+        """
+        if stock is None:
+            return
+        ProductService.validate_stock(stock)
+        if expected_stock is None:
+            if not Producto.objects.filter(pk=product_id, stock=stock).exists():
+                raise StockBaseRequiredError()
+            return
+        if stock == expected_stock:
+            return
+        if not Producto.objects.filter(pk=product_id, stock=expected_stock).update(stock=stock, updated_at=timezone.now()):
+            raise StockConflictError()
 
     @staticmethod
     def decrease_stock(product_id: int, quantity: int) -> Producto:

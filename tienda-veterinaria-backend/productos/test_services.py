@@ -193,6 +193,7 @@ class TestProductService:
             nombre="Producto Actualizado",
             precio=Decimal("75.00"),
             stock=150,
+            expected_stock=100,
             marca="MarcaNueva",
         )
 

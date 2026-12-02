@@ -11,7 +11,14 @@ from django.conf import settings
 class Command(BaseCommand):
     help = 'Migra productos desde archivos JSON locales'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--overwrite-stock', action='store_true',
+            help='Sobrescribe también el stock de los productos que ya existen (por defecto solo se fija al crearlos)',
+        )
+
     def handle(self, *args, **options):
+        self.overwrite_stock = options['overwrite_stock']
         if read_state() != State.OFF:
             raise CommandError("Operaciones congeladas: no se importan productos (estado %s)" % read_state())
 
@@ -75,22 +82,25 @@ class Command(BaseCommand):
                         }
                     )
 
+                defaults = {
+                    'nombre': item.get('nombre'),
+                    'slug': item.get('slug') or slugify(item.get('nombre')),
+                    'descripcion_corta': item.get('descripcion_corta', ''),
+                    'descripcion_larga': item.get('descripcion_larga', ''),
+                    'precio': item.get('precio', '0.00'),
+                    'precio_oferta': item.get('precio_oferta'),
+                    'is_active': item.get('is_active', True),
+                    'is_featured': item.get('is_featured', False),
+                    'marca': item.get('marca'),
+                    'tipo_mascota': item.get('tipo_mascota', 'otros'),
+                    'categoria': categoria
+                }
+                stock = {'stock': item.get('stock', 0)}
+                # Sin --overwrite-stock, el stock de un producto existente no se toca: reflejaría ventas ya hechas.
                 producto, created = Producto.objects.update_or_create(
                     sku=sku,
-                    defaults={
-                        'nombre': item.get('nombre'),
-                        'slug': item.get('slug') or slugify(item.get('nombre')),
-                        'descripcion_corta': item.get('descripcion_corta', ''),
-                        'descripcion_larga': item.get('descripcion_larga', ''),
-                        'precio': item.get('precio', '0.00'),
-                        'precio_oferta': item.get('precio_oferta'),
-                        'stock': item.get('stock', 0),
-                        'is_active': item.get('is_active', True),
-                        'is_featured': item.get('is_featured', False),
-                        'marca': item.get('marca'),
-                        'tipo_mascota': item.get('tipo_mascota', 'otros'),
-                        'categoria': categoria
-                    }
+                    defaults={**defaults, **stock} if self.overwrite_stock else defaults,
+                    create_defaults={**defaults, **stock},
                 )
 
             status = "Creado" if created else "Actualizado"

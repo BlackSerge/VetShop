@@ -76,3 +76,20 @@ class DuplicateProductError(ProductServiceError):
     def __init__(self, field: str, value: str):
         message = f"Ya existe un producto con {field}: {value}"
         super().__init__(message, code="DUPLICATE_PRODUCT")
+
+
+class StockConflictError(ProductServiceError):
+    """El stock cambió desde que se cargó el formulario (p. ej. una venta): no se pisa."""
+
+    def __init__(self):
+        super().__init__("El stock cambió mientras editabas el producto. Recarga y vuelve a intentarlo.", code="STOCK_CONFLICT")
+
+
+class StockBaseRequiredError(ProductServiceError):
+    """Cambiar el stock exige saber de qué valor se partía (`expected_stock`)."""
+
+    def __init__(self):
+        super().__init__(
+            "Para cambiar el stock hay que enviar también el valor cargado (expected_stock). Recarga el panel.",
+            code="STOCK_BASE_REQUIRED",
+        )
