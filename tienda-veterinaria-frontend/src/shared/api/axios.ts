@@ -27,6 +27,28 @@ const BASE_URL = getBaseUrl();
 const TOAST_ID_NETWORK = "network-error";
 const TOAST_ID_AUTH = "auth-error";
 
+// El backend rota el refresh y pone el anterior en la blacklist: un único refresco en vuelo para todas las
+// peticiones que caduquen a la vez (si no, la segunda usaría un refresh ya invalidado y cerraría la sesión).
+let refreshInFlight: Promise<string> | null = null;
+
+const refreshAccessToken = (refreshToken: string): Promise<string> => {
+  if (!refreshInFlight) {
+    refreshInFlight = axios
+      .post(`${BASE_URL}/cuentas/token/refresh/`, { refresh: refreshToken })
+      .then(({ data }) => {
+        localStorage.setItem('access_token', data.access);
+        if (data.refresh) {
+          localStorage.setItem('refresh_token', data.refresh);
+        }
+        return data.access as string;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+};
+
 const api = axios.create({
   baseURL: BASE_URL,
 });
@@ -138,12 +160,8 @@ api.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          const { data } = await axios.post(`${BASE_URL}/cuentas/token/refresh/`, {
-            refresh: refreshToken,
-          });
-
-          localStorage.setItem('access_token', data.access);
-          originalRequest.headers.Authorization = `Bearer ${data.access}`;
+          const access = await refreshAccessToken(refreshToken);
+          originalRequest.headers.Authorization = `Bearer ${access}`;
           return api(originalRequest);
 
         } catch (refreshError) {

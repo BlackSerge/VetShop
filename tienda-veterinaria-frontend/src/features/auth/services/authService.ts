@@ -13,6 +13,11 @@ const authService = {
     },
 
     logout: async (): Promise<void> => {
+        // El backend invalida el refresh: sin esto, un refresh robado seguiría sirviendo hasta caducar.
+        const refresh = localStorage.getItem('refresh_token');
+        if (refresh) {
+            await api.post('/cuentas/logout/', { refresh });
+        }
     },
 
     getProfile: async (): Promise<User> => {
