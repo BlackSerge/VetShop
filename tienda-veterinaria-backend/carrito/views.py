@@ -40,6 +40,14 @@ class CartView(APIView):
             session_key=request.headers.get(CART_SESSION_KEY_HEADER),
         )
 
+    def _get_or_create_cart(self, request):
+        cart = self._get_cart_from_request(request)
+        if cart:
+            return cart
+        if request.user.is_authenticated:
+            return CartService.create_or_get_user_cart(request.user.id)
+        return CartService.create_anonymous_cart()
+
     def _set_cart_session_header(self, response, cart_session_key):
        
         if cart_session_key:
@@ -49,14 +57,9 @@ class CartView(APIView):
     def get(self, request, *args, **kwargs):
  
         try:
-            cart = self._get_cart_from_request(request)
-
-            if not cart:
-               
-                cart = CartService.create_anonymous_cart()
-                response_status = status.HTTP_201_CREATED
-            else:
-                response_status = status.HTTP_200_OK
+            existing = self._get_cart_from_request(request)
+            cart = existing or self._get_or_create_cart(request)
+            response_status = status.HTTP_200_OK if existing else status.HTTP_201_CREATED
 
             serializer = CartSerializer(cart, context={"request": request})
             response = Response(serializer.data, status=response_status)
@@ -92,11 +95,8 @@ class CartView(APIView):
                 )
 
        
-            cart = self._get_cart_from_request(request)
-            if not cart:
-                cart = CartService.create_anonymous_cart()
+            cart = self._get_or_create_cart(request)
 
-            
             CartService.add_product_to_cart(cart.id, product_id, quantity)
 
             cart.refresh_from_db()

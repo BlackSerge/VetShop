@@ -74,7 +74,7 @@ Orden previsto: P1–P6. El barrido de A-03 queda aplazado (no hay presupuesto d
 | P1 | IP registrada desde `X-Forwarded-For` sin criterio de proxies | Corregido (mismo criterio que los límites de peticiones) |
 | P2 | `except Exception` sin rastro, `LOGGING = {}` | Corregido en login y restablecimiento (el pago ya registraba); el resto del refactor de logging queda en la Fase 7 |
 | P3 | El restablecimiento de contraseña revela qué cuentas existen | Corregido (respuesta genérica; el tiempo de respuesta aún puede diferir) |
-| P4 | Usuario autenticado sin carrito recibe un carrito anónimo | Abierto |
+| P4 | Usuario autenticado sin carrito recibe un carrito anónimo | Corregido |
 | P5 | Imágenes del admin sin validación de tipo y tamaño | Abierto |
 | P6 | Usuarios creados por la API admin con contraseña `''` | Abierto |
 | P7 | Error de Stripe devuelto con 403 | Corregido en pagos (`c6129f4`) |
