@@ -60,3 +60,8 @@ def test_hsts_duration_can_be_raised_from_the_environment():
 def test_an_invalid_hsts_duration_stops_the_start_instead_of_being_ignored():
     with pytest.raises(AssertionError, match="ValueError"):
         load_prod("SECURE_HSTS_SECONDS", HSTS_SECONDS="un-año")
+
+
+def test_trusted_proxy_count_defaults_to_zero_and_comes_from_the_environment():
+    assert load_prod("REST_FRAMEWORK")[0]["NUM_PROXIES"] == 0
+    assert load_prod("REST_FRAMEWORK", TRUSTED_PROXY_COUNT="1")[0]["NUM_PROXIES"] == 1

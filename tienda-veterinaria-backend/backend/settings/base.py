@@ -72,13 +72,34 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 12,
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
-        'rest_framework.throttling.UserRateThrottle'
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
     ],
-    #'DEFAULT_THROTTLE_RATES': {
-       # 'anon': '100/day',
-       # 'user': '1000/day',
-       # 'burst': '60/min',
-    #},
+    # Protección básica contra abuso (no contra ataques distribuidos). Los throttles de DRF no son atómicos:
+    # bajo concurrencia pueden pasar algunas peticiones de más.
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '300/hour',
+        'user': '1000/hour',
+        'login': '5/min',
+        'register': '10/hour',
+        'password_reset': '5/hour',
+        'password_reset_confirm': '10/hour',
+        'refresh': '30/min',
+        'password_change': '10/hour',
+    },
+    # Proxies de confianza delante de Django: 0 usa la IP de la conexión. Detrás de Render hay que verificar la
+    # cabecera X-Forwarded-For y fijar TRUSTED_PROXY_COUNT; si no, todos los clientes comparten la IP del proxy.
+    'NUM_PROXIES': int(os.getenv('TRUSTED_PROXY_COUNT', '0')),
+}
+
+# Caché compartida entre workers y reinicios (contadores de los límites de peticiones); la tabla la crea la
+# migración operaciones/0002. Al llenarse elimina 1/CULL_FREQUENCY de las entradas más antiguas.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'vetshop_cache',
+        'OPTIONS': {'MAX_ENTRIES': 50000, 'CULL_FREQUENCY': 10},
+    }
 }
 
 SIMPLE_JWT = {

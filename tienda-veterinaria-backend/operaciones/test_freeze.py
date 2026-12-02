@@ -422,7 +422,7 @@ def test_status_for_staff(admin_client):
     assert data["freeze"]["state"] == State.DRAINING and data["freeze"]["row_present"] is True
     assert data["advisory_lock"]["supported"] is False  # SQLite
     assert data["external_payment_calls"]["open"] == 1
-    assert data["migrations"]["operaciones"] == "0001_initial"
+    assert data["migrations"]["operaciones"] == "0002_cache_table"
     assert data["migrations"]["pedidos"] == "0005_payment_attempt_resolution_coherent"
 
 

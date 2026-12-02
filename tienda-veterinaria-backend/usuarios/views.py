@@ -4,7 +4,7 @@ from rest_framework import generics, status, filters
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.db import transaction
@@ -103,6 +103,7 @@ def _get_client_ip(request) -> str:
 class UserRegistrationView(generics.CreateAPIView):
     queryset = CustomUser.objects.all()
     permission_classes = (AllowAny,)
+    throttle_scope = "register"
     serializer_class = UserRegistrationSerializer
 
     def post(self, request, *args, **kwargs):
@@ -160,6 +161,7 @@ class UserRegistrationView(generics.CreateAPIView):
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
+    throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
         
@@ -253,6 +255,7 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
 class ChangePasswordView(APIView):
 
     permission_classes = (IsAuthenticated,)
+    throttle_scope = "password_change"
     serializer_class = PasswordChangeSerializer
 
     @extend_schema(
@@ -302,6 +305,7 @@ class ChangePasswordView(APIView):
 class RequestPasswordResetAPIView(APIView):
 
     permission_classes = (AllowAny,)
+    throttle_scope = "password_reset"
     serializer_class = PasswordResetRequestSerializer
 
     @extend_schema(
@@ -344,6 +348,7 @@ class RequestPasswordResetAPIView(APIView):
 class ConfirmPasswordResetAPIView(APIView):
 
     permission_classes = (AllowAny,)
+    throttle_scope = "password_reset_confirm"
     serializer_class = PasswordResetConfirmSerializer
 
     @extend_schema(
@@ -439,6 +444,10 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
             ip_address=_get_client_ip(request),
         )
         return super().destroy(request, *args, **kwargs)
+
+
+class ThrottledTokenRefreshView(TokenRefreshView):
+    throttle_scope = "refresh"
 
 
 class LogoutView(APIView):

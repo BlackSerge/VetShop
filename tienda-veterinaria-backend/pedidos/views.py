@@ -80,6 +80,7 @@ class CreatePaymentIntentView(APIView):
 class StripeWebhookView(APIView):
   
     permission_classes = [permissions.AllowAny]
+    throttle_classes = []  # Stripe reintenta: un 429 retrasaría o perdería eventos de cobro.
     
     @extend_schema(
         request=inline_serializer(
