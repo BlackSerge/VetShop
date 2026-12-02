@@ -1,0 +1,39 @@
+"""Configuración de producción: se carga en un subproceso porque `prod.py` modifica la configuración global."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CORS = "corsheaders.middleware.CorsMiddleware"
+SECURITY = "django.middleware.security.SecurityMiddleware"
+WHITENOISE = "whitenoise.middleware.WhiteNoiseMiddleware"
+COMMON = "django.middleware.common.CommonMiddleware"
+
+
+def load_prod_middleware():
+    env = {
+        **{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")},
+        "DJANGO_SETTINGS_MODULE": "backend.settings.prod",
+        "EMAIL_HOST_USER": "usuario@example.invalid",
+        "EMAIL_HOST_PASSWORD": "ficticia",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    code = "import json; from backend.settings import prod; print(json.dumps(prod.MIDDLEWARE))"
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def test_security_middleware_runs_before_the_static_files_and_common_middleware():
+    middleware = load_prod_middleware()
+    # SecurityMiddleware redirige a HTTPS y añade cabeceras: debe ver también las peticiones de estáticos.
+    assert middleware.index(SECURITY) < middleware.index(WHITENOISE) < middleware.index(COMMON)
+
+
+def test_cors_headers_wrap_every_response_generator():
+    middleware = load_prod_middleware()
+    assert middleware[0] == CORS
+    assert middleware.index(CORS) < middleware.index(SECURITY)

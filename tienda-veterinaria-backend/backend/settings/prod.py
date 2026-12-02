@@ -39,7 +39,8 @@ STORAGES = {
 }
 
 
-MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+# Tras SecurityMiddleware (redirección a HTTPS y cabeceras también para los estáticos) y tras CORS.
+MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
 # Compatibilidad: el comando collectstatic de django-cloudinary-storage lee
 # settings.STATICFILES_STORAGE (Django ya no lo define). Debe coincidir con STORAGES['staticfiles'].
 STATICFILES_STORAGE = STORAGES['staticfiles']['BACKEND']

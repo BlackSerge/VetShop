@@ -13,7 +13,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
 - **Pendiente:** el resto de defectos de la revisión de pagos (A-05, A-06 y el barrido de A-03), los hallazgos de autenticación,
-  permisos y configuración (V3–V12, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
+  permisos y configuración (V3–V10, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
   contención no está completa.
@@ -38,11 +38,11 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | A-08 | Código muerto y `discover_and_cancel` | Completada | ver `git log --grep=A-08` |
 | A-06 | Presupuesto de tiempo de la reconciliación | Diseño acordado, pendiente | — |
 | A-05 | Inventario atómico en todas las rutas | Diseño acordado, pendiente; frontend por decidir | — |
-| V11 | `user_id` inválido en el listado de pedidos | Completada | ver `git log --grep=V11` |
-| V3–V10, V12, P1–P8 | Permisos, límites, secretos, JWT, login, email, HSTS, permiso por defecto, middleware | Alcance acordado; diseño detallado pendiente | — |
+| V11, V12 | `user_id` inválido y orden del middleware | Completadas | ver `git log --grep=V11`, `--grep=V12` |
+| V3–V10, P1–P8 | Permisos, límites, secretos, JWT, login, email, HSTS, permiso por defecto | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: A-06 → A-05 → V3–V12. El barrido de A-03 se valorará junto con A-06.
+Orden previsto: A-06 → A-05 → V3–V10 (V9 y V10 primero: son cambios de configuración pequeños). El barrido de A-03 se valorará junto con A-06.
 
 ## 3. Hallazgos
 
@@ -61,7 +61,7 @@ Orden previsto: A-06 → A-05 → V3–V12. El barrido de A-03 se valorará junt
 | V9 | HSTS desactivado | Media | Abierto |
 | V10 | Permiso por defecto `AllowAny` | Media | Abierto |
 | V11 | 500 con un `user_id` no numérico | Baja | Corregido (400; el filtro `status` ya no ignora a `user_id`) |
-| V12 | WhiteNoise antes de `SecurityMiddleware` | Baja | Abierto |
+| V12 | WhiteNoise antes de `SecurityMiddleware` | Baja | Corregido (CORS → Security → WhiteNoise → Common) |
 
 | # | Debilidad | Estado |
 |---|---|---|
@@ -196,7 +196,7 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
   explícito en la importación y una prueba de arquitectura contra nuevas escrituras de stock (migración
   `productos/0007`). El cambio de frontend (`adminService.ts`, `AdminProductFormPage.tsx`) va en commit propio y
   está por decidir.
-- **V3–V12 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
+- **V3–V10 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
 Dependencias: A-06 y el barrido de A-03 tocan `payment_attempts` y `payment_recovery`; A-05 es independiente; V4 condiciona
 la revisión de A-06 y R-01; la Fase 9 depende de la 6 y del incidente.
@@ -241,7 +241,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 484 passed y 85 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+- Estado actual: SQLite 486 passed y 85 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
   `prod`; PostgreSQL 18: 85 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
