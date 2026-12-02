@@ -334,10 +334,15 @@ class RequestPasswordResetAPIView(APIView):
                 },
                 status=status.HTTP_200_OK,
             )
-        except Exception as e:
+        except Exception:
+            # Responder 500 solo cuando falla el envío revelaría qué cuentas existen: se registra y se responde igual.
+            logger.exception("Restablecimiento de contraseña: no se pudo procesar la solicitud")
             return Response(
-                {"detail": "Error al procesar solicitud"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                {
+                    "message": "Si el email existe en nuestro sistema, "
+                    "recibirás un enlace de restablecimiento"
+                },
+                status=status.HTTP_200_OK,
             )
 
 

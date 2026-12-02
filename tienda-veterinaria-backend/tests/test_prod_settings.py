@@ -101,3 +101,9 @@ def test_production_refuses_to_start_without_valid_secrets(variable, value):
 
 def test_production_starts_with_valid_secrets():
     assert load_prod("SECRET_KEY") == [VALID_SECRETS["SECRET_KEY"]]
+
+
+def test_the_applications_have_a_console_logger():
+    logging_config = load_prod("LOGGING")[0]
+    for name in ("usuarios", "pedidos.payments"):
+        assert logging_config["loggers"][name]["handlers"] == ["console"]

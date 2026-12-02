@@ -10,6 +10,7 @@ from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes, force_str
 from django.conf import settings
 from django.db import transaction
+from rest_framework.throttling import BaseThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.core.exceptions import ValidationError as DjangoValidationError
 
@@ -238,7 +239,6 @@ class UserService:
     @staticmethod
     def get_user_ip(request) -> str:
       
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            return x_forwarded_for.split(",")[0].strip()
-        return request.META.get("REMOTE_ADDR", "")
+        # Mismo criterio que los límites de peticiones (NUM_PROXIES): el primer valor de X-Forwarded-For lo controla
+        # el cliente y no es fiable.
+        return BaseThrottle().get_ident(request) or ""
