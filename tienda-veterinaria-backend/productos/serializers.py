@@ -163,7 +163,24 @@ class ProductoCreateUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El precio debe ser un valor positivo.")
         return value
 
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+ALLOWED_IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+ALLOWED_IMAGE_TYPES = ('image/jpeg', 'image/png', 'image/webp', 'image/gif')
+
+
 class ImagenProductoAdminSerializer(serializers.ModelSerializer):
+    def validate_imagen(self, value):
+        # Un texto (identificador o URL ya subida) no es un archivo: solo se valida lo que se sube ahora.
+        if not hasattr(value, 'size'):
+            return value
+        if not (value.name or '').lower().endswith(ALLOWED_IMAGE_EXTENSIONS):
+            raise serializers.ValidationError("Formato no permitido. Usa JPG, PNG, WebP o GIF.")
+        if getattr(value, 'content_type', None) not in ALLOWED_IMAGE_TYPES:
+            raise serializers.ValidationError("El archivo no es una imagen válida.")
+        if value.size > MAX_IMAGE_BYTES:
+            raise serializers.ValidationError("La imagen no puede superar los 5 MB.")
+        return value
+
     class Meta:
         model = ImagenProducto
         fields = ['id', 'producto', 'imagen', 'alt_text', 'is_feature', 'order']
