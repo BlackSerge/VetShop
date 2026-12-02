@@ -15,16 +15,28 @@ WHITENOISE = "whitenoise.middleware.WhiteNoiseMiddleware"
 COMMON = "django.middleware.common.CommonMiddleware"
 
 
+VALID_SECRETS = {
+    "SECRET_KEY": "clave-ficticia-solo-para-pruebas-0123456789-abcdefghijklmnopqrstuvwxyz",
+    "STRIPE_SECRET_KEY": "sk_test_ficticia_para_pruebas",
+    "STRIPE_WEBHOOK_SECRET": "whsec_ficticia_para_pruebas",
+}
+
+
 def load_prod(*names, **extra_env):
-    """Valores de `backend.settings.prod` tras cargarlo con variables de entorno ficticias."""
+    """Valores de `backend.settings.prod` tras cargarlo con variables de entorno ficticias (None quita una variable)."""
     env = {
         **{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")},
         "DJANGO_SETTINGS_MODULE": "backend.settings.prod",
         "EMAIL_HOST_USER": "usuario@example.invalid",
         "EMAIL_HOST_PASSWORD": "ficticia",
         "PYTHONDONTWRITEBYTECODE": "1",
-        **extra_env,
+        **VALID_SECRETS,
     }
+    for key, value in extra_env.items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
     code = f"import json; from backend.settings import prod; print(json.dumps([getattr(prod, n) for n in {list(names)!r}]))"
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
@@ -65,3 +77,27 @@ def test_an_invalid_hsts_duration_stops_the_start_instead_of_being_ignored():
 def test_trusted_proxy_count_defaults_to_zero_and_comes_from_the_environment():
     assert load_prod("REST_FRAMEWORK")[0]["NUM_PROXIES"] == 0
     assert load_prod("REST_FRAMEWORK", TRUSTED_PROXY_COUNT="1")[0]["NUM_PROXIES"] == 1
+
+
+@pytest.mark.parametrize(
+    "variable, value",
+    [
+        ("SECRET_KEY", None),
+        ("SECRET_KEY", ""),
+        ("SECRET_KEY", "django-insecure-dummy-key"),
+        ("SECRET_KEY", "demasiado-corta"),
+        ("STRIPE_SECRET_KEY", None),
+        ("STRIPE_SECRET_KEY", "sk_test_dummy"),
+        ("STRIPE_SECRET_KEY", "no-es-una-clave"),
+        ("STRIPE_WEBHOOK_SECRET", None),
+        ("STRIPE_WEBHOOK_SECRET", "whsec_dummy"),
+        ("STRIPE_WEBHOOK_SECRET", "no-es-un-secreto"),
+    ],
+)
+def test_production_refuses_to_start_without_valid_secrets(variable, value):
+    with pytest.raises(AssertionError, match=f"RuntimeError.*{variable}"):
+        load_prod("SECRET_KEY", **{variable: value})
+
+
+def test_production_starts_with_valid_secrets():
+    assert load_prod("SECRET_KEY") == [VALID_SECRETS["SECRET_KEY"]]

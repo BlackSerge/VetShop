@@ -37,7 +37,7 @@ cp .env.example .env
 
 | Variable | Obligatoria | Uso |
 |---|---|---|
-| `SECRET_KEY` | Sí | Clave de Django y firma de JWT (el código **no** lee `DJANGO_SECRET_KEY`) |
+| `SECRET_KEY` | Sí | Clave de Django y firma de JWT (el código **no** lee `DJANGO_SECRET_KEY`); mínimo 50 caracteres. Producción no arranca si falta, es la de ejemplo o no cumple el formato (tampoco con `STRIPE_SECRET_KEY` `sk_…` ni `STRIPE_WEBHOOK_SECRET` `whsec_…`) |
 | `DATABASE_URL` | Sí | PostgreSQL. En producción se exige SSL (Neon) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Sí | Imágenes de productos |
 | `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |

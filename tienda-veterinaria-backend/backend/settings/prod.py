@@ -70,3 +70,29 @@ if not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
         "Faltan EMAIL_HOST_USER y/o EMAIL_HOST_PASSWORD. Defínelas en las "
         "variables de entorno de Render (usa una contraseña de aplicación de Google)."
     )
+
+
+# --- Secretos: en produccion los valores de ejemplo de base.py no son validos ---
+# Sin esto, si falta SECRET_KEY (o se llama de otra forma, p. ej. DJANGO_SECRET_KEY) Django arrancaria con una clave
+# publicada en el repositorio y cualquiera podria forjar tokens JWT y de restablecimiento de contrasena; con claves de
+# Stripe de ejemplo los cobros y el webhook fallarian en silencio.
+def _require(name, value, *, valid, hint):
+    if not valid(value or ""):
+        raise RuntimeError(f"{name} no es valido en produccion ({hint}). Defínela en las variables de entorno de Render.")
+
+
+_require(
+    "SECRET_KEY", SECRET_KEY,
+    valid=lambda v: len(v) >= 50 and not v.startswith("django-insecure"),
+    hint="faltante, de ejemplo o de menos de 50 caracteres",
+)
+_require(
+    "STRIPE_SECRET_KEY", STRIPE_SECRET_KEY,
+    valid=lambda v: v.startswith("sk_") and v != "sk_test_dummy",
+    hint="debe empezar por sk_ y no ser la de ejemplo",
+)
+_require(
+    "STRIPE_WEBHOOK_SECRET", STRIPE_WEBHOOK_SECRET,
+    valid=lambda v: v.startswith("whsec_") and v != "whsec_dummy",
+    hint="debe empezar por whsec_ y no ser la de ejemplo",
+)
