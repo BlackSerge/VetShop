@@ -5,6 +5,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.http import HttpResponse
 from rest_framework import generics, status, permissions
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, inline_serializer 
@@ -133,14 +134,19 @@ class OrderListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         status_filter = self.request.query_params.get("status")
-        user_id = self.request.query_params.get("user_id")
+        user_id = self._user_id_filter()
 
-        if status_filter:
-            return selectors.get_all_orders(status=status_filter)
-        elif user_id:
-            return selectors.get_user_orders(int(user_id))
-        else:
-            return selectors.get_all_orders()
+        if user_id is not None:
+            return selectors.get_user_orders(user_id, status=status_filter)
+        return selectors.get_all_orders(status=status_filter)
+
+    def _user_id_filter(self):
+        raw = self.request.query_params.get("user_id")
+        if not raw:
+            return None
+        if not raw.isascii() or not raw.isdigit() or not 0 < int(raw) < 2**63:
+            raise ValidationError({"user_id": "Debe ser un identificador numérico válido."})
+        return int(raw)
 
 
 class MyOrderListAPIView(generics.ListAPIView):
