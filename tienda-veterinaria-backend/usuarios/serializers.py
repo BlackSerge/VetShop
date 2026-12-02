@@ -102,6 +102,13 @@ class AdminUserSerializer(serializers.ModelSerializer):
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'date_joined', 'is_vip')
         read_only_fields = ('date_joined',)
 
+    def create(self, validated_data):
+        # Sin contraseña no se puede iniciar sesión: la persona la establece con el restablecimiento.
+        user = CustomUser(**validated_data)
+        user.set_unusable_password()
+        user.save()
+        return user
+
     def validate_is_staff(self, value):
         request = self.context.get('request')
         current = self.instance.is_staff if self.instance is not None else False

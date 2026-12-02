@@ -58,3 +58,16 @@ def test_a_mail_failure_is_a_generic_200_and_is_logged(account, monkeypatch, cap
         response = APIClient().post(RESET, {"email": account.email}, format="json")
     assert response.status_code == 200 and "message" in response.json()
     assert any("SMTP caído" in (r.exc_text or "") for r in caplog.records)
+
+
+# -- P6: cuentas creadas desde la API de administración ----------------------------------------------
+
+
+def test_accounts_created_by_an_administrator_have_an_unusable_password():
+    admin = CustomUser.objects.create_user(
+        username="admin_p6", email="admin_p6@example.invalid", password="Admin#Pass123", is_staff=True, is_superuser=True
+    )
+    body = {"username": "creada", "email": "creada@example.invalid"}
+    assert api_client(admin).post("/api/cuentas/admin/users/", body, format="json").status_code == 201
+    created = CustomUser.objects.get(username="creada")
+    assert not created.has_usable_password() and created.password.startswith("!")
