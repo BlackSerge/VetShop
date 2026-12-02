@@ -13,11 +13,11 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
 - **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), los hallazgos de autenticación,
-  permisos y configuración (V3–V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
+  permisos y configuración (V4–V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
   contención no está completa.
-- **Riesgo global actual: alto** mientras el incidente no se cierre y V3–V5 sigan abiertos.
+- **Riesgo global actual: alto** mientras el incidente no se cierre y V4–V5 sigan abiertos.
 
 ## 2. Estado de las tareas
 
@@ -40,10 +40,11 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | A-05 | Escrituras de stock sin descuentos perdidos | Completada (backend y panel) | ver `git log --grep=A-05` |
 | V11, V12 | `user_id` inválido y orden del middleware | Completadas | ver `git log --grep=V11`, `--grep=V12` |
 | V9, V10 | HSTS progresivo y permiso por defecto `IsAuthenticated` | Completadas | ver `git log --grep=V9`, `--grep=V10` |
-| V3–V8, P1–P8 | Permisos de cuentas, límites, secretos, JWT, login, email | Alcance acordado; diseño detallado pendiente | — |
+| V3 | Solo un superusuario gestiona cuentas privilegiadas | Completada | ver `git log --grep=V3` |
+| V4–V8, P1–P8 | Límites, secretos, JWT, login, email | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: V3–V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
+Orden previsto: V4 y V6 (más delicadas) → V5, V7, V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
 
 ## 3. Hallazgos
 
@@ -53,7 +54,7 @@ Orden previsto: V3–V8 y P1–P8. El barrido de A-03 queda aplazado (no hay pre
 |---|---|---|---|
 | V1 | IDOR: PaymentIntent con el carrito de otro usuario | Alta | **Corregido** (`c6129f4`) |
 | V2 | Lo pagado no se compara con el pedido | Alta | **Corregido** (`c6129f4`) |
-| V3 | Escalada staff → superusuario (`UserAdminRetrieveUpdateDestroyAPIView`, `IsAdminUser`) | Media/Alta | Abierto |
+| V3 | Escalada staff → superusuario (`UserAdminRetrieveUpdateDestroyAPIView`, `IsAdminUser`) | Media/Alta | Corregido (staff gestiona solo clientes; `is_staff` solo lo cambia un superusuario) |
 | V4 | Sin límites de peticiones (`DEFAULT_THROTTLE_RATES` comentado) | Alta | Abierto |
 | V5 | Secretos ficticios por defecto en producción (`SECRET_KEY`, Stripe) | Alta | Abierto |
 | V6 | Logout sin efecto: falta `token_blacklist` | Media | Abierto |
@@ -192,7 +193,7 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 - **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
   `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
   `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
-- **V3–V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
+- **V4–V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
 Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
 
@@ -219,7 +220,9 @@ aprobada.
 
 ## 7. Riesgos residuales vigentes
 
-- Incidente de GitHub con la contención incompleta; V3, V4 y V5 abiertos.
+- Incidente de GitHub con la contención incompleta; V4 y V5 abiertos.
+- La regla de V3 cubre la API. En el admin de Django (`/admin/`) un staff solo gestiona usuarios si se le conceden
+  permisos de modelo explícitos; no concederlos a cuentas que no sean de superusuario.
 - Sin reserva de stock: un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED` y los
   reembolsos son manuales.
 - Sin scheduler: `CANCELLING` y `RECONCILING` avanzan solo con una petición del usuario o una acción del admin.
@@ -240,7 +243,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 526 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+- Estado actual: SQLite 543 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
   `prod`; PostgreSQL 18: 89 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un

@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from .models import CustomUser , UserActivityLog
 from django.contrib.auth.password_validation import validate_password 
 from .validators import validate_no_numeric_only
@@ -85,6 +86,13 @@ class AdminUserSerializer(serializers.ModelSerializer):
         model = CustomUser
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'date_joined', 'is_vip')
         read_only_fields = ('date_joined',)
+
+    def validate_is_staff(self, value):
+        request = self.context.get('request')
+        current = self.instance.is_staff if self.instance is not None else False
+        if value != current and not (request and request.user.is_superuser):
+            raise PermissionDenied("Solo un superusuario puede conceder o retirar el acceso de staff.")
+        return value
 
 class UserActivityLogSerializer(serializers.ModelSerializer):
     class Meta:

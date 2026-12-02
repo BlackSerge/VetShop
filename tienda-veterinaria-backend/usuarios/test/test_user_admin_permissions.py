@@ -1,0 +1,124 @@
+"""Gestión de cuentas desde la API de administración: solo un superusuario gestiona cuentas privilegiadas."""
+
+import pytest
+
+from pedidos.test_support import api_client
+from usuarios.models import CustomUser
+
+pytestmark = pytest.mark.django_db
+
+LIST = "/api/cuentas/admin/users/"
+
+
+def account(name, *, staff=False, superuser=False):
+    return CustomUser.objects.create_user(
+        username=name, email=f"{name}@example.invalid", password="Cuenta#Pass123", is_staff=staff, is_superuser=superuser
+    )
+
+
+@pytest.fixture
+def staff():
+    return account("staff_member", staff=True)
+
+
+@pytest.fixture
+def root():
+    return account("root_member", staff=True, superuser=True)
+
+
+@pytest.fixture
+def client_account():
+    return account("customer")
+
+
+def detail(user):
+    return f"{LIST}{user.pk}/"
+
+
+def snapshot(user):
+    user.refresh_from_db()
+    return (user.email, user.is_staff, user.is_superuser, user.is_active)
+
+
+# -- staff frente a cuentas privilegiadas ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target_kind", ["other_staff", "superuser"])
+@pytest.mark.parametrize(
+    "method, body",
+    [
+        ("patch", {"email": "robado@example.invalid"}),
+        ("patch", {"is_active": False}),
+        ("patch", {"is_staff": False}),
+        ("put", {"username": "x", "email": "robado@example.invalid", "is_staff": True, "is_active": True}),
+    ],
+)
+def test_staff_cannot_modify_privileged_accounts(staff, root, target_kind, method, body):
+    target = account("other_staff", staff=True) if target_kind == "other_staff" else root
+    before = snapshot(target)
+    response = getattr(api_client(staff), method)(detail(target), body, format="json")
+    assert response.status_code == 403
+    assert snapshot(target) == before
+
+
+@pytest.mark.parametrize("target_kind", ["other_staff", "superuser"])
+def test_staff_cannot_delete_privileged_accounts(staff, root, target_kind):
+    target = account("other_staff", staff=True) if target_kind == "other_staff" else root
+    assert api_client(staff).delete(detail(target)).status_code == 403
+    assert CustomUser.objects.filter(pk=target.pk).exists()
+
+
+def test_staff_cannot_modify_its_own_account_through_the_admin_api(staff):
+    assert api_client(staff).patch(detail(staff), {"is_active": False}, format="json").status_code == 403
+    assert snapshot(staff)[3] is True
+
+
+def test_staff_can_still_view_privileged_accounts(staff, root):
+    assert api_client(staff).get(detail(root)).status_code == 200
+
+
+# -- staff y el privilegio is_staff ------------------------------------------------------------------
+
+
+def test_staff_cannot_grant_staff_to_a_customer(staff, client_account):
+    response = api_client(staff).patch(detail(client_account), {"is_staff": True}, format="json")
+    assert response.status_code == 403
+    assert snapshot(client_account)[1] is False
+
+
+def test_staff_cannot_create_a_staff_account(staff):
+    body = {"username": "nuevo_staff", "email": "nuevo_staff@example.invalid", "is_staff": True}
+    assert api_client(staff).post(LIST, body, format="json").status_code == 403
+    assert not CustomUser.objects.filter(username="nuevo_staff").exists()
+
+
+# -- staff frente a clientes: sigue pudiendo gestionarlos -------------------------------------------
+
+
+def test_staff_manages_customers(staff, client_account):
+    client = api_client(staff)
+    assert client.patch(detail(client_account), {"email": "nuevo@example.invalid", "is_vip": True}, format="json").status_code == 200
+    assert client.patch(detail(client_account), {"is_staff": False}, format="json").status_code == 200  # sin cambio de privilegio
+    assert snapshot(client_account)[0] == "nuevo@example.invalid"
+    body = {"username": "cliente_nuevo", "email": "cliente_nuevo@example.invalid"}
+    assert client.post(LIST, body, format="json").status_code == 201
+    assert client.delete(detail(client_account)).status_code == 204
+
+
+# -- superusuario: gestiona todo -------------------------------------------------------------------
+
+
+def test_superuser_manages_privileged_accounts(root):
+    other = account("other_staff", staff=True)
+    client = api_client(root)
+    assert client.patch(detail(other), {"email": "staff2@example.invalid", "is_staff": False}, format="json").status_code == 200
+    assert snapshot(other)[:2] == ("staff2@example.invalid", False)
+    customer = account("promoted")
+    assert client.patch(detail(customer), {"is_staff": True}, format="json").status_code == 200
+    assert snapshot(customer)[1] is True
+    assert client.post(LIST, {"username": "s3", "email": "s3@example.invalid", "is_staff": True}, format="json").status_code == 201
+    assert client.delete(detail(other)).status_code == 204
+
+
+def test_customers_cannot_use_the_admin_api(client_account, root):
+    assert api_client(client_account).patch(detail(root), {"email": "x@example.invalid"}, format="json").status_code == 403

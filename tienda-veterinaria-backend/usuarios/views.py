@@ -23,6 +23,7 @@ from .serializers import (
     AdminUserSerializer,
     AdminUserDetailSerializer,
 )
+from .permissions import CanManageAccount
 from .services import UserService
 from .exceptions import (
     UserAlreadyExistsError,
@@ -418,7 +419,7 @@ class UserAdminListAPIView(generics.ListCreateAPIView):
 
 class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIView):
   
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAdminUser, CanManageAccount]
     lookup_field = "pk"
 
     def get_queryset(self):
