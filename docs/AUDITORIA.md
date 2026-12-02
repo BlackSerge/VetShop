@@ -13,7 +13,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
 - **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), los hallazgos de autenticación,
-  permisos y configuración (V7, V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
+  permisos y configuración (V8, P1–P8), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
   contención no está completa.
@@ -43,11 +43,11 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V3 | Solo un superusuario gestiona cuentas privilegiadas | Completada | ver `git log --grep=V3` |
 | V4 | Límites de peticiones con caché compartida | Completada; antes de desplegar hay que fijar `TRUSTED_PROXY_COUNT` (§6) | ver `git log --grep=V4` |
 | V6 | Refresh tokens invalidados al rotar y al cerrar sesión | Completada (backend y panel) | ver `git log --grep=V6` |
-| V5 | Secretos obligatorios en producción | Completada | ver `git log --grep=V5` |
-| V7, V8, P1–P8 | Login, email, IP, logging, restablecimiento, carrito, imágenes, cuentas | Alcance acordado; diseño detallado pendiente | — |
+| V5, V7 | Secretos obligatorios en producción y login/registro | Completadas | ver `git log --grep=V5`, `--grep=V7` |
+| V8, P1–P8 | Email, IP, logging, restablecimiento, carrito, imágenes, cuentas | Alcance acordado; diseño detallado pendiente | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Orden previsto: V7, V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
+Orden previsto: V8 y P1–P8. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
 
 ## 3. Hallazgos
 
@@ -61,7 +61,7 @@ Orden previsto: V7, V8 y P1–P8. El barrido de A-03 queda aplazado (no hay pres
 | V4 | Sin límites de peticiones (`DEFAULT_THROTTLE_RATES` comentado) | Alta | Corregido (límites por IP y por usuario; el webhook está exento) |
 | V5 | Secretos ficticios por defecto en producción (`SECRET_KEY`, Stripe) | Alta | Corregido (producción no arranca sin secretos válidos) |
 | V6 | Logout sin efecto: falta `token_blacklist` | Media | Corregido (blacklist activa; el logout invalida el refresh propio) |
-| V7 | Login defectuoso: doble autenticación, `LOGIN` duplicado, `print()` | Media | Abierto |
+| V7 | Login defectuoso: doble autenticación, `LOGIN` duplicado, `print()` | Media | Corregido (también `REGISTRATION` duplicado) |
 | V8 | Cambio de email sin pedir la contraseña | Media-baja | Abierto |
 | V9 | HSTS desactivado | Media | Corregido (empieza en 3600 s, sin `includeSubDomains` ni `preload`; `HSTS_SECONDS` lo sube) |
 | V10 | Permiso por defecto `AllowAny` | Media | Corregido (`IsAuthenticated`; una prueba fija la lista de rutas públicas) |
@@ -196,7 +196,7 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 - **Barrido de A-03 (aplazado):** cancelar también el `PENDING` inviable justo tras `remove_item_from_cart`,
   `clear_cart` y `update_cart_item` (transacción Cart → intentos y cancelación fuera de transacción con
   `on_commit`), sin tocar el merge del login. Hoy el caso se cierra cuando el usuario vuelve a pedir el pago.
-- **V7, V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
+- **V8 y P1–P8:** alcance en §3.1 y §5; antes de implementarlos, diseño detallado de cada uno.
 
 Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
 
@@ -257,7 +257,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 575 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+- Estado actual: SQLite 584 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
   `prod`; PostgreSQL 18: 89 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un

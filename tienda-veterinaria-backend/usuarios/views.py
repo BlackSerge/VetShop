@@ -1,10 +1,11 @@
 
+import logging
 from typing import Optional
 from rest_framework import generics, status, filters
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth import get_user_model
@@ -46,6 +47,8 @@ from carrito.serializers import CartSerializer
 from carrito.views import CART_SESSION_KEY_HEADER
 
 import uuid
+
+logger = logging.getLogger("usuarios")
 
 
 def _merge_anonymous_cart(request, user: CustomUser) -> Optional[dict]:
@@ -115,20 +118,13 @@ class UserRegistrationView(generics.CreateAPIView):
 
         try:
             user = UserService.register_user(
+                ip_address=_get_client_ip(request),
                 username=serializer.validated_data["username"],
                 email=serializer.validated_data["email"],
                 password=serializer.validated_data["password"],
                 password_confirm=serializer.validated_data["password2"],
                 first_name=serializer.validated_data.get("first_name", ""),
                 last_name=serializer.validated_data.get("last_name", ""),
-            )
-
-            ip_address = _get_client_ip(request)
-            UserService.log_activity(
-                user,
-                "REGISTRATION",
-                f"Registro desde IP: {ip_address}",
-                ip_address=ip_address,
             )
 
             tokens = UserService.generate_tokens(user)
@@ -167,36 +163,28 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
-        
-        response = super().post(request, *args, **kwargs)
+        # Una sola autenticación: la del serializer de SimpleJWT, que ya conoce al usuario.
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            raise InvalidToken(exc.args[0])
 
-        if response.status_code == status.HTTP_200_OK:
-            try:
-                username = request.data.get("username")
-                password = request.data.get("password")
-                user, _ = UserService.authenticate_user(username, password)
-                ip_address = _get_client_ip(request)
-                UserService.log_activity(
-                    user,
-                    "LOGIN",
-                    f"Login exitoso desde IP: {ip_address}",
-                    ip_address=ip_address,
-                )
-                merged_cart_data = _merge_anonymous_cart(request, user)
-                response.data["user"] = CustomUserSerializer(user).data
-                if merged_cart_data:
-                    response.data["cart"] = merged_cart_data
+        user = serializer.user
+        ip_address = _get_client_ip(request)
+        UserService.log_activity(user, "LOGIN", f"Login exitoso desde IP: {ip_address}", ip_address=ip_address)
 
-            except (InvalidCredentialsError, UserInactiveError) as e:
-                return Response(
-                    {"detail": e.message},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-            except Exception as e:
-                print(f"Error en lógica post-login: {e}")
-                pass  
-
-        return response
+        data = dict(serializer.validated_data)
+        data["user"] = CustomUserSerializer(user).data
+        try:
+            merged_cart_data = _merge_anonymous_cart(request, user)
+        except Exception:
+            # Un fallo al fusionar el carrito no debe impedir el acceso, pero no se puede perder en silencio.
+            logger.exception("Login de %s: no se pudo fusionar el carrito anónimo", user.pk)
+            merged_cart_data = None
+        if merged_cart_data:
+            data["cart"] = merged_cart_data
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class UserProfileView(generics.RetrieveUpdateDestroyAPIView):

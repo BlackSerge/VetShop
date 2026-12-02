@@ -49,6 +49,7 @@ class UserService:
         password_confirm: str,
         first_name: str = "",
         last_name: str = "",
+        ip_address: Optional[str] = None,
     ) -> "CustomUser":
       
         if password != password_confirm:
@@ -81,7 +82,7 @@ class UserService:
         )
 
       
-        UserService.log_activity(user, "REGISTRATION", f"Usuario registrado: {email}")
+        UserService.log_activity(user, "REGISTRATION", f"Usuario registrado: {email}", ip_address=ip_address)
 
         return user
 
