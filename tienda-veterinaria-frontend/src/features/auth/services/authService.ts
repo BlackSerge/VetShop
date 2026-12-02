@@ -25,7 +25,7 @@ const authService = {
         return response.data;
     },
 
-    updateProfile: async (userData: Partial<User>): Promise<User> => {
+    updateProfile: async (userData: Partial<User> & { current_password?: string }): Promise<User> => {
         const response = await api.patch('/cuentas/perfil/', userData);
         return response.data;
     },
@@ -50,8 +50,8 @@ const authService = {
         return response.data; 
     },
 
-    deleteAccount: async (): Promise<boolean> => {
-        await api.delete('/cuentas/perfil/'); 
+    deleteAccount: async (currentPassword: string): Promise<boolean> => {
+        await api.delete('/cuentas/perfil/', { data: { current_password: currentPassword } });
         return true;
     }
 };

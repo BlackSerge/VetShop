@@ -218,7 +218,8 @@ Tareas manuales del propietario (fuera del alcance del asistente):
 
 Paso final del frontend (junto con la revisión de la interfaz): sustituir el `node_modules` instalado en Windows por
 una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluidos el envío de `expected_stock`
-de A-05 y la gestión de tokens de V6 (refresco único, refresh rotado y logout), revisados a mano pero sin compilar.
+de A-05, la gestión de tokens de V6 (refresco único, refresh rotado y logout) y los campos de contraseña actual del
+perfil (V8 y P8), revisados a mano pero sin compilar.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y

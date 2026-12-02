@@ -8,9 +8,10 @@ interface ConfirmModalProps {
   onConfirm: () => void;
   message: string;
   title?: string;
+  children?: React.ReactNode;
 }
 
-export default function ConfirmModal({  isOpen, onClose, onConfirm, message, title = "Confirmar Acción" }: ConfirmModalProps) {
+export default function ConfirmModal({  isOpen, onClose, onConfirm, message, title = "Confirmar Acción", children }: ConfirmModalProps) {
   const theme = useThemeStore((state: any) => state.theme);
   const isDark = theme === 'dark';
 
@@ -58,6 +59,8 @@ export default function ConfirmModal({  isOpen, onClose, onConfirm, message, tit
             <p className={`text-base font-medium leading-relaxed mb-8 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
               {message}
             </p>
+
+            {children}
 
             <div className="flex flex-col sm:flex-row gap-3">
               <button 

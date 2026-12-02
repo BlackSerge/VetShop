@@ -32,6 +32,8 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -79,11 +81,16 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const updatedUser = await authService.updateProfile(profileData);
+      const emailChanged = profileData.email !== (user?.email || '');
+      const updatedUser = await authService.updateProfile(
+        emailChanged ? { ...profileData, current_password: currentPassword } : profileData
+      );
       updateProfileLocal(updatedUser);
+      setCurrentPassword('');
       toast.success('¡Perfil actualizado correctamente!');
     } catch (err) {
-      toast.error("Error al actualizar.");
+      const detail = err?.response?.data?.current_password;
+      toast.error(detail ? "Contraseña actual incorrecta." : "Error al actualizar.");
     } finally {
       setSaving(false);
     }
@@ -95,13 +102,13 @@ export default function ProfilePage() {
 
   const handleDeleteAccount = async () => {
       try {
-          await authService.deleteAccount(); 
+          await authService.deleteAccount(deletePassword);
           toast.success("Tu cuenta ha sido eliminada.");
           logout(); 
           navigate('/');
       } catch (err) {
-          toast.error("Error al eliminar cuenta.");
-          setIsDeleteModalOpen(false);
+          toast.error(err?.response?.data?.current_password ? "Contraseña actual incorrecta." : "Error al eliminar cuenta.");
+          setDeletePassword('');
       }
   };
 
@@ -244,6 +251,23 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
+                                {profileData.email !== (user.email || '') && (
+                                    <div className={`flex items-center gap-4 px-4 py-3 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
+                                        <Key className="w-5 h-5 text-gray-400" />
+                                        <div className="flex-1">
+                                            <label className={`text-xs font-bold uppercase tracking-wide mb-0.5 block ${labelColor}`}>Contraseña actual (necesaria para cambiar el email)</label>
+                                            <input
+                                                type="password"
+                                                value={currentPassword}
+                                                onChange={(e) => setCurrentPassword(e.target.value)}
+                                                required
+                                                autoComplete="current-password"
+                                                className={`w-full bg-transparent border-none outline-none text-base font-medium p-0 focus:ring-0 ${inputTextClass}`}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="flex flex-col sm:flex-row gap-4 pt-4">
                                     <button 
                                         type="submit" 
@@ -384,10 +408,19 @@ export default function ProfilePage() {
 
       <ConfirmModal 
         isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
+        onClose={() => { setIsDeleteModalOpen(false); setDeletePassword(''); }}
         onConfirm={handleDeleteAccount}
         message="¿Estás completamente seguro? Tu cuenta y historial de pedidos se perderán para siempre."
-      />
+      >
+        <input
+          type="password"
+          value={deletePassword}
+          onChange={(e) => setDeletePassword(e.target.value)}
+          placeholder="Tu contraseña actual"
+          autoComplete="current-password"
+          className={`w-full mb-6 px-4 py-3 rounded-2xl border-2 outline-none ${inputContainerClass} ${inputTextClass}`}
+        />
+      </ConfirmModal>
     </div>
   );
 }
