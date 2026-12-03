@@ -127,9 +127,22 @@ class UserService:
 
         user.set_password(new_password)
         user.save(update_fields=['password'])
+        UserService.revoke_sessions(user)
 
  
         UserService.log_activity(user, "PASSWORD_CHANGE", "Contraseña cambiada exitosamente")
+
+    @staticmethod
+    def revoke_sessions(user: CustomUser) -> None:
+        """Pone en la blacklist todos los refresh del usuario (incluidos los emitidos al rotar).
+
+        Tras cambiar o restablecer la contraseña, un refresh robado no debe seguir renovando la sesión. Los access
+        ya emitidos caducan solos (60 min).
+        """
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+        pending = OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True)
+        BlacklistedToken.objects.bulk_create([BlacklistedToken(token=token) for token in pending], ignore_conflicts=True)
 
     @staticmethod
     def request_password_reset(email: str) -> CustomUser:
@@ -188,6 +201,7 @@ class UserService:
 
         user.set_password(new_password)
         user.save(update_fields=['password'])
+        UserService.revoke_sessions(user)
 
         UserService.log_activity(user, "PASSWORD_RESET_CONFIRMED", "Contraseña restablecida exitosamente")
 
