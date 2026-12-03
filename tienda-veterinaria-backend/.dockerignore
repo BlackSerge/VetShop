@@ -6,6 +6,11 @@ env
 venv
 .env
 **/.env
+# Plantillas de variables y claves: no deben entrar en la imagen.
+.env.*
+**/.env.*
+**/*.pem
+**/*.key
 db.sqlite3
 .git
 .pytest_cache
