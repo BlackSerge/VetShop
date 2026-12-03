@@ -16,9 +16,9 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   en producción, login y perfil endurecidos y entradas validadas.
 - **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
-- **Incidente abierto:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia; la
-  contención no está completa.
-- **Riesgo global actual: alto** mientras el incidente no se cierre.
+- **Incidente:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia y el propietario
+  confirmó la rotación de secretos y la revisión de cuentas (2026-12-03); queda limpiar el repositorio remoto (Fase 9).
+- **Riesgo global actual: medio**, a la espera de la prueba local, de la de producción y de las Fases 4–9.
 
 ## 2. Estado de las tareas
 
@@ -105,7 +105,26 @@ consultivos de sesión de la congelación; **R-03** un `cartId` obsoleto en el f
 cambiar los parámetros de `create` entre despliegues daría `IdempotencyError` hasta 23 h; **R-06**
 `OrderItem.product` es `CASCADE` (preexistente).
 
-### 3.3. Otros hallazgos (Fases 0–2)
+### 3.3. Revisión de seguridad de la Fase 3 (2026-12-03)
+
+Auditoría estática de autenticación, permisos y configuración tras V1–V12 y P1–P8. Sin hallazgos críticos ni altos;
+confirma resueltos V3–V12, P1, P3–P6 y P8.
+
+| # | Hallazgo | Sev. | Estado |
+|---|---|---|---|
+| M1 | Cambiar o restablecer la contraseña no cerraba las sesiones; cada rotación renueva la caducidad del refresh | Media | Corregido: se ponen en la blacklist todos los refresh del usuario |
+| M2 | `?ordering=` del catálogo sin lista blanca: oráculo de datos de otros usuarios (`reviews__user__email`) y 500 con campos inválidos | Media | Corregido: lista blanca |
+| M3 | `/admin/` de Django sin límite de intentos | Media | Mitigado: ruta propia obligatoria en producción (`ADMIN_URL`) |
+| B1 | `username` editable desde el perfil y sin validadores del modelo en el registro | Baja | Corregido |
+| B2 | El perfil permitía probar la contraseña actual 1000 veces por hora | Baja | Corregido: comparte el límite del cambio de contraseña |
+| B3 | Frontend sin CSP ni cabeceras de seguridad | Baja | Pendiente: con el paso final del frontend (requiere probar Stripe) |
+| B4 | `FRONTEND_URL` no obligatoria en producción | Baja | Corregido: obligatoria y `https://` |
+| I1 | La confirmación del restablecimiento distingue uid inexistente de token inválido; el token dura 3 días | Info | Aceptado (los ids son secuenciales) |
+| I2 | Las ediciones de clientes por el staff no quedan en el registro de actividad | Info | Pendiente (Fase 7) |
+| I3 | Un login fallido disparaba un refresco y repetía el intento; con varias pestañas cada una refresca por su cuenta | Info | Corregido lo primero; lo segundo, aceptado |
+| I6 | `.env.*` (plantillas) entraba en la imagen Docker | Info | Corregido en `.dockerignore` (también `*.pem` y `*.key`) |
+
+### 3.4. Otros hallazgos (Fases 0–2)
 
 Corregidos: tests rotos y BD de test sin aislar, validadores de contraseña ausentes, webhook que devolvía 200
 aunque fallara el pedido, idempotencia débil e importe sin comparar.
@@ -146,14 +165,14 @@ DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
 | Copia local revisada y limpia | Confirmado |
 | Sin operaciones remotas de Git durante la auditoría | Confirmado |
 | Copia manual del proyecto hecha por el propietario | Sin verificar que se pueda restaurar |
-| Rotar la contraseña de Neon | Informado como hecho, sin verificar |
-| Variables de Render y Vercel configuradas | Informado como hecho, sin verificar |
-| Confirmar que Render usa `SECRET_KEY` (no `DJANGO_SECRET_KEY`) y que Vercel coincide con CORS | Pendiente |
-| Desactivar GitHub Actions y revisar el Security log de la cuenta | Pendiente |
-| Revocar tokens, claves SSH y apps OAuth; cambiar contraseña y 2FA de GitHub | Pendiente |
-| Rotar `SECRET_KEY`, Stripe (secreta y webhook), Cloudinary, contraseña de aplicación de Gmail y los secretos de los environments de GitHub | Pendiente |
-| Regenerar la CA y el certificado de mkcert | Pendiente |
-| Revisar Render y Vercel por variables, deployments o integraciones ajenos | Pendiente |
+| Rotar la contraseña de Neon | Confirmado por el propietario (2026-12-03) |
+| Variables de Render y Vercel configuradas con las claves nuevas | Confirmado por el propietario (2026-12-03) |
+| Confirmar que Render usa `SECRET_KEY` (no `DJANGO_SECRET_KEY`) y que Vercel coincide con CORS | Confirmado por el propietario (2026-12-03) |
+| Desactivar GitHub Actions y revisar el Security log de la cuenta | Confirmado por el propietario (2026-12-03) |
+| Revocar tokens, claves SSH y apps OAuth; cambiar contraseña y 2FA de GitHub | Confirmado por el propietario (2026-12-03) |
+| Rotar `SECRET_KEY`, Stripe (secreta y webhook), Cloudinary, contraseña de aplicación de Gmail y los secretos de los environments de GitHub | Confirmado por el propietario (2026-12-03) |
+| Regenerar la CA y el certificado de mkcert | Confirmado por el propietario (2026-12-03) |
+| Revisar Render y Vercel por variables, deployments o integraciones ajenos | Confirmado por el propietario (2026-12-03) |
 | Limpiar el repositorio remoto (ramas y workflows maliciosos, secretos del historial) | Pendiente (Fase 9) |
 
 ### 4.3. Restricciones
@@ -203,7 +222,6 @@ Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliacion
 
 Tareas manuales del propietario (fuera del alcance del asistente):
 
-- Contención del incidente (§4.2).
 - Comprobar en Neon antes de añadir `CHECK (stock >= 0)`: `SELECT count(*) FROM productos_producto WHERE stock < 0;` (debe dar 0).
 - Cancelar en Stripe los PaymentIntents del flujo anterior antes de desplegar la Etapa 1.
 - Prueba manual de la topología de proxies de Render y fijar `TRUSTED_PROXY_COUNT` **antes de desplegar V4**: añadir
@@ -219,7 +237,8 @@ Tareas manuales del propietario (fuera del alcance del asistente):
 Paso final del frontend (junto con la revisión de la interfaz): sustituir el `node_modules` instalado en Windows por
 una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluidos el envío de `expected_stock`
 de A-05, la gestión de tokens de V6 (refresco único, refresh rotado y logout) y los campos de contraseña actual del
-perfil (V8 y P8), revisados a mano pero sin compilar.
+perfil (V8 y P8), revisados a mano pero sin compilar. Añadir entonces las cabeceras de seguridad y la CSP en
+`vercel.json` (B3) y probarlas con el pago de Stripe.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
@@ -229,7 +248,8 @@ aprobada.
 
 ## 7. Riesgos residuales vigentes
 
-- Incidente de GitHub con la contención incompleta.
+- Incidente de GitHub: rotaciones y revisión de cuentas confirmadas; el historial público sigue conteniendo los secretos
+  antiguos (ya rotados) y el código malicioso hasta la limpieza del repositorio remoto (Fase 9).
 - Límites de peticiones (V4): protección básica por IP, no frente a ataques distribuidos; los throttles de DRF no
   son atómicos y bajo concurrencia dejan pasar alguna petición de más. **Con `TRUSTED_PROXY_COUNT = 0` detrás del proxy
   de Render todos los clientes comparten la IP del proxy y los límites serían globales** (5 inicios de sesión por minuto
@@ -259,7 +279,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 613 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
+- Estado actual: SQLite 640 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
   `prod`; PostgreSQL 18: 89 passed en 3 rondas.
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
