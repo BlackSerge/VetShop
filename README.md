@@ -44,7 +44,8 @@ El proyecto se está reconstruyendo a partir de una auditoría de seguridad comp
 
 ### ☁️ Infraestructura de datos y media
 - **Base de datos** en PostgreSQL cloud (**Neon/Render**).
-- **Media e imágenes** gestionadas en **Cloudinary**.
+- **Media e imágenes** gestionadas en **Cloudinary** en producción. En local no hace falta: el catálogo de ejemplo
+  incluye sus propias imágenes.
 
 ---
 
@@ -90,11 +91,18 @@ pnpm install
 pnpm dev
 ```
 
-### 4) Variables de entorno
+### 4) Datos de ejemplo
 
-Backend: copia `tienda-veterinaria-backend/.env.example` a `.env`. Frontend: crea `.env.local`. Las variables necesarias en local, Render y Vercel están en `tienda-veterinaria-backend/README.md` y `tienda-veterinaria-frontend/README.md`.
+```bash
+cd tienda-veterinaria-backend
+python manage.py migrate_products_from_json   # 12 productos con imágenes de ejemplo
+```
 
-### 5) Stripe local (webhooks + CLI)
+### 5) Variables de entorno
+
+Backend: copia `tienda-veterinaria-backend/.env.example` a `.env`. Frontend: crea `.env.local`. Las variables necesarias en local, Render y Vercel están en `tienda-veterinaria-backend/README.md` y `tienda-veterinaria-frontend/README.md`. Para montar todo el entorno local paso a paso (base de datos, imágenes, correo en consola, Stripe), sigue `tienda-veterinaria-backend/SETUP_DEVELOPMENT.md`.
+
+### 6) Stripe local (webhooks + CLI)
 
 ```bash
 stripe listen --forward-to localhost:8000/api/pedidos/webhook/

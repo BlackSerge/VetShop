@@ -39,10 +39,10 @@ cp .env.example .env
 |---|---|---|
 | `SECRET_KEY` | Sí | Clave de Django y firma de JWT (el código **no** lee `DJANGO_SECRET_KEY`); mínimo 50 caracteres. Producción no arranca si falta, es la de ejemplo o no cumple el formato (tampoco con `STRIPE_SECRET_KEY` `sk_…` ni `STRIPE_WEBHOOK_SECRET` `whsec_…`) |
 | `DATABASE_URL` | Sí | PostgreSQL. En producción se exige SSL (Neon) |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Sí | Imágenes de productos |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Sí en producción | Imágenes de productos. En local no hacen falta (el catálogo usa imágenes de ejemplo); solo la subida de imágenes desde el panel de administración las necesita |
 | `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |
 | `STRIPE_WEBHOOK_SECRET` | Sí | Verificación de la firma del webhook `/api/pedidos/webhook/` |
-| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca. En local no hacen falta: los correos se imprimen en la consola del servidor |
 | `FRONTEND_URL` | Sí en producción | Enlaces de recuperación de contraseña (por defecto `http://localhost:5173`); en producción debe empezar por `https://` o el servicio no arranca |
 | `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
@@ -54,7 +54,9 @@ cp .env.example .env
 
 `DEBUG` no se lee del entorno: es `True` en `backend/settings/dev.py` y `False` en `backend/settings/prod.py`.
 
-> Referencia: `.env.example` y `.env.template`.
+> Plantillas: `.env.example` (desarrollo local, la que copias a `.env`) y `.env.template` (referencia de las
+> variables de producción en Render). `.env` es tu copia local: está en `.gitignore` y nunca se sube.
+> Guía paso a paso del entorno local: [`SETUP_DEVELOPMENT.md`](SETUP_DEVELOPMENT.md).
 
 ## Instalación y ejecución local
 
@@ -77,13 +79,23 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-### (Opcional) Cargar datos iniciales de productos
+### (Opcional) Cargar datos de ejemplo
 
 ```bash
 python manage.py migrate_products_from_json
 ```
 
-En productos que ya existen no se toca el stock (reflejaría ventas ya hechas); `--overwrite-stock` lo sobrescribe.
+Carga 12 productos de ejemplo (5 destacados) desde `backend/data/products_db/productos_todos.json`. En desarrollo
+copia las imágenes de `backend/data/products_db/images/` a `media/seed/` y las enlaza a cada producto, de modo que el
+catálogo tiene fotos sin Cloudinary; con `DEBUG` desactivado no toca ninguna imagen. En productos que ya existen no se
+toca el stock (reflejaría ventas ya hechas; `--overwrite-stock` lo sobrescribe) ni las imágenes que ya tienen. Si el
+servidor no corre en `http://localhost:8000`, usa `--media-base-url`.
+
+### Correo en desarrollo
+
+`backend.settings.dev` no envía correos: `backend.dev_email.ReadableConsoleEmailBackend` los imprime en la consola
+del servidor con los enlaces completos (recuperación de contraseña, confirmación de pedido). Cómo probarlo, en
+[`SETUP_DEVELOPMENT.md`](SETUP_DEVELOPMENT.md#probar-el-correo-recuperar-contraseña).
 
 ### Levantar servidor
 

@@ -1,218 +1,132 @@
-"""
-SETUP_DEVELOPMENT.md
+# Desarrollo local del backend
 
-Guía para configurar el backend en desarrollo apuntando a Neon Database.
-"""
+Guía para ejecutar VetShop en tu máquina con una base de datos desechable. No necesitas cuentas en Neon, Render,
+Vercel ni Cloudinary: solo Stripe en modo test si quieres probar pagos.
 
-# SETUP DESARROLLO - BACKEND VET-SHOP
+## Qué usa cada entorno
 
-## 🚀 OPCIÓN 1: USAR NEON (Cloud - RECOMENDADO)
+| Parte | Local | Producción |
+|---|---|---|
+| Base de datos | PostgreSQL local (`DATABASE_URL`) | Neon |
+| Imágenes de productos | Archivos de ejemplo servidos por Django (`/media/seed/`) | Cloudinary |
+| Correo | Se imprime en la consola del servidor | SMTP (Gmail con contraseña de aplicación) |
+| Stripe | Claves `sk_test_…` y webhook con Stripe CLI | Claves del entorno de Render |
+| Ajustes | `backend.settings.dev` (`DEBUG=True`) | `backend.settings.prod` |
 
-### Paso 1: Configurar Variables de Ambiente
+Nunca apuntes `DATABASE_URL` a la base de producción: las migraciones y los tests escriben datos.
 
-Crea un archivo `.env` en la raíz del proyecto:
+## 1. Variables de entorno
+
+```bash
+cp .env.example .env
+```
+
+`.env` es tuyo: está en `.gitignore` y no se sube al repositorio. `.env.example` es la plantilla que se versiona
+y no contiene secretos. Variables mínimas en local:
 
 ```env
-# Database (Neon - Cloud)
-DATABASE_URL=postgresql://usuario:contraseña@ep-nombrehost.neon.tech/tienda_vet_db?sslmode=require
-
-# Stripe
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PUBLIC_KEY=pk_test_...
-
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=tu_cloud_name
-CLOUDINARY_API_KEY=tu_api_key
-CLOUDINARY_API_SECRET=tu_api_secret
-
-# Email (SMTP; Gmail por defecto, usar contraseña de aplicación)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=tu_cuenta@gmail.com
-EMAIL_HOST_PASSWORD=<REDACTED_contraseña_de_aplicacion>
-DEFAULT_FROM_EMAIL=VetShop <tu_cuenta@gmail.com>
-
-# Django (el código lee SECRET_KEY; DEBUG lo fija dev.py/prod.py, no el entorno)
-SECRET_KEY=<REDACTED_clave_larga_y_aleatoria>
+DATABASE_URL=postgresql://postgres:<contraseña-local>@localhost:5432/tienda_vet_db
+SECRET_KEY=<clave-larga-y-aleatoria-de-al-menos-50-caracteres>
 FRONTEND_URL=http://localhost:5173
+STRIPE_SECRET_KEY=sk_test_<tu-clave-de-prueba>
+STRIPE_WEBHOOK_SECRET=whsec_<lo-imprime-stripe-listen>
 ```
 
-### Paso 2: Instalar Dependencias
+- `FRONTEND_URL` debe coincidir con el puerto real del frontend: los enlaces de los correos se construyen con él.
+  Si Vite arranca en otro puerto (5174, por ejemplo), cámbialo.
+- Cloudinary y SMTP no hacen falta en local. Solo son obligatorios en producción (ver `README.md`).
+- La subida de imágenes desde el panel de administración sí necesita las tres variables `CLOUDINARY_*`; sin ellas
+  el resto de la aplicación funciona, pero esa subida falla.
+
+## 2. Base de datos
+
+Con PostgreSQL instalado, o con Docker:
 
 ```bash
+docker run -d --name vetshop-pg -e POSTGRES_PASSWORD=<contraseña-local> -e POSTGRES_DB=tienda_vet_db \
+  -p 127.0.0.1:5432:5432 postgres:18
+```
+
+## 3. Dependencias y migraciones
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-```
-
-`requirements-dev.txt` instala las dependencias de producción (`requirements.txt`) más las
-herramientas de test (pytest, pytest-django). Para ejecutar solo la aplicación basta
-`pip install -r requirements.txt`, que es lo que instala la imagen Docker de producción.
-
-### Paso 3: Ejecutar Migraciones
-
-```bash
 python manage.py migrate
-```
-
-### Paso 4: Crear Superusuario
-
-```bash
 python manage.py createsuperuser
-# Username: admin
-# Email: admin@test.com
-# Password: TuPassword123!
 ```
 
-### Paso 5: (OPCIONAL) Cargar Datos de Productos
+`requirements-dev.txt` añade pytest a las dependencias de `requirements.txt`.
 
-Si quieres cargar los productos desde los JSON locales:
+## 4. Datos de ejemplo
 
 ```bash
-# Mirar la lista de comandos disponibles
-python manage.py help
-
-# Si tienes un comando personalizado para cargar productos:
 python manage.py migrate_products_from_json
 ```
 
-### Paso 6: Ejecutar el Servidor
+Carga 12 productos en 5 categorías, 5 de ellos destacados (los del carrusel de la portada). En desarrollo copia
+las imágenes de ejemplo de `backend/data/products_db/images/` a `media/seed/` y las enlaza a cada producto, así
+que el catálogo tiene fotos sin depender de Cloudinary. Se puede repetir sin duplicar nada: no toca el stock de
+los productos que ya existen (`--overwrite-stock` lo sobrescribe) ni las imágenes que ya tienen. Si el servidor no
+corre en `http://localhost:8000`, indícalo con `--media-base-url`. Con `DEBUG` desactivado (producción) el comando
+no copia ni enlaza ninguna imagen.
+
+## 5. Servidor
 
 ```bash
 python manage.py runserver
-
-# Deberías ver:
-# Starting development server at http://127.0.0.1:8000/
 ```
 
----
+API en `http://127.0.0.1:8000/`, administración en `http://127.0.0.1:8000/admin/` y documentación de la API en
+`/api/docs/`. El frontend se arranca aparte (ver `tienda-veterinaria-frontend/README.md`).
 
-## 🐘 OPCIÓN 2: USAR PostgreSQL LOCAL (Si lo tienes instalado)
+## Probar el correo (recuperar contraseña)
 
-### Requisitos
-- PostgreSQL 12+ instalado
-- PostgreSQL corriendo (`pg_isready` debe responder que está OK)
+En local no se envía ningún correo real: `backend.settings.dev` usa un backend de consola que imprime el mensaje
+en la terminal donde corre `runserver` (con Docker, `docker logs <contenedor>`).
 
-### Paso 1: Crear Base de Datos
+1. Regístrate en el frontend con cualquier email (no tiene que existir).
+2. En «¿Olvidaste tu contraseña?» pide el restablecimiento para ese email.
+3. En la consola del servidor aparece el correo con un bloque `Enlaces:`. Copia la URL completa y ábrela en el
+   navegador para fijar la nueva contraseña.
+
+La respuesta de la API es siempre la misma exista o no el email (para no revelar qué cuentas existen): si no
+aparece ningún correo en la consola, el email no está registrado en esa base de datos. El correo de confirmación
+de pedido se imprime igual al confirmarse el pago; si quedó pendiente, se envía al ejecutar
+`python manage.py process_order_notifications`.
+
+Para probar el envío real por SMTP, usa un entorno propio con `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD`, nunca
+las credenciales de producción.
+
+## Probar pagos con Stripe
+
+1. Usa solo claves de prueba: `sk_test_…` en el backend y `pk_test_…` en el frontend (`VITE_STRIPE_PUBLIC_KEY`),
+   las dos de la misma cuenta de Stripe.
+2. Reenvía los eventos al backend con Stripe CLI:
+
+   ```bash
+   stripe listen --forward-to localhost:8000/api/pedidos/webhook/
+   ```
+
+   El comando imprime un `whsec_…`: ponlo en `STRIPE_WEBHOOK_SECRET` y reinicia el servidor.
+3. Paga con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
+
+## Tests
 
 ```bash
-# En PowerShell o CMD
-psql -U postgres
-
-# Dentro de psql:
-CREATE DATABASE tienda_vet_db;
-\q
+pytest -v
 ```
 
-### Paso 2: Configurar .env
+Usan SQLite en memoria y credenciales ficticias; no tocan tu base de datos. Más detalles en `README.md`.
 
-```env
-# Database (Local)
-DATABASE_URL=postgresql://postgres:<REDACTED>@localhost:5432/tienda_vet_db
+## Problemas frecuentes
 
-# ... rest de variables igual
-```
-
-### Paso 3: Migraciones + Datos
-
-```bash
-python manage.py migrate
-python manage.py migrate_products_from_json
-```
-
----
-
-## 📋 TROUBLESHOOTING
-
-### Error: "connection refused"
-```
-❌ PostgreSQL no está corriendo
-✅ Solución: Inicia esql desde Services (Windows) o `brew services start postgresql` (Mac)
-```
-
-### Error: "cannot import name 'schedule_migration'"
-```
-❌ startup.py no tiene la función
-✅ Solución: Ya está fijo en d:\...\productos\startup.py
-```
-
-### Error: "Cloudinary credentials not found"
-```
-❌ Variables de ambiente no configuradas
-✅ Solución: Verifica que CLOUDINARY_CLOUD_NAME esté en .env
-```
-
-### Error: "Stripe webhook signature invalid"
-```
-❌ STRIPE_WEBHOOK_SECRET incorrecto
-✅ Solución: Copia el valor correcto desde Stripe Dashboard
-```
-
----
-
-## 🌍 FLUJO RECOMMENDED (Para desarrollo)
-
-```
-┌─────────────────┐
-│   Desarrollo    │
-│   .env file     │
-│ DATABASE_URL    │ ←─ Neon Database (Same as production)
-│ (Neon)          │
-│   STRIPE keys   │
-│ CLOUDINARY keys │
-└────────┬────────┘
-         │
-    ✅ dev.py lee .env
-    ✅ Conecta a Neon
-    ✅ Usa Cloudinary
-    ✅ Usa Stripe test
-         │
-         ▼
-┌─────────────────────────────┐
-│  Backend running on 8000    │
-│  ✅ DB: Neon               │
-│  ✅ Files: Cloudinary      │
-│  ✅ Payments: Stripe (test)│
-└─────────────────────────────┘
-```
-
----
-
-## ✅ QUICK START
-
-**Opción rápida si tienes Neon configurado:**
-
-```bash
-# 1. Copy .env.example a .env
-copy .env.example .env
-
-# 2. Editar .env con tus credenciales Neon/Stripe/Cloudinary
-
-# 3. Instalar dependencias (producción + tests)
-pip install -r requirements-dev.txt
-
-# 4. Migraciones
-python manage.py migrate
-
-# 5. Crear admin
-python manage.py createsuperuser
-
-# 6. Run
-python manage.py runserver
-```
-
-**🎉 Backend ready en http://127.0.0.1:8000/**
-
----
-
-## 📞 REFERENCIA RÁPIDA
-
-| Tarea | Comando |
-|-------|---------|
-| Migrations | `python manage.py migrate` |
-| Crear superuser | `python manage.py createsuperuser` |
-| Admin panel | `http://127.0.0.1:8000/admin/` |
-| API docs | `http://127.0.0.1:8000/api/docs/` |
-| Tests | `pytest -v` (requiere `requirements-dev.txt`; en desarrollo, no en el contenedor de producción) |
-| Cargar productos | `python manage.py migrate_products_from_json` |
-
+| Síntoma | Causa y solución |
+|---|---|
+| `connection refused` al migrar | PostgreSQL no está en marcha o `DATABASE_URL` apunta a otro puerto. |
+| El navegador bloquea las peticiones (CORS) | El puerto del frontend no está en `CORS_ALLOWED_ORIGINS` de `backend/settings/dev.py` (5173, 5174, 5176 y 3000 lo están). |
+| El catálogo no muestra imágenes | Ejecuta `migrate_products_from_json` con el servidor en `http://localhost:8000`, o pasa `--media-base-url`. |
+| Los enlaces del correo apuntan a otro puerto | Ajusta `FRONTEND_URL` y reinicia el servidor. |
+| `Stripe webhook signature invalid` | `STRIPE_WEBHOOK_SECRET` no es el `whsec_…` que imprime `stripe listen` en esta sesión. |
+| Demasiados intentos al iniciar sesión o pedir un restablecimiento | Los límites de peticiones se aplican también en local; espera un minuto. |
