@@ -65,7 +65,9 @@ class ImagenProductoSerializer(serializers.ModelSerializer):
             url = str(instance.imagen)
             
             if url.startswith('https://') or url.startswith('http://'):
-                representation['imagen'] = url
+                # CloudinaryField separa la extensión al leer de la base de datos y str() no la devuelve.
+                extension = getattr(instance.imagen, 'format', None)
+                representation['imagen'] = f'{url}.{extension}' if extension else url
             else:
            
                 request = self.context.get('request')

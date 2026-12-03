@@ -3,6 +3,7 @@ from django.db import transaction
 from operaciones.exceptions import OperationsFrozenError
 from operaciones.freeze import State, assert_writes_allowed, read_state
 import json
+import shutil
 from pathlib import Path
 from django.utils.text import slugify
 from productos.models import Producto, Categoria, ImagenProducto
@@ -16,9 +17,14 @@ class Command(BaseCommand):
             '--overwrite-stock', action='store_true',
             help='Sobrescribe también el stock de los productos que ya existen (por defecto solo se fija al crearlos)',
         )
+        parser.add_argument(
+            '--media-base-url', default='http://localhost:8000',
+            help='URL desde la que se sirven los archivos de MEDIA_ROOT en local (por defecto http://localhost:8000)',
+        )
 
     def handle(self, *args, **options):
         self.overwrite_stock = options['overwrite_stock']
+        self.media_base_url = options['media_base_url'].rstrip('/')
         if read_state() != State.OFF:
             raise CommandError("Operaciones congeladas: no se importan productos (estado %s)" % read_state())
 
@@ -32,6 +38,8 @@ class Command(BaseCommand):
         if not json_files:
             self.stdout.write(self.style.ERROR('No se encontraron archivos JSON en data/products_db'))
             return
+
+        self.copy_seed_images(data_dir / 'images')
 
         todos_file = data_dir / 'productos_todos.json'
         files_to_process = [todos_file] if todos_file.exists() else json_files
@@ -59,6 +67,33 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f'Error procesando {json_file.name}: {e}'))
 
         self.stdout.write(self.style.SUCCESS('✅ Migración completada con éxito'))
+
+    # Las imágenes de ejemplo solo existen en desarrollo: se copian a MEDIA_ROOT y se enlazan por URL absoluta
+    # (ImagenProducto.imagen es un CloudinaryField, que en producción guarda el public_id de Cloudinary).
+    # Con DEBUG desactivado no se toca ninguna imagen, para no mezclar URLs locales con las de Cloudinary.
+    def copy_seed_images(self, images_dir):
+        if not settings.DEBUG or not images_dir.is_dir():
+            return
+        target = Path(settings.MEDIA_ROOT) / 'seed'
+        target.mkdir(parents=True, exist_ok=True)
+        for source in images_dir.iterdir():
+            if source.is_file():
+                shutil.copyfile(source, target / source.name)
+
+    def attach_images(self, producto, images):
+        if not settings.DEBUG or not images or producto.imagenes.exists():
+            return
+        for position, image in enumerate(images, start=1):
+            name = Path(image.get('imagen') or '').name
+            if not name:
+                continue
+            ImagenProducto.objects.create(
+                producto=producto,
+                imagen=f"{self.media_base_url}{settings.MEDIA_URL}seed/{name}",
+                alt_text=image.get('alt_text', ''),
+                is_feature=image.get('is_feature', False),
+                order=image.get('order', position),
+            )
 
     def process_product(self, item):
         try:
@@ -102,14 +137,10 @@ class Command(BaseCommand):
                     defaults={**defaults, **stock} if self.overwrite_stock else defaults,
                     create_defaults={**defaults, **stock},
                 )
+                self.attach_images(producto, item.get('imagenes'))
 
             status = "Creado" if created else "Actualizado"
             self.stdout.write(f'  - [{status}] Product: {producto.nombre} (SKU: {sku})')
-
-            if item.get('imagenes') and created:
-                for img_data in item.get('imagenes'):
-                  
-                    pass
 
         except OperationsFrozenError as e:
             raise CommandError(f"Operaciones congeladas durante la importación ({e.state}): importación detenida")
