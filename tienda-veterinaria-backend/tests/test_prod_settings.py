@@ -19,6 +19,8 @@ VALID_SECRETS = {
     "SECRET_KEY": "clave-ficticia-solo-para-pruebas-0123456789-abcdefghijklmnopqrstuvwxyz",
     "STRIPE_SECRET_KEY": "sk_test_ficticia_para_pruebas",
     "STRIPE_WEBHOOK_SECRET": "whsec_ficticia_para_pruebas",
+    "FRONTEND_URL": "https://vetshop.example",
+    "ADMIN_URL": "gestion-pruebas/",
 }
 
 
@@ -107,3 +109,19 @@ def test_the_applications_have_a_console_logger():
     logging_config = load_prod("LOGGING")[0]
     for name in ("usuarios", "pedidos.payments"):
         assert logging_config["loggers"][name]["handlers"] == ["console"]
+
+
+@pytest.mark.parametrize("value", [None, "http://vetshop.example", "localhost:5173"])
+def test_production_requires_an_https_frontend_url(value):
+    with pytest.raises(AssertionError, match="RuntimeError.*FRONTEND_URL"):
+        load_prod("FRONTEND_URL", FRONTEND_URL=value)
+
+
+@pytest.mark.parametrize("value", [None, "admin/", "/admin/", "panel"])
+def test_production_requires_a_non_default_admin_url(value):
+    with pytest.raises(AssertionError, match="RuntimeError.*ADMIN_URL"):
+        load_prod("ADMIN_URL", ADMIN_URL=value)
+
+
+def test_production_uses_the_configured_admin_url():
+    assert load_prod("ADMIN_URL", ADMIN_URL="gestion-7f3k/") == ["gestion-7f3k/"]

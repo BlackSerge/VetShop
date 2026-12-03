@@ -96,3 +96,13 @@ _require(
     valid=lambda v: v.startswith("whsec_") and v != "whsec_dummy",
     hint="debe empezar por whsec_ y no ser la de ejemplo",
 )
+_require(
+    "FRONTEND_URL", FRONTEND_URL,
+    valid=lambda v: v.startswith("https://"),
+    hint="debe empezar por https://; los enlaces de restablecimiento de contraseña la usan",
+)
+_require(
+    "ADMIN_URL", ADMIN_URL,
+    valid=lambda v: v.endswith("/") and not v.startswith("/") and v.strip("/") not in ("", "admin"),
+    hint="ruta propia terminada en /, distinta de admin/",
+)

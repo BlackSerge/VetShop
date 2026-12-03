@@ -195,6 +195,8 @@ STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', 'sk_test_dummy')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', 'whsec_dummy')
 
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+# Ruta del admin de Django. En producción es obligatoria y distinta de admin/ (evita los ataques automáticos).
+ADMIN_URL = os.getenv('ADMIN_URL', 'admin/')
 
 
 SPECTACULAR_SETTINGS = {

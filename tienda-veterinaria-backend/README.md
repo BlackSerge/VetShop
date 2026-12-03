@@ -43,11 +43,12 @@ cp .env.example .env
 | `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |
 | `STRIPE_WEBHOOK_SECRET` | Sí | Verificación de la firma del webhook `/api/pedidos/webhook/` |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca |
-| `FRONTEND_URL` | Sí en producción | Enlaces de recuperación de contraseña (por defecto `http://localhost:5173`) |
+| `FRONTEND_URL` | Sí en producción | Enlaces de recuperación de contraseña (por defecto `http://localhost:5173`); en producción debe empezar por `https://` o el servicio no arranca |
 | `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
 | `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |
 | `TRUSTED_PROXY_COUNT` | **Sí, antes de desplegar** | Proxies de confianza delante de Django para identificar al cliente en los límites de peticiones (0 por defecto: con 0 detrás de Render todos los clientes compartirían un único límite). Ver `docs/AUDITORIA.md` §6 |
+| `ADMIN_URL` | **Sí en producción** | Ruta del admin de Django terminada en `/` y distinta de `admin/` (p. ej. una ruta difícil de adivinar); en local, `admin/` |
 | `HSTS_SECONDS` | No | Duración de HSTS en segundos (3600 por defecto; subir, p. ej. a 31536000, cuando todo funcione bien por HTTPS) |
 | `STRIPE_PUBLIC_KEY` | No | Se lee pero el backend no la usa (la usa el frontend como `VITE_STRIPE_PUBLIC_KEY`) |
 

@@ -7,7 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from operaciones.views import OpsStatusView
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
     path('api/cuentas/', include('usuarios.urls', namespace='usuarios_api')),
     path('api/productos/', include('productos.urls', namespace='productos_api')),
     path('api/carrito/', include('carrito.urls', namespace='carrito_api')),
