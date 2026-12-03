@@ -154,7 +154,9 @@ api.interceptors.response.use(
     }
 
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Un 401 del propio login (credenciales incorrectas) no se arregla refrescando: solo gastaría intentos del límite.
+    const isLoginRequest = (originalRequest.url || '').includes('/cuentas/token/');
+    if (error.response?.status === 401 && !originalRequest._retry && !isLoginRequest) {
       originalRequest._retry = true;
       const refreshToken = localStorage.getItem('refresh_token');
 
