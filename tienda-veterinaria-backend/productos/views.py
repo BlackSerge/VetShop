@@ -97,6 +97,9 @@ class CategoriaAdminRetrieveUpdateDestroyAPIView(
 
 
 
+ALLOWED_ORDERING = {"nombre", "precio", "created_at", "stock", "effective_price"}
+
+
 class ProductoListAPIView(generics.ListAPIView):
     serializer_class = ProductoSerializer
     permission_classes = [permissions.AllowAny]
@@ -120,6 +123,9 @@ class ProductoListAPIView(generics.ListAPIView):
         pet_type = self.request.query_params.get("petType")
         search = self.request.query_params.get("search")
         order_by = self.request.query_params.get("ordering", "-created_at")
+        if order_by.lstrip("-") not in ALLOWED_ORDERING:
+            # Sin lista blanca, ?ordering=reviews__user__email permitía deducir datos de otros usuarios por el orden.
+            order_by = "-created_at"
 
         featured_bool = None
         if is_featured == "true":
