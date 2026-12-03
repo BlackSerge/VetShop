@@ -28,6 +28,7 @@ from .serializers import (
     AdminUserDetailSerializer,
 )
 from .permissions import CanManageAccount
+from .throttles import CurrentPasswordThrottle
 from .services import UserService
 from .exceptions import (
     UserAlreadyExistsError,
@@ -191,6 +192,9 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
 
     serializer_class = CustomUserSerializer
     permission_classes = (IsAuthenticated,)
+
+    def get_throttles(self):
+        return [*super().get_throttles(), CurrentPasswordThrottle()]
 
     def get_object(self) -> CustomUser:
         return self.request.user

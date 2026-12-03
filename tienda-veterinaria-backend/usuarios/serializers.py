@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from .models import CustomUser , UserActivityLog
@@ -16,7 +17,8 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'is_superuser', 'is_vip')
         read_only_fields = ('username', 'date_joined', 'email' ,'is_staff', 'is_superuser', 'is_vip')
 class UserRegistrationSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(validators=[validate_no_numeric_only])
+    # Declarado a mano: DRF no añade los validadores del modelo, así que se incluyen aquí (caracteres y longitud).
+    username = serializers.CharField(max_length=150, validators=[validate_no_numeric_only, UnicodeUsernameValidator()])
     first_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
     last_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password], style={'input_type': 'password'})
@@ -38,7 +40,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return user
     
 class UserProfileUpdateSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(validators=[validate_no_numeric_only])
+    # DRF ignora read_only_fields en los campos declarados: hay que marcarlo aquí.
+    username = serializers.CharField(read_only=True)
     first_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
     last_name = serializers.CharField(validators=[validate_no_numeric_only], required=False)
     # Con una sesión robada, cambiar el email y restablecer la contraseña daría la cuenta de forma permanente.
