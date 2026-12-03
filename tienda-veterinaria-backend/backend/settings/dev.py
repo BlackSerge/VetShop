@@ -26,10 +26,16 @@ STORAGES = {
 }
 
 
+# En desarrollo los correos (restablecimiento de contraseña, confirmación de pedido) se escriben en la consola del
+# servidor en lugar de enviarse por SMTP.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
     "http://localhost:5176",
     "http://127.0.0.1:5176",
     "http://localhost:3000",
