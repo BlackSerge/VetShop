@@ -86,10 +86,8 @@ python manage.py runserver
 
 ```bash
 cd ../tienda-veterinaria-frontend
-npm install
-# o
-yarn install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 ### 4) Variables de entorno

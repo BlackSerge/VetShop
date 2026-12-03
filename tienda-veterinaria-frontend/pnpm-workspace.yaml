@@ -1,0 +1,5 @@
+# Los binarios nativos de esbuild y @tailwindcss/oxide llegan en paquetes opcionales por plataforma;
+# sus scripts de instalación no hacen falta y quedan bloqueados de forma explícita.
+allowBuilds:
+  esbuild: false
+  '@tailwindcss/oxide': false

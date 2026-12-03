@@ -18,7 +18,7 @@ Aplicación frontend de la tienda veterinaria construida con **React + Vite + Ty
 ## Instalación
 
 ```bash
-npm ci   # instala exactamente lo fijado en package-lock.json (Node 20+)
+pnpm install --frozen-lockfile   # instala exactamente lo fijado en pnpm-lock.yaml (Node 20+)
 ```
 
 Si `node_modules` se copió desde otro sistema operativo (p. ej. Windows), reinstálalo: contiene
@@ -46,12 +46,12 @@ rutas a `index.html`), así que la variable es obligatoria allí.
 ## Scripts principales
 
 ```bash
-npm run dev       # entorno desarrollo
-npm run build     # build producción
-npm run preview   # previsualizar build
-npm run lint      # linting
-npm run test      # tests interactivos
-npm run coverage  # tests con cobertura
+pnpm dev       # entorno desarrollo
+pnpm build     # build producción
+pnpm preview   # previsualizar build
+pnpm lint      # linting
+pnpm test      # tests interactivos
+pnpm coverage  # tests con cobertura
 ```
 
 ## Estructura base
@@ -81,7 +81,7 @@ src/
 ## Build
 
 ```bash
-npm run build
+pnpm build
 ```
 
 Los artefactos se generan en `dist/`.
