@@ -51,9 +51,12 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V8, P8 | Contraseña actual para cambiar el email y borrar la cuenta | Completadas | ver `git log --grep=V8`, `--grep=P8` |
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
 | Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
+| B3 | Cabeceras de seguridad y CSP en `vercel.json` | En diseño | — |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
-Fase 3 completa a falta de la revisión del propietario. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
+**Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
+queda aplazado (no hay presupuesto de tiempo que lo justifique) y B3 (cabeceras de seguridad y CSP) pasa a ser la
+siguiente tarea.
 
 ## 3. Hallazgos
 
