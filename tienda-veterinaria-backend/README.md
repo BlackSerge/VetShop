@@ -27,11 +27,14 @@ templates/               # Plantillas de correo/HTML
 
 ## Variables de entorno
 
-1. Copia una plantilla:
+1. Copia la plantilla de desarrollo:
 
 ```bash
 cp .env.example .env
 ```
+
+   Para desplegar, `.env.production.example` lista todas las variables de Render con `<placeholders>`: pégala en
+   Render (Environment > Add from .env) y sustituye cada valor en el panel. No guardes valores reales en el archivo.
 
 2. Variables que lee el código (desarrollo local y Render):
 
@@ -54,8 +57,8 @@ cp .env.example .env
 
 `DEBUG` no se lee del entorno: es `True` en `backend/settings/dev.py` y `False` en `backend/settings/prod.py`.
 
-> Plantillas: `.env.example` (desarrollo local, la que copias a `.env`) y `.env.template` (referencia de las
-> variables de producción en Render). `.env` es tu copia local: está en `.gitignore` y nunca se sube.
+> Plantillas versionadas: `.env.example` (desarrollo local, la que copias a `.env`) y `.env.production.example`
+> (variables de producción en Render). `.env` y cualquier otro `.env*` real están en `.gitignore`. `.env` es tu copia local: está en `.gitignore` y nunca se sube.
 > Guía paso a paso del entorno local: [`SETUP_DEVELOPMENT.md`](SETUP_DEVELOPMENT.md).
 
 ## Instalación y ejecución local

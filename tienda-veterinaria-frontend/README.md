@@ -26,7 +26,13 @@ binarios nativos (esbuild, rollup) específicos de cada plataforma.
 
 ## Configuración de entorno
 
-Variables que usa el código (en local, en `.env.local`; en producción, en Vercel):
+Variables que usa el código. En local, copia la plantilla de desarrollo; en producción, pega en Vercel el contenido de
+`.env.production.example` y sustituye cada valor allí (Settings > Environment Variables; Vite las incorpora al
+compilar, así que hay que volver a desplegar tras cambiarlas):
+
+```bash
+cp .env.example .env.local   # .env.local no se sube al repositorio
+```
 
 | Variable | Obligatoria | Uso |
 |---|---|---|

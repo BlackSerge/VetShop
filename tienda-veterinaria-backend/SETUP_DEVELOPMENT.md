@@ -21,19 +21,21 @@ Nunca apuntes `DATABASE_URL` a la base de producción: las migraciones y los tes
 cp .env.example .env
 ```
 
-`.env` es tuyo: está en `.gitignore` y no se sube al repositorio. `.env.example` es la plantilla que se versiona
-y no contiene secretos. Variables mínimas en local:
+`.env` es tuyo: está en `.gitignore` y no se sube al repositorio. `.env.example` es la plantilla de desarrollo que
+se versiona y no contiene secretos; `.env.production.example` es la de producción (ver más abajo). Variables que
+hacen falta en local:
 
 ```env
 DATABASE_URL=postgresql://postgres:<contraseña-local>@localhost:5432/tienda_vet_db
-SECRET_KEY=<clave-larga-y-aleatoria-de-al-menos-50-caracteres>
-FRONTEND_URL=http://localhost:5173
 STRIPE_SECRET_KEY=sk_test_<tu-clave-de-prueba>
 STRIPE_WEBHOOK_SECRET=whsec_<lo-imprime-stripe-listen>
 ```
 
-- `FRONTEND_URL` debe coincidir con el puerto real del frontend: los enlaces de los correos se construyen con él.
-  Si Vite arranca en otro puerto (5174, por ejemplo), cámbialo.
+- `DATABASE_URL` es la única imprescindible para arrancar. Las de Stripe solo hacen falta para probar pagos.
+- `SECRET_KEY` no hace falta: en desarrollo hay una clave de relleno (producción se niega a arrancar con ella).
+- `FRONTEND_URL` vale `http://localhost:5173` por defecto. Si Vite arranca en otro puerto (5174, por ejemplo),
+  añádela con ese puerto: los enlaces de los correos se construyen con ella.
+- La clave publicable `pk_test_…` va en el frontend (`tienda-veterinaria-frontend/.env.local`), no aquí.
 - Cloudinary y SMTP no hacen falta en local. Solo son obligatorios en producción (ver `README.md`).
 - La subida de imágenes desde el panel de administración sí necesita las tres variables `CLOUDINARY_*`; sin ellas
   el resto de la aplicación funciona, pero esa subida falla.
@@ -111,6 +113,13 @@ las credenciales de producción.
 
    El comando imprime un `whsec_…`: ponlo en `STRIPE_WEBHOOK_SECRET` y reinicia el servidor.
 3. Paga con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
+
+## Producción
+
+Las plantillas `.env.production.example` del backend (Render) y del frontend (Vercel) listan todas las variables
+con `<placeholders>`. Pega su contenido en el panel de cada servicio (Render: Environment > Add from .env; Vercel:
+Settings > Environment Variables, pegando el bloque en el primer campo) y sustituye cada valor allí. No rellenes
+los archivos del repositorio con valores reales. Render define `RENDER_EXTERNAL_HOSTNAME` y `PORT`: no las pegues.
 
 ## Tests
 

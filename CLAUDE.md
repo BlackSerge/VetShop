@@ -45,9 +45,12 @@ rotarlo.
 - PostgreSQL (concurrencia): `-m postgres --ds=backend.settings.pg_concurrency`, `VETSHOP_ALLOW_PG_CONCURRENCY_TESTS=1`,
   host local de la lista cerrada y base `vetshop_concurrency*`, en un PostgreSQL desechable dentro de una red
   Docker `--internal`. SQLite no prueba `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`.
-- Al ejecutar código en contenedores, enmascarar el `.env` real con un archivo vacío (`base.py` hace
-  `load_dotenv()`). Limpiar contenedores y redes de prueba (el disco está al ~94 %). No usar `rm -rf` con rutas en
-  variables.
+- El `.env` del backend contiene solo valores locales: `DATABASE_URL` del PostgreSQL local y claves de Stripe
+  `sk_test_…`. Los secretos de producción (Neon, `sk_live_`, Cloudinary, SMTP) viven solo en los paneles de Render y
+  Vercel, nunca en un `.env`. `base.py` hace `load_dotenv()`, así que antes de ejecutar código en un contenedor con
+  ese `.env` hay que comprobar que el host de `DATABASE_URL` es local (se comprueba solo el host, sin mostrar el
+  valor); si no lo es, se enmascara con un archivo vacío. Las pruebas de pytest no lo usan (`backend.settings.test`).
+  Limpiar contenedores y redes de prueba (el disco está al ~94 %). No usar `rm -rf` con rutas en variables.
 - **Sin descargas** (la conexión es de datos móviles): usar solo las imágenes locales fijas `python:3.12-slim`
   (con el volumen `vetshop-venv312dev`) y `postgres:18`, siempre con `docker run --pull never`; no borrarlas. Nunca
   `docker pull`, `pip install` ni `npm install` desde la red sin autorización.

@@ -71,4 +71,4 @@ venv*/
 # Env files adicionales
 .env.*
 !.env.example
-!.env.template
+!.env.production.example

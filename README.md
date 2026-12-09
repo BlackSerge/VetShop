@@ -100,7 +100,7 @@ python manage.py migrate_products_from_json   # 12 productos con imágenes de ej
 
 ### 5) Variables de entorno
 
-Backend: copia `tienda-veterinaria-backend/.env.example` a `.env`. Frontend: crea `.env.local`. Las variables necesarias en local, Render y Vercel están en `tienda-veterinaria-backend/README.md` y `tienda-veterinaria-frontend/README.md`. Para montar todo el entorno local paso a paso (base de datos, imágenes, correo en consola, Stripe), sigue `tienda-veterinaria-backend/SETUP_DEVELOPMENT.md`.
+Backend: copia `tienda-veterinaria-backend/.env.example` a `.env`. Frontend: copia `tienda-veterinaria-frontend/.env.example` a `.env.local`. Cada proyecto tiene además un `.env.production.example` con las variables de Render y Vercel para pegar en sus paneles. Las variables necesarias en local, Render y Vercel están en `tienda-veterinaria-backend/README.md` y `tienda-veterinaria-frontend/README.md`. Para montar todo el entorno local paso a paso (base de datos, imágenes, correo en consola, Stripe), sigue `tienda-veterinaria-backend/SETUP_DEVELOPMENT.md`.
 
 ### 6) Stripe local (webhooks + CLI)
 
