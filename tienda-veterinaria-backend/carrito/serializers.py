@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Cart, CartItem
-from productos.models import Producto 
+from productos.models import Producto
+from productos.serializers import image_url
 
 class CartItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.nombre', read_only=True)
@@ -20,7 +21,7 @@ class CartItemSerializer(serializers.ModelSerializer):
         first_image = obj.product.imagenes.filter(is_feature=True).first() or \
         obj.product.imagenes.first()
         if first_image and request:
-            return request.build_absolute_uri(first_image.imagen.url)
+            return image_url(first_image.imagen, request)
         return None
 
 class CartSerializer(serializers.ModelSerializer):

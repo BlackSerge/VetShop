@@ -53,6 +53,19 @@ class SimpleCategoriaSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'nombre', 'slug'] 
 
 
+def image_url(imagen, request=None):
+    """URL pública de una imagen de producto.
+
+    Las URL absolutas (imágenes de ejemplo en desarrollo) se devuelven tal cual, con su extensión: CloudinaryField la
+    separa al leer de la base de datos y str() no la devuelve. El resto son public_id de Cloudinary.
+    """
+    url = str(imagen)
+    if url.startswith('https://') or url.startswith('http://'):
+        extension = getattr(imagen, 'format', None)
+        return f'{url}.{extension}' if extension else url
+    return request.build_absolute_uri(imagen.url) if request else imagen.url
+
+
 class ImagenProductoSerializer(serializers.ModelSerializer):
     class Meta:
         model = ImagenProducto
@@ -60,22 +73,8 @@ class ImagenProductoSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         representation = super().to_representation(instance)
-        
         if instance.imagen:
-            url = str(instance.imagen)
-            
-            if url.startswith('https://') or url.startswith('http://'):
-                # CloudinaryField separa la extensión al leer de la base de datos y str() no la devuelve.
-                extension = getattr(instance.imagen, 'format', None)
-                representation['imagen'] = f'{url}.{extension}' if extension else url
-            else:
-           
-                request = self.context.get('request')
-                if request:
-                    representation['imagen'] = request.build_absolute_uri(instance.imagen.url)
-                else:
-                    representation['imagen'] = instance.imagen.url
-
+            representation['imagen'] = image_url(instance.imagen, self.context.get('request'))
         return representation
 
     
@@ -193,6 +192,6 @@ class ImagenProductoAdminSerializer(serializers.ModelSerializer):
         representation = super().to_representation(instance)
         request = self.context.get('request')
         if representation['imagen'] and request:
-            representation['imagen'] = request.build_absolute_uri(instance.imagen.url)
+            representation['imagen'] = image_url(instance.imagen, request)
         return representation
     

@@ -102,3 +102,15 @@ def test_the_api_returns_the_full_url_of_a_local_image_with_its_extension(dev):
     body = APIClient().get("/api/productos/items/").json()
     product = next(p for p in body["results"] if p["sku"] == "SEED-1")
     assert product["imagenes"][0]["imagen"] == "http://localhost:8000/media/seed/placeholder_a.svg"
+
+
+def test_the_cart_returns_the_full_url_of_a_local_image_with_its_extension(dev):
+    from pedidos.test_support import api_client, make_user
+
+    write_seed(dev)
+    run_import()
+    product = Producto.objects.get(sku="SEED-1")
+    client = api_client(make_user("seed_buyer"))
+    client.post("/api/carrito/cart/", {"product_id": product.pk, "quantity": 1}, format="json")
+    cart = client.get("/api/carrito/cart/").json()
+    assert cart["items"][0]["product_main_image"] == "http://localhost:8000/media/seed/placeholder_a.svg"
