@@ -86,63 +86,6 @@ api.interceptors.response.use(
         
         const url = originalRequest.url || "";
 
-        const detailMatch = url.match(/\/productos\/items\/(\d+)\/?$/);
-        if (detailMatch) {
-            const id = detailMatch[1];
-            return {
-                data: {
-                    id: parseInt(id),
-                    nombre: `Producto Detalle ${id}`,
-                    effective_price: 1500 + (parseInt(id) * 10),
-                    precio: 2000 + (parseInt(id) * 10),
-                    imagen: `https://picsum.photos/600/600?random=${id}`,
-                    categoria: 'perro',
-                    descripcion: 'Producto de alta calidad para tu mascota.',
-                    descripcion_larga: 'Este es un producto simulado porque el backend no está disponible. Incluye todas las características premium que esperas.',
-                    stock: 15,
-                    reviews: [
-                        { id: 1, user_name: 'Juan Perez', rating: 5, comment: 'Excelente producto!', created_at: new Date().toISOString() },
-                        { id: 2, user_name: 'Maria Garcia', rating: 4, comment: 'Muy bueno, llegó rápido.', created_at: new Date().toISOString() }
-                    ]
-                }
-            };
-        }
-
-       
-        if (url.includes('/productos/items')) {
-            return {
-                data: {
-                    results: Array.from({ length: 12 }).map((_, i) => ({
-                        id: i + 1, // IDs 1 a 12
-                        nombre: `Producto Ejemplo ${i + 1}`,
-                        effective_price: 1500 + (i * 100),
-                        precio: 2000 + (i * 100),
-                        imagen: `https://picsum.photos/400/400?random=${i}`,
-                        categoria: 'perro',
-                        stock: 10
-                    })),
-                    count: 24
-                }
-            };
-        }
-
-    
-        if (url.includes('/productos/categorias')) {
-             return {
-                data: [
-                    { id: 1, nombre: 'Alimentos', slug: 'alimentos' },
-                    { id: 2, nombre: 'Juguetes', slug: 'juguetes' },
-                    { id: 3, nombre: 'Higiene', slug: 'higiene' },
-                ]
-             };
-        }
-        
-   
-        if (url.includes('/productos/brands')) {
-            return { data: ['Royal Canin', 'Pro Plan', 'Whiskas', 'Pedigree'] };
-        }
-
-    
         if (!toast.isActive(TOAST_ID_NETWORK)) {
             let msg = "No se puede conectar con el servidor.";
             if (url?.includes('create-payment-intent')) {
