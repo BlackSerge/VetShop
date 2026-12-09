@@ -18,7 +18,10 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
   historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
 - **Incidente:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia y el propietario
   confirmó la rotación de secretos y la revisión de cuentas (2026-12-03); queda limpiar el repositorio remoto (Fase 9).
-- **Riesgo global actual: medio**, a la espera de la prueba local, de la de producción y de las Fases 4–9.
+- **Entorno local (2026-12-09):** la aplicación corre en local con Docker (PostgreSQL 18 desechable, API en `dev`, Stripe CLI
+  para el webhook) y el backend está verificado con Stripe en modo test (§8.1). Falta confirmar el pago desde la interfaz
+  de React (pago completo de 115,00 USD con webhook entregado por el CLI, pedido `PAID` y stock descontado).
+- **Riesgo global actual: medio**, a la espera de la prueba de producción y de las Fases 4–9.
 
 ## 2. Estado de las tareas
 
@@ -47,6 +50,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V5, V7 | Secretos obligatorios en producción y login/registro | Completadas | ver `git log --grep=V5`, `--grep=V7` |
 | V8, P8 | Contraseña actual para cambiar el email y borrar la cuenta | Completadas | ver `git log --grep=V8`, `--grep=P8` |
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
+| Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 Fase 3 completa a falta de la revisión del propietario. El barrido de A-03 queda aplazado (no hay presupuesto de tiempo que lo justifique).
@@ -231,11 +235,14 @@ Tareas manuales del propietario (fuera del alcance del asistente):
 - Confirmar las variables de Render (`SECRET_KEY` con ese nombre, de 50 caracteres o más, y las claves de Stripe) **antes
   de desplegar V5**: producción ya no arranca sin ellas. Confirmar también que arranca con
   `backend.settings.prod`.
+- Mejora posterior a la auditoría: un `docker-compose.yml` de desarrollo (PostgreSQL y API) para que un clon arranque con
+  `docker compose up` y la base de datos no dependa del `.env`.
 - Decidir cómo ejecutar periódicamente `process_order_notifications` (hoy no hay scheduler: sin él, los reintentos de
   correo y los leases vencidos no se recuperan solos).
 
-Paso final del frontend (junto con la revisión de la interfaz): sustituir el `node_modules` instalado en Windows por
-una instalación limpia en Linux con pnpm y verificar `build` y `lint` del panel, incluidos el envío de `expected_stock`
+Paso final del frontend (junto con la revisión de la interfaz): el `node_modules` de Windows ya se sustituyó por una
+instalación de Linux con pnpm (2026-12-09; `build` funciona y no hay cobertura de TS ni de ESLint para `.ts` y `.tsx`,
+pendiente de la Fase 7). Falta verificar el panel, incluidos el envío de `expected_stock`
 de A-05, la gestión de tokens de V6 (refresco único, refresh rotado y logout) y los campos de contraseña actual del
 perfil (V8 y P8), revisados a mano pero sin compilar. Añadir entonces las cabeceras de seguridad y la CSP en
 `vercel.json` (B3) y probarlas con el pago de Stripe.
@@ -279,15 +286,45 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 640 passed y 89 skipped (los de PostgreSQL), con `DJANGO_SETTINGS_MODULE` sin definir y con
-  `prod`; PostgreSQL 18: 89 passed en 3 rondas.
+- Estado actual: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
+  definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
+  entonces).
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
   `makemigrations --check`, mutación de cada garantía nueva, diff revisado sin secretos ni archivos generados y un
   commit local. No se da una vulnerabilidad por corregida sin evidencia y pruebas.
 
+### 8.1. Prueba local con Stripe en modo test (2026-12-09)
+
+Entorno: PostgreSQL 18 desechable y API en `backend.settings.dev` dentro de Docker, `stripe listen` reenviando a
+`/api/pedidos/webhook/` y claves `sk_test_` de la cuenta del propietario (nunca Neon ni claves live). Se condujo por
+API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el método de prueba `pm_card_visa` y webhook.
+
+- Verificado: dos pagos de prueba (13,80 USD cada uno) crearon pedidos `PAID`; el stock bajó de 130 a 126
+  (2 unidades por pago); se imprimieron 2 correos de confirmación en la consola; reenviar un evento ya procesado no
+  descontó stock ni duplicó el correo (idempotencia).
+- Hallazgo de entorno: el reloj del equipo iba 58 minutos adelantado (sin NTP; Cuba no cambió la hora este año). Stripe
+  firma los webhooks con su hora y el backend rechaza marcas con más de 300 s de diferencia: respondía 400 a todo lo
+  reenviado por el CLI, y los pagos solo se registraron al reenviar a mano los eventos con una firma local. En Render
+  no ocurre porque el reloj está sincronizado. Con el reloj corregido hay que repetir la entrega por el CLI.
+- Hallazgo de código (corregido): el carrito devolvía la URL de las imágenes de ejemplo sin su extensión (404);
+  `product_main_image` y el administrador de imágenes usan ahora el mismo `image_url` que el catálogo.
+- Resuelto: la pantalla de pago se quedaba cargando porque el frontend tenía mal el nombre de la variable de la clave
+  publicable (debe ser `VITE_STRIPE_PUBLIC_KEY`; Vite solo lee los `.env*` al arrancar).
+- Verificado desde la interfaz de React: registro, carrito, pago con `4242 4242 4242 4242` y webhook entregado por el
+  CLI con el reloj ya corregido (`[200]`): pedido de 115,00 USD en `PAID`, stock descontado y correo de confirmación
+  en la consola.
+- No probado: `payment_failed`, 3D Secure, reembolsos (Fase 5) ni nada contra Neon, Stripe live o Render.
+
 ## 9. Historial de commits
 
 ```text
+371a9a8 Local  fix(carrito): return the full URL of local product images in the cart
+743e287 Local  build(env): one development and one production template per project
+ea8acee Local  docs: local-first setup guide with sample images, console email and Stripe
+a7d8bc0 Local  feat(productos): seed 12 sample products with local images
+66c4238 Local  feat(settings): print development emails decoded with complete links
+9cb03ff Local  build(frontend): use pnpm as the only package manager
+265ed62 Local  fix(settings): send dev emails to the console and allow the Vite fallback port
 0b74e9e A-04  fix(pagos): do not resume a stale CREATING attempt that never reached Stripe
 3205853 A-02  test(admin): assert persisted state in the read-only form test
 5c346d6 A-02  feat(admin): payment actions as POST-only views outside the admin transaction
@@ -322,6 +359,12 @@ difieren por finales de línea (CRLF en disco, LF en el índice); no se normaliz
   las carreras en vez de usar pausas de tiempo.
 - Aserciones sobre objetos en memoria sin `refresh_from_db()` no prueban el estado persistido.
 - `ModelAdmin.changeform_view` envuelve todo POST en `transaction.atomic`: nada externo en `save_model`.
+- Un reloj desajustado (sin NTP) invalida las firmas de webhook de Stripe por la tolerancia de 300 s: ante un 400 en el
+  webhook, comprobar primero `timedatectl` antes de sospechar de la clave.
+- `docker run -v <ruta inexistente>` crea un directorio vacío en el host con ese nombre (llegó a crear uno en lugar de
+  un `.env.local`): comprobar que el archivo existe antes de montarlo.
+- El `.env` real no se enmascara si solo contiene valores locales; los secretos de producción viven solo en los paneles
+  de Render y Vercel (`CLAUDE.md`).
 - Un `NOW` fijo en el pasado rompe pruebas con el reloj real; en PostgreSQL, respetar el `varchar(10)` de los estados.
 
 ## 11. Versión anterior de este documento (2026-03)

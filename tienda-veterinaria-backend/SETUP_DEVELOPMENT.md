@@ -112,7 +112,17 @@ las credenciales de producción.
    ```
 
    El comando imprime un `whsec_…`: ponlo en `STRIPE_WEBHOOK_SECRET` y reinicia el servidor.
-3. Paga con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
+3. Paga con datos de prueba. En modo test Stripe acepta datos inventados:
+
+   | Campo | Valor |
+   |---|---|
+   | Tarjeta | `4242 4242 4242 4242` |
+   | Fecha | Cualquier fecha futura |
+   | CVC | Cualquier número de 3 cifras |
+   | Código postal | Cualquiera con el formato del país: `12345` (EE. UU.) o `K1A 0B1` (Canadá) |
+
+   Otras tarjetas de prueba: `4000 0000 0000 9995` (rechazada por fondos insuficientes) y `4000 0025 0000 3155`
+   (pide autenticación 3D Secure).
 
 ## Producción
 
