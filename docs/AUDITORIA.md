@@ -51,12 +51,12 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V8, P8 | Contraseña actual para cambiar el email y borrar la cuenta | Completadas | ver `git log --grep=V8`, `--grep=P8` |
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
 | Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
-| B3 | Cabeceras de seguridad y CSP en `vercel.json` | En diseño | — |
+| B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075` |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
-queda aplazado (no hay presupuesto de tiempo que lo justifique) y B3 (cabeceras de seguridad y CSP) pasa a ser la
-siguiente tarea.
+queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
+2026-12-10; la siguiente es la Fase 4.
 
 ## 3. Hallazgos
 
@@ -124,7 +124,8 @@ confirma resueltos V3–V12, P1, P3–P6 y P8.
 | M3 | `/admin/` de Django sin límite de intentos | Media | Mitigado: ruta propia obligatoria en producción (`ADMIN_URL`) |
 | B1 | `username` editable desde el perfil y sin validadores del modelo en el registro | Baja | Corregido |
 | B2 | El perfil permitía probar la contraseña actual 1000 veces por hora | Baja | Corregido: comparte el límite del cambio de contraseña |
-| B3 | Frontend sin CSP ni cabeceras de seguridad | Baja | Pendiente: con el paso final del frontend (requiere probar Stripe) |
+| B3 | Frontend sin CSP ni cabeceras de seguridad | Baja | Corregido: CSP, `nosniff`, referrer, `X-Frame-Options` y `Permissions-Policy` en `vercel.json`. `connect-src` fija `https://vetshop-api.onrender.com` (cambiar si cambia el servicio) y `style-src` conserva `'unsafe-inline'` por los estilos en línea de React y framer-motion |
+| B5 | Si el backend no respondía, el frontend inventaba productos, categorías y marcas (también en producción) | Media | Corregido: solo muestra el error de conexión |
 | B4 | `FRONTEND_URL` no obligatoria en producción | Baja | Corregido: obligatoria y `https://` |
 | I1 | La confirmación del restablecimiento distingue uid inexistente de token inválido; el token dura 3 días | Info | Aceptado (los ids son secuenciales) |
 | I2 | Las ediciones de clientes por el staff no quedan en el registro de actividad | Info | Pendiente (Fase 7) |
@@ -247,8 +248,9 @@ Paso final del frontend (junto con la revisión de la interfaz): el `node_module
 instalación de Linux con pnpm (2026-12-09; `build` funciona y no hay cobertura de TS ni de ESLint para `.ts` y `.tsx`,
 pendiente de la Fase 7). Falta verificar el panel, incluidos el envío de `expected_stock`
 de A-05, la gestión de tokens de V6 (refresco único, refresh rotado y logout) y los campos de contraseña actual del
-perfil (V8 y P8), revisados a mano pero sin compilar. Añadir entonces las cabeceras de seguridad y la CSP en
-`vercel.json` (B3) y probarlas con el pago de Stripe.
+perfil (V8 y P8), revisados a mano pero sin compilar. Las cabeceras de seguridad y la CSP (B3) ya están en
+`vercel.json` y se probaron en local sirviendo el build con esas cabeceras (pago con Stripe incluido); la comprobación
+en Vercel queda para la Fase 9.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
@@ -321,6 +323,10 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+64f3b4b B3     feat(frontend): add a content security policy and security headers
+c472075 B3     fix(frontend): stop inventing products when the backend is unreachable
+056090d Local  docs(auditoria): close phase 3 after the local end-to-end test
+db77292 Local  docs: record the local Stripe test and add the test payment data
 371a9a8 Local  fix(carrito): return the full URL of local product images in the cart
 743e287 Local  build(env): one development and one production template per project
 ea8acee Local  docs: local-first setup guide with sample images, console email and Stripe
