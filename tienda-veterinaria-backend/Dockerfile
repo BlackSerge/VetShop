@@ -19,8 +19,5 @@ EXPOSE 8000
 
 # Forma exec: sh es PID 1 y "exec" lo sustituye por gunicorn, que recibe SIGTERM.
 # Si collectstatic o migrate fallan, la cadena && se corta y gunicorn no arranca.
-# --upload-unhashed-files: el collectstatic de django-cloudinary-storage (que
-# sustituye al de Django) por defecto solo genera los archivos con hash; con la
-# opcion copia tambien los originales, como el collectstatic estandar. Todo se
-# escribe en STATIC_ROOT local (WhiteNoise); no se sube nada a Cloudinary.
-CMD ["sh", "-c", "python manage.py collectstatic --no-input --upload-unhashed-files && python manage.py migrate --no-input && exec gunicorn backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --access-logfile -"]
+# collectstatic escribe en STATIC_ROOT local (WhiteNoise); no se sube nada a Cloudinary.
+CMD ["sh", "-c", "python manage.py collectstatic --no-input && python manage.py migrate --no-input && exec gunicorn backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --access-logfile -"]

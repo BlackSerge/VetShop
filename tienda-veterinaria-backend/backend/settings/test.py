@@ -37,15 +37,10 @@ STRIPE_PUBLIC_KEY = "pk_test_fake_for_tests"
 STRIPE_SECRET_KEY = "sk_test_fake_for_tests"
 STRIPE_WEBHOOK_SECRET = "whsec_fake_for_tests"
 
-CLOUDINARY_STORAGE = {
-    "CLOUD_NAME": "fake-cloud-for-tests",
-    "API_KEY": "000000000000000",
-    "API_SECRET": "fake-secret-for-tests",
-}
 cloudinary.config(
-    cloud_name=CLOUDINARY_STORAGE["CLOUD_NAME"],
-    api_key=CLOUDINARY_STORAGE["API_KEY"],
-    api_secret=CLOUDINARY_STORAGE["API_SECRET"],
+    cloud_name="fake-cloud-for-tests",
+    api_key="000000000000000",
+    api_secret="fake-secret-for-tests",
 )
 
 STORAGES = {

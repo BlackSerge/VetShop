@@ -1,5 +1,6 @@
 from .base import *
 import dj_database_url
+import cloudinary
 import os
 
 DEBUG = True
@@ -13,15 +14,19 @@ DATABASES = {
     )
 }
 
-CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': os.getenv('CLOUDINARY_CLOUD_NAME'),
-    'API_KEY': os.getenv('CLOUDINARY_API_KEY'),
-    'API_SECRET': os.getenv('CLOUDINARY_API_SECRET'),
-}
+# Solo la subida de imágenes desde el panel de administración usa Cloudinary (CloudinaryField); sin estas variables
+# el resto de la aplicación funciona y el catálogo de ejemplo usa imágenes locales.
+cloudinary.config(
+    cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
+    api_key=os.getenv('CLOUDINARY_API_KEY'),
+    api_secret=os.getenv('CLOUDINARY_API_SECRET'),
+    secure=True,
+)
 
-# Django >= 5.1 ignora DEFAULT_FILE_STORAGE: se usa STORAGES.
+# Django >= 5.1 ignora DEFAULT_FILE_STORAGE: se usa STORAGES. Ningún modelo usa el almacenamiento por defecto: las
+# imágenes de productos van a Cloudinary a través de CloudinaryField.
 STORAGES = {
-    'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
 

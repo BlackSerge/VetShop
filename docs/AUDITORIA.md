@@ -5,8 +5,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 
 ## Dónde estamos
 
-**Fase actual: 4 (dependencias). 4a (backend) y 4b (frontend) completadas; pendiente la decisión sobre
-`django-cloudinary-storage` (§3.5).** Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 5 (Stripe).** La Fase 4 (dependencias) se cerró el 2026-12-10. Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -15,8 +14,8 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 1 | Despliegue y compatibilidad | Completada |
 | 2 | Tests y validación de contraseñas | Completada |
 | 3 | Seguridad: pagos, autenticación, configuración, CSP (B3) | Completada (2026-12-09) |
-| **4** | **Dependencias: 4a backend, 4b frontend** | **En curso** |
-| 5 | Stripe: reembolsos, comando periódico, reserva de stock, `charges` | Pendiente |
+| 4 | Dependencias: 4a backend, 4b frontend, 4c `django-cloudinary-storage` | Completada (2026-12-10) |
+| **5** | **Stripe: reembolsos, comando periódico, reserva de stock, `charges`** | **En diseño** |
 | 6 | Recuperación del historial de Git | Pendiente |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend) | Pendiente |
 | 8 | Validación integral | Pendiente |
@@ -76,6 +75,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075`, `41eb4a3` |
 | 4a | Dependencias del backend con avisos de seguridad (§3.5) | Completada: `pip-audit` sin avisos en producción ni en desarrollo | ver `git log --grep=4a` |
 | 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Completada: `pnpm audit` sin avisos | ver `git log --grep=4b` |
+| 4c | Retirar `django-cloudinary-storage` (abandonado) y sus apaños de `collectstatic` | Completada | ver `git log --grep=4c` |
 | Fases 5–9 | Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
@@ -191,8 +191,15 @@ retira coreapi y cambia el formato de errores de `many=True`, que el proyecto no
 SQLite 655 passed (también con `DJANGO_SETTINGS_MODULE=prod`), PostgreSQL 18 89 passed en 3 rondas, `check`,
 `makemigrations --check` y esquema OpenAPI idéntico al anterior; la API local arranca con las versiones nuevas.
 
-`django-cloudinary-storage` 0.3.0 no tiene avisos pero no publica versiones desde 2020-08-23 (abandonado): riesgo a
-medio plazo, sustitución pendiente de decisión.
+`django-cloudinary-storage` 0.3.0 no tiene avisos pero no publica versiones desde 2020-08-23 (abandonado). Retirado en
+la 4c: las imágenes usan `CloudinaryField` de la librería `cloudinary` (mantenida), que sube directamente a Cloudinary;
+el almacenamiento por defecto no lo usaba ningún modelo y el paquete solo sustituía `collectstatic`, lo que obligaba a
+mantener `STATICFILES_STORAGE` en `prod.py` y `--upload-unhashed-files` en el `Dockerfile`. Ahora `collectstatic` es el
+estándar de Django, `STORAGES['default']` es `FileSystemStorage` y `dev.py` llama a `cloudinary.config()` (antes lo
+hacía la app retirada). Verificado: SQLite 655 passed (también con `prod`), PostgreSQL 89 passed, `collectstatic` real
+con `backend.settings.prod` y variables ficticias sin red (167 archivos, 483 con hash, manifiesto de WhiteNoise) y
+`check --deploy` sin errores (solo los avisos de HSTS progresivo y de drf-spectacular ya conocidos). La subida real a
+Cloudinary se comprobará en producción (Fase 9).
 
 Frontend: 139 avisos (3 críticos, 77 altos). Llegan al navegador `axios` 1.13.2 (corregido en ≥1.20.0) y
 `react-router-dom` 7.9.4 (≥7.18.5). El resto son de desarrollo o compilación y no se envían al usuario: `vite`,

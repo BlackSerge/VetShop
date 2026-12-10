@@ -19,12 +19,6 @@ CSRF_TRUSTED_ORIGINS = [
     "https://vetshop-fullstack.vercel.app",
 ]
 
-CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': os.getenv('CLOUDINARY_CLOUD_NAME'),
-    'API_KEY': os.getenv('CLOUDINARY_API_KEY'),
-    'API_SECRET': os.getenv('CLOUDINARY_API_SECRET'),
-}
-
 cloudinary.config(
     cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
     api_key=os.getenv('CLOUDINARY_API_KEY'),
@@ -32,18 +26,16 @@ cloudinary.config(
     secure=True
 )
 
-# Django >= 5.1 ignora DEFAULT_FILE_STORAGE y STATICFILES_STORAGE: se usa STORAGES.
+# Django >= 5.1 ignora DEFAULT_FILE_STORAGE y STATICFILES_STORAGE: se usa STORAGES. Ningún modelo usa el
+# almacenamiento por defecto: las imágenes de productos van a Cloudinary a través de CloudinaryField.
 STORAGES = {
-    'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
 
 
 # Tras SecurityMiddleware (redirección a HTTPS y cabeceras también para los estáticos) y tras CORS.
 MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
-# Compatibilidad: el comando collectstatic de django-cloudinary-storage lee
-# settings.STATICFILES_STORAGE (Django ya no lo define). Debe coincidir con STORAGES['staticfiles'].
-STATICFILES_STORAGE = STORAGES['staticfiles']['BACKEND']
 
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

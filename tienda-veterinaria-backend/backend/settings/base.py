@@ -15,7 +15,6 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     # Sin esta app, BLACKLIST_AFTER_ROTATION no tiene efecto y un refresh rotado o cerrado sigue sirviendo.
     'rest_framework_simplejwt.token_blacklist',
-    "cloudinary_storage",
     "drf_spectacular",
     "cloudinary",
     "django.contrib.admin",

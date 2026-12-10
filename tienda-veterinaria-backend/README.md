@@ -219,7 +219,7 @@ El `Dockerfile` usa `python:3.12-slim` e instala únicamente `requirements.txt`,
 dependencias (también las transitivas) están fijadas y se instalan desde wheels, sin compilador.
 Arranca con `backend.settings.prod` y, al iniciar el contenedor, ejecuta en este orden:
 
-1. `collectstatic --no-input --upload-unhashed-files`
+1. `collectstatic --no-input`
 2. `migrate --no-input`
 3. `gunicorn` en `0.0.0.0:$PORT` (Render define `PORT`; en local, 8000) con `$WEB_CONCURRENCY`
    workers (2 por defecto).
@@ -232,15 +232,13 @@ Almacenamiento (`STORAGES` en `backend/settings/prod.py`):
 
 - Estáticos: `whitenoise.storage.CompressedManifestStaticFilesStorage`, servidos por WhiteNoise
   desde `staticfiles/` (local al contenedor).
-- Media por defecto: `cloudinary_storage.storage.MediaCloudinaryStorage`. Las imágenes de productos
-  usan `CloudinaryField`, que sube directamente a Cloudinary.
+- Media por defecto: `FileSystemStorage` de Django, que ningún modelo usa. Las imágenes de productos
+  usan `CloudinaryField` (librería `cloudinary`), que sube directamente a Cloudinary con la
+  configuración de `cloudinary.config()` en los settings.
 
-`django-cloudinary-storage` sustituye el comando `collectstatic` de Django y lee
-`settings.STATICFILES_STORAGE` (eliminado en Django 5.1). Por eso `prod.py` mantiene esa variable,
-derivada de `STORAGES`; sin ella `collectstatic` falla con `AttributeError`. La opción
-`--upload-unhashed-files` hace que ese comando copie también los archivos originales además de las
-versiones con hash, igual que el `collectstatic` estándar. No es imprescindible para generar los
-archivos con hash y no sube nada a Cloudinary: todo se escribe en `staticfiles/`.
+`collectstatic` es el comando estándar de Django y escribe todo en `staticfiles/`; no sube nada a
+Cloudinary. (Hasta la Fase 4 se usaba `django-cloudinary-storage`, sin mantenimiento desde 2020, que
+sustituía ese comando y obligaba a mantener `STATICFILES_STORAGE` y `--upload-unhashed-files`.)
 
 `python manage.py check --deploy` solo deja la advertencia `security.W004` (HSTS sin configurar) y
 avisos de esquema de drf-spectacular.
