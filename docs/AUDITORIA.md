@@ -365,7 +365,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual (2026-12-10, tras la 5b): SQLite 674 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
+- Estado actual (2026-12-10, tras la 5b): SQLite 675 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
   definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
   entonces).
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
@@ -392,7 +392,14 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 - Verificado desde la interfaz de React: registro, carrito, pago con `4242 4242 4242 4242` y webhook entregado por el
   CLI con el reloj ya corregido (`[200]`): pedido de 115,00 USD en `PAID`, stock descontado y correo de confirmación
   en la consola.
-- No probado: `payment_failed`, 3D Secure, reembolsos (Fase 5) ni nada contra Neon, Stripe live o Render.
+- Reembolso real en modo test (2026-12-10, 5b): pago de 6,50 USD con el producto sin stock al llegar el webhook →
+  `PAID_UNFULFILLED` (`insufficient_stock`); reembolso desde el servicio del admin → Stripe confirma `succeeded`, se
+  registra `REFUNDED` con el id del reembolso, repetir la llamada con la misma clave devuelve el mismo reembolso, un
+  segundo reembolso se rechaza antes de llamar a Stripe y Stripe muestra un único reembolso de 650 céntimos.
+- Hallazgo de esa prueba (corregido): `stripe.api_key` solo se fijaba al importar `pedidos/services.py`; en la consola
+  y en los comandos de gestión Stripe respondía `No API key provided`. Ahora la fija la capa única de Stripe
+  (`stripe_gateway`) antes de cada llamada. El reembolso fallido no se registró (se trató como respuesta incierta).
+- No probado: `payment_failed`, 3D Secure ni nada contra Neon, Stripe live o Render.
 
 ## 9. Historial de commits
 

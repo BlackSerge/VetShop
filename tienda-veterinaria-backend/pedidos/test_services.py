@@ -371,3 +371,16 @@ def test_retrieving_a_payment_intent_expands_the_latest_charge(monkeypatch):
     stripe_gateway.retrieve_payment_intent("pi_x")
 
     assert calls == [(("pi_x",), {"expand": ["latest_charge"], "max_network_retries": 0})]
+
+
+def test_every_stripe_call_sets_the_api_key_from_the_settings(monkeypatch, settings):
+    """Los comandos de gestión no importan pedidos.services, que también fija la clave al cargarse."""
+    from pedidos import stripe_gateway
+
+    settings.STRIPE_SECRET_KEY = "sk_test_desde_settings"
+    monkeypatch.setattr(stripe_gateway.stripe, "api_key", None)
+    monkeypatch.setattr(stripe_gateway.stripe.Refund, "create", lambda **kw: {"id": "re_x"})
+
+    stripe_gateway.create_refund("pi_x", "clave")
+
+    assert stripe_gateway.stripe.api_key == "sk_test_desde_settings"

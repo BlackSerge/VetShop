@@ -5,12 +5,15 @@ los reintentos los decide el flujo, que confirma sus marcas de tiempo antes de c
 """
 
 import stripe
+from django.conf import settings
 
 STRIPE_TIMEOUT_SECONDS = 8
 LIST_PAGE_SIZE = 100
 
 
 def _ensure_http_client() -> None:
+    # La clave se fija aquí y no solo al importar pedidos.services: los comandos de gestión y la consola no lo importan.
+    stripe.api_key = settings.STRIPE_SECRET_KEY
     if stripe.default_http_client is None:
         stripe.default_http_client = stripe.RequestsClient(timeout=STRIPE_TIMEOUT_SECONDS)
 
