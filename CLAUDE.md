@@ -52,7 +52,7 @@ rotarlo.
   valor); si no lo es, se enmascara con un archivo vacío. Las pruebas de pytest no lo usan (`backend.settings.test`).
   Limpiar contenedores y redes de prueba (el disco está al ~94 %). No usar `rm -rf` con rutas en variables.
 - **Sin descargas** (la conexión es de datos móviles): usar solo las imágenes locales fijas `python:3.12-slim`
-  (con el volumen `vetshop-venv312dev`) y `postgres:18`, siempre con `docker run --pull never`; no borrarlas. Nunca
+  (con el volumen `vetshop-venv312-4a`, con las dependencias de `requirements-dev.txt`) y `postgres:18`, siempre con `docker run --pull never`; no borrarlas. Nunca
   `docker pull`, `pip install` ni `npm install` desde la red sin autorización.
 
 **Pagos y concurrencia:** orden de bloqueos `Cart` → `PaymentAttempt` (id ascendente) → `Producto` (id ascendente);

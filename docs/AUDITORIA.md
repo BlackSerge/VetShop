@@ -1,7 +1,28 @@
 # VetShop — Auditoría de seguridad y plan de remediación
 
-Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-01**.
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-10**.
 Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
+
+## Dónde estamos
+
+**Fase actual: 4 (dependencias). 4a (backend) completada; siguiente: 4b (frontend).** Las secciones del documento (§1…§11) y las fases del trabajo
+(0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 0 | Preservar y diagnosticar Git | Diagnóstico hecho; la recuperación, en la 6 |
+| 1 | Despliegue y compatibilidad | Completada |
+| 2 | Tests y validación de contraseñas | Completada |
+| 3 | Seguridad: pagos, autenticación, configuración, CSP (B3) | Completada (2026-12-09) |
+| **4** | **Dependencias: 4a backend, 4b frontend** | **En curso** |
+| 5 | Stripe: reembolsos, comando periódico, reserva de stock, `charges` | Pendiente |
+| 6 | Recuperación del historial de Git | Pendiente |
+| 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend) | Pendiente |
+| 8 | Validación integral | Pendiente |
+| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Pendiente; requiere la 6 |
+
+Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de GitHub · §5 decisiones · §6 hoja de ruta ·
+§7 riesgos vigentes · §8 pruebas · §9 commits · §10 lecciones.
 
 ## 1. Resumen
 
@@ -52,7 +73,9 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
 | Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
 | B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075`, `41eb4a3` |
-| Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
+| 4a | Dependencias del backend con avisos de seguridad (§3.5) | Completada: `pip-audit` sin avisos en producción ni en desarrollo | ver `git log --grep=4a` |
+| 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Pendiente | — |
+| Fases 5–9 | Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -145,8 +168,35 @@ innecesario y dominio de Vercel fijo en `prod.py`; teléfono personal como valor
 `VITE_WHATSAPP_PHONE`; `BrowserRouter` con redirecciones de hash (`/#/success`, `/#/login`); JWT en
 `localStorage`; contenedor ejecutado como root; `asgi.py` apunta a un paquete vacío; `/api/docs/` y `/api/schema/`
 públicos (decisión: mantenerlos).
-Dependencias (Fase 4): 13 vulnerabilidades npm de producción y 25 en total (2026-11-23), avisos OSV de Django,
-DRF, PyJWT, sqlparse, idna, Pygments y pytest sin evaluar.
+Dependencias: ver §3.5 (auditoría del 2026-12-10, que sustituye a la del 2026-11-23).
+
+### 3.5. Auditoría de dependencias (2026-12-10, Fase 4)
+
+Herramientas: `pip-audit` sobre `requirements.txt` (versiones fijadas, en un contenedor desechable) y `pnpm audit`
+sobre `pnpm-lock.yaml`.
+
+Backend (33 avisos distintos en 5 paquetes):
+
+| Paquete | Versión | Corregido en | Alcance |
+|---|---|---|---|
+| Django | 6.0.3 | 6.0.8 (se usa 6.0.11) | ~20 avisos: caché, cabeceras, correo, validadores, admin |
+| djangorestframework | 3.16.1 | 3.18.2 (se usa 3.18.3) | Límite de subida, negociación de contenido, `AdminRenderer` |
+| PyJWT | 2.12.1 | 2.15.0 (se usa 2.15.1) | Sobre todo `PyJWKClient` (no se usa); también `decode` y HMAC |
+| sqlparse | 0.5.5 | 0.6.0 (se usa 0.6.1) | ReDoS y DoS al formatear SQL |
+| idna | 3.11 | 3.15 (se usa 3.21) | DoS en la validación de dominios |
+
+Corrección (4a): versiones fijadas de arriba, más `Pygments` 2.20.0 y `pytest` 9.0.3 en `requirements-dev.txt`. DRF 3.17–3.18
+retira coreapi y cambia el formato de errores de `many=True`, que el proyecto no usa para escritura. Verificado:
+SQLite 655 passed (también con `DJANGO_SETTINGS_MODULE=prod`), PostgreSQL 18 89 passed en 3 rondas, `check`,
+`makemigrations --check` y esquema OpenAPI idéntico al anterior; la API local arranca con las versiones nuevas.
+
+`django-cloudinary-storage` 0.3.0 no tiene avisos pero no publica versiones desde 2020-08-23 (abandonado): riesgo a
+medio plazo, sustitución pendiente de decisión.
+
+Frontend: 139 avisos (3 críticos, 77 altos). Llegan al navegador `axios` 1.13.2 (corregido en ≥1.20.0) y
+`react-router-dom` 7.9.4 (≥7.18.5). El resto son de desarrollo o compilación y no se envían al usuario: `vite`,
+`rollup`, `postcss`, `tar` (vía `@tailwindcss/oxide`), `eslint` y sus dependencias, `vitest` (crítico solo con su
+servidor UI abierto), `jsdom`/`ws`, `browserslist`, `nanoid` y `cross-spawn` (críticos solo en Windows).
 
 ## 4. Incidente de GitHub
 
@@ -293,7 +343,8 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
+- Estado actual (2026-12-10, dependencias de 4a): SQLite 655 passed y 89 skipped, también con `prod`; PostgreSQL 18:
+  89 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
   definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
   entonces).
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
