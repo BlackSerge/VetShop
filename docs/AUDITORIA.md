@@ -5,7 +5,8 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 
 ## Dónde estamos
 
-**Fase actual: 4 (dependencias). 4a (backend) completada; siguiente: 4b (frontend).** Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 4 (dependencias). 4a (backend) y 4b (frontend) completadas; pendiente la decisión sobre
+`django-cloudinary-storage` (§3.5).** Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -74,7 +75,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
 | B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075`, `41eb4a3` |
 | 4a | Dependencias del backend con avisos de seguridad (§3.5) | Completada: `pip-audit` sin avisos en producción ni en desarrollo | ver `git log --grep=4a` |
-| 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Pendiente | — |
+| 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Completada: `pnpm audit` sin avisos | ver `git log --grep=4b` |
 | Fases 5–9 | Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
@@ -197,6 +198,14 @@ Frontend: 139 avisos (3 críticos, 77 altos). Llegan al navegador `axios` 1.13.2
 `react-router-dom` 7.9.4 (≥7.18.5). El resto son de desarrollo o compilación y no se envían al usuario: `vite`,
 `rollup`, `postcss`, `tar` (vía `@tailwindcss/oxide`), `eslint` y sus dependencias, `vitest` (crítico solo con su
 servidor UI abierto), `jsdom`/`ws`, `browserslist`, `nanoid` y `cross-spawn` (críticos solo en Windows).
+
+Corrección (4b): `pnpm update` dentro de la misma versión mayor de los paquetes directos afectados (`axios` 1.22.0,
+`react-router-dom` 7.18.7, `vite` 7.3.8, `vitest` 4.1.12, `tailwindcss` y `@tailwindcss/vite` 4.3.5, `postcss`,
+`autoprefixer`, `eslint` 9.39.5, `jsdom`, `@vitejs/plugin-react`) y `pnpm update --depth Infinity` de las
+dependencias transitivas que seguían fijadas en el lockfile (`brace-expansion`, `cross-spawn`, `flatted`, `picomatch`,
+`rollup`, `source-map-js`, `ws`, `yaml`, `browserslist`, `@humanfs/node`, `css-tree`). Sin `--force`, sin saltos de
+versión mayor ni `overrides`. Verificado: `pnpm audit` y `pnpm peers check` limpios, `pnpm build` y `pnpm lint`
+correctos (el lint no cubre `.ts`/`.tsx`, Fase 7) y prueba de compra en el navegador.
 
 ## 4. Incidente de GitHub
 
