@@ -51,7 +51,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | V8, P8 | Contraseña actual para cambiar el email y borrar la cuenta | Completadas | ver `git log --grep=V8`, `--grep=P8` |
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
 | Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
-| B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075` |
+| B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075`, `41eb4a3` |
 | Fases 4–9 | Dependencias, Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
@@ -124,7 +124,9 @@ confirma resueltos V3–V12, P1, P3–P6 y P8.
 | M3 | `/admin/` de Django sin límite de intentos | Media | Mitigado: ruta propia obligatoria en producción (`ADMIN_URL`) |
 | B1 | `username` editable desde el perfil y sin validadores del modelo en el registro | Baja | Corregido |
 | B2 | El perfil permitía probar la contraseña actual 1000 veces por hora | Baja | Corregido: comparte el límite del cambio de contraseña |
-| B3 | Frontend sin CSP ni cabeceras de seguridad | Baja | Corregido: CSP, `nosniff`, referrer, `X-Frame-Options` y `Permissions-Policy` en `vercel.json`. `connect-src` fija `https://vetshop-api.onrender.com` (cambiar si cambia el servicio) y `style-src` conserva `'unsafe-inline'` por los estilos en línea de React y framer-motion |
+| B3 | Frontend sin CSP ni cabeceras de seguridad | Baja | Corregido: CSP, `nosniff`, referrer, `X-Frame-Options` y `Permissions-Policy` en `vercel.json`. `connect-src` fija `https://vetshop-api.onrender.com` (cambiar si cambia el servicio); permite `*.js.stripe.com` y `worker-src blob:`, que Stripe.js necesita (comprobado en el navegador con el build servido con esas cabeceras, sin avisos de CSP) y `style-src` conserva `'unsafe-inline'` por los estilos en línea de React y framer-motion |
+| B6 | Un `X-Cart-Session` sin carrito (carrito anónimo fusionado al iniciar sesión o base recreada) hacía fallar con 500 el alta en el carrito | Media | Corregido: se crea un carrito nuevo y se devuelve la clave nueva |
+| B7 | `DELETE /carrito/cart/` con el carrito vacío respondía 400: tras un pago el webhook ya lo vacía, la página de éxito lo vaciaba otra vez y la interfaz seguía mostrando los productos pagados | Baja | Corregido: vaciar es idempotente (200 con el carrito vacío). Cambio de respuesta acotado al caso del carrito vacío |
 | B5 | Si el backend no respondía, el frontend inventaba productos, categorías y marcas (también en producción) | Media | Corregido: solo muestra el error de conexión |
 | B4 | `FRONTEND_URL` no obligatoria en producción | Baja | Corregido: obligatoria y `https://` |
 | I1 | La confirmación del restablecimiento distingue uid inexistente de token inválido; el token dura 3 días | Info | Aceptado (los ids son secuenciales) |
@@ -323,6 +325,9 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+493bc6b Local  fix(carrito): clearing an empty cart is not an error
+8987383 Local  fix(carrito): create a new cart when the session key has no cart
+41eb4a3 B3     fix(frontend): allow Stripe subdomains and blob workers in the CSP
 64f3b4b B3     feat(frontend): add a content security policy and security headers
 c472075 B3     fix(frontend): stop inventing products when the backend is unreachable
 056090d Local  docs(auditoria): close phase 3 after the local end-to-end test
