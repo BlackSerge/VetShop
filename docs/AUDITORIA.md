@@ -76,7 +76,11 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 4a | Dependencias del backend con avisos de seguridad (§3.5) | Completada: `pip-audit` sin avisos en producción ni en desarrollo | ver `git log --grep=4a` |
 | 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Completada: `pnpm audit` sin avisos | ver `git log --grep=4b` |
 | 4c | Retirar `django-cloudinary-storage` (abandonado) y sus apaños de `collectstatic` | Completada | ver `git log --grep=4c` |
-| Fases 5–9 | Stripe, historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
+| 5a | Dirección del pedido sin `charges` (API actual de Stripe) | Completada | ver `git log --grep=5a` |
+| 5b | Reembolso desde el admin para cobros sin pedido | Pendiente | — |
+| 5c | Comando de mantenimiento periódico | Pendiente | — |
+| 5d | Reserva de stock | Descartada: desproporcionada para el alcance; el caso se resuelve con el reembolso de la 5b (§7) | — |
+| Fases 6–9 | Historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -162,8 +166,10 @@ confirma resueltos V3–V12, P1, P3–P6 y P8.
 
 Corregidos: tests rotos y BD de test sin aislar, validadores de contraseña ausentes, webhook que devolvía 200
 aunque fallara el pedido, idempotencia débil e importe sin comparar.
-Abiertos: `extract_shipping_from_payment_intent` usa `payment_intent["charges"]`, ausente en versiones recientes
-de la API de Stripe (`pedidos/services.py`; Fase 5); `@extend_schema` duplicado en el webhook; carrito anónimo
+Corregido en la 5a: `extract_shipping_from_payment_intent` usaba `payment_intent["charges"]`, ausente en las versiones
+actuales de la API de Stripe; ahora usa `latest_charge` (expandido al recuperar el PaymentIntent; en el webhook es un
+id y el respaldo no aplica), conserva la forma antigua y registra un aviso si no hay ninguna dirección.
+Abiertos: `@extend_schema` duplicado en el webhook; carrito anónimo
 identificado solo por el UUID de `X-Cart-Session` (riesgo bajo si es imprevisible); `CORS_ALLOW_CREDENTIALS=True`
 innecesario y dominio de Vercel fijo en `prod.py`; teléfono personal como valor por defecto de
 `VITE_WHATSAPP_PHONE`; `BrowserRouter` con redirecciones de hash (`/#/success`, `/#/login`); JWT en

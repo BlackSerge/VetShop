@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 from django.db import transaction
 from django.conf import settings
@@ -20,6 +21,8 @@ from usuarios.models import UserActivityLog, CustomUser
 
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
+
+logger = logging.getLogger(__name__)
 
 VIP_THRESHOLD = Decimal("500.00")
 
@@ -64,6 +67,17 @@ class OrderService:
             raise InvalidAddressError(missing)
 
     @staticmethod
+    def _billing_details(payment_intent) -> dict:
+        # Las versiones actuales de la API de Stripe ya no incluyen `charges` en el PaymentIntent: la facturación está
+        # en `latest_charge`, que solo es un objeto si se pidió expandido (en el webhook es un id). Se conserva la forma
+        # antigua y no se llama a Stripe aquí: el pedido se crea con la transacción abierta.
+        latest_charge = payment_intent.get("latest_charge")
+        if hasattr(latest_charge, "get"):
+            return latest_charge.get("billing_details") or {}
+        charges = (payment_intent.get("charges") or {}).get("data") or []
+        return (charges[0].get("billing_details") or {}) if charges else {}
+
+    @staticmethod
     def extract_shipping_from_payment_intent(payment_intent: dict) -> dict:
         
         shipping = payment_intent.get("shipping") or {}
@@ -76,16 +90,16 @@ class OrderService:
         postal_code = address_info.get("postal_code")
 
         if not address:
-            charges = payment_intent.get("charges", {}).get("data", [])
-            if charges:
-                billing = charges[0].get("billing_details", {})
-                billing_address = billing.get("address", {})
+            billing = OrderService._billing_details(payment_intent)
+            billing_address = billing.get("address") or {}
+            full_name = full_name or billing.get("name")
+            email = email or billing.get("email")
+            address = billing_address.get("line1")
+            city = billing_address.get("city")
+            postal_code = billing_address.get("postal_code")
 
-                full_name = full_name or billing.get("name")
-                email = email or billing.get("email")
-                address = billing_address.get("line1")
-                city = billing_address.get("city")
-                postal_code = billing_address.get("postal_code")
+        if not address:
+            logger.warning("PaymentIntent %s sin dirección de envío ni de facturación", payment_intent.get("id"))
 
         return {
             "full_name": full_name,

@@ -317,3 +317,57 @@ def test_verify_webhook_signature_invalid():
 
     with pytest.raises(StripeWebhookError):
         PaymentService.verify_webhook_signature(payload, invalid_sig)
+
+
+BILLING = {
+    "name": "Jane Smith",
+    "email": "jane@example.com",
+    "address": {"line1": "456 Oak Ave", "city": "Shelbyville", "postal_code": "54321"},
+}
+
+
+def test_extract_shipping_falls_back_to_the_expanded_latest_charge():
+    """Versiones actuales de la API de Stripe: sin `charges`, la facturación está en `latest_charge`."""
+    intent = {"id": "pi_test", "latest_charge": {"id": "ch_1", "billing_details": BILLING}}
+
+    result = OrderService.extract_shipping_from_payment_intent(intent)
+
+    assert result == {
+        "full_name": "Jane Smith",
+        "email": "jane@example.com",
+        "address": "456 Oak Ave",
+        "city": "Shelbyville",
+        "postal_code": "54321",
+    }
+
+
+def test_extract_shipping_prefers_the_shipping_address_over_the_latest_charge():
+    intent = {
+        "id": "pi_test",
+        "shipping": {"name": "John Doe", "address": {"line1": "123 Main St", "city": "Springfield", "postal_code": "1"}},
+        "latest_charge": {"billing_details": BILLING},
+    }
+
+    assert OrderService.extract_shipping_from_payment_intent(intent)["address"] == "123 Main St"
+
+
+def test_extract_shipping_without_any_address_logs_a_warning(caplog):
+    """En el webhook `latest_charge` es solo un id: sin dirección de envío no hay respaldo y queda registrado."""
+    intent = {"id": "pi_sin_direccion", "latest_charge": "ch_123"}
+
+    with caplog.at_level("WARNING", logger="pedidos.services"):
+        result = OrderService.extract_shipping_from_payment_intent(intent)
+
+    assert result["address"] is None
+    assert "pi_sin_direccion" in caplog.text
+
+
+def test_retrieving_a_payment_intent_expands_the_latest_charge(monkeypatch):
+    from pedidos import stripe_gateway
+
+    calls = []
+    monkeypatch.setattr(stripe_gateway.stripe.PaymentIntent, "retrieve", lambda *a, **kw: calls.append((a, kw)))
+
+    stripe_gateway.retrieve_payment_intent("pi_x")
+
+    assert calls == [(("pi_x",), {"expand": ["latest_charge"], "max_network_retries": 0})]

@@ -30,7 +30,8 @@ def create_payment_intent(attempt):
 
 def retrieve_payment_intent(payment_intent_id: str):
     _ensure_http_client()
-    return stripe.PaymentIntent.retrieve(payment_intent_id, max_network_retries=0)
+    # latest_charge expandido: la dirección de facturación sirve de respaldo si el pago no trae dirección de envío.
+    return stripe.PaymentIntent.retrieve(payment_intent_id, expand=["latest_charge"], max_network_retries=0)
 
 
 def cancel_payment_intent(payment_intent_id: str):
