@@ -53,6 +53,11 @@ class FakeStripeAPI:
         self.clock = int(time.time())
         self._lock = threading.RLock()
         self.create_delay = 0.0
+        self.refunds = {}
+        self.refund_idempotency = {}
+        self.refund_script = []
+        self.refund_status = "succeeded"
+        self.refund_delay = 0.0
 
     # -- instalación -------------------------------------------------------------------------
     def install(self, monkeypatch):
@@ -60,6 +65,8 @@ class FakeStripeAPI:
         monkeypatch.setattr(stripe.PaymentIntent, "retrieve", self.retrieve)
         monkeypatch.setattr(stripe.PaymentIntent, "cancel", self.cancel)
         monkeypatch.setattr(stripe.PaymentIntent, "list", self.list)
+        monkeypatch.setattr(stripe.Refund, "create", self.create_refund)
+        monkeypatch.setattr(stripe.Refund, "list", self.list_refunds)
         return self
 
     # -- API falsa ---------------------------------------------------------------------------
@@ -151,6 +158,42 @@ class FakeStripeAPI:
         limit = self.list_page_size or params.get("limit", 10)
         page = matching[:limit]
         return FakePI(data=page, has_more=len(matching) > limit)
+
+    def create_refund(self, **kwargs):
+        with self._lock:  # como en Stripe, la clave de idempotencia y el saldo reembolsable se comprueban atómicamente
+            if self.refund_delay:
+                time.sleep(self.refund_delay)
+            key, intent_id = kwargs["idempotency_key"], kwargs["payment_intent"]
+            self.calls.append(("refund", intent_id))
+            step = self.refund_script.pop(0) if self.refund_script else None
+            if isinstance(step, BaseException):
+                raise step
+            if key in self.refund_idempotency:
+                return self.refund_idempotency[key]
+            if any(r["status"] in ("succeeded", "pending") for r in self.refunds.get(intent_id, [])):
+                raise stripe.InvalidRequestError(
+                    "Charge has already been refunded.", None, code="charge_already_refunded"
+                )
+            intent = self.intents[intent_id]
+            refund = FakePI(
+                id=f"re_fake_{len(self.refund_idempotency) + 1}",
+                object="refund",
+                status=self.refund_status,
+                payment_intent=intent_id,
+                amount=intent.get("amount_received"),
+            )
+            self.refunds.setdefault(intent_id, []).append(refund)
+            self.refund_idempotency[key] = refund
+            if step == "lose_response":
+                raise stripe.APIConnectionError("response lost")
+            return refund
+
+    def list_refunds(self, **params):
+        self.calls.append(("list_refunds", params.get("payment_intent")))
+        return FakePI(data=list(self.refunds.get(params.get("payment_intent"), [])))
+
+    def refund_calls(self):
+        return [c for c in self.calls if c[0] == "refund"]
 
     # -- ayudas para los tests ---------------------------------------------------------------
     @property

@@ -124,14 +124,20 @@ red. `ensure_no_open_transaction()` protege los servicios que llaman a Stripe.
 
 | Acción | Servicio |
 |---|---|
+| Reembolsar en Stripe un cobro sin pedido (reembolso total, nota y casilla de confirmación) | `refund_paid_attempt` |
 | Registrar la resolución de un cobro (`REFUNDED`, `FULFILLED_MANUALLY`, `OTHER`, con nota) | `resolve_paid_attempt` |
 | Declarar abandonado (más de 24 h en `RECONCILING`, nota y casilla de incertidumbre) | `declare_abandoned` |
 | Reintentar la cancelación | `retry_cancellation` |
 | Reconciliar con Stripe | `reconcile` |
 | Resolver una incidencia | `resolve_incident_manually` |
 
-Registran decisiones: no ejecutan reembolsos ni crean pedidos. No existe la acción de elegir el candidato
-legítimo entre varios.
+Registran decisiones y no crean pedidos. La única que actúa en Stripe es el reembolso: valida el intento con su
+bloqueo, cierra la transacción, llama a `Refund.create` con la clave fija `vetshop-refund-<public_id>` (un reintento
+devuelve el mismo reembolso y Stripe no reembolsa más de lo cobrado) y solo registra `REFUNDED`, con el id del
+reembolso en la nota, si Stripe lo confirma (`succeeded` o `pending`). Una respuesta incierta no registra nada y se
+puede reintentar; si el cobro ya estaba reembolsado fuera, se registra ese reembolso. Si otro administrador registra
+otra resolución mientras tanto, esa decisión se conserva y el error muestra el id del reembolso hecho. No existe la
+acción de elegir el candidato legítimo entre varios.
 
 ## 9. Congelación de operaciones
 

@@ -116,6 +116,7 @@ class PaymentAttemptAdmin(_SuperuserActionAdmin):
 
     def action_handlers(self):
         return {
+            "refund": self._refund,
             "resolve": self._resolve,
             "abandon": self._abandon,
             "retry_cancel": self._retry_cancel,
@@ -127,6 +128,12 @@ class PaymentAttemptAdmin(_SuperuserActionAdmin):
             attempt.pk, request.POST.get("resolution_kind", ""), request.POST.get("note", ""), request.user
         )
         return "Resolución del cobro registrada."
+
+    def _refund(self, request, attempt):
+        refund_id = resolution.refund_paid_attempt(
+            attempt.pk, request.POST.get("note", ""), request.POST.get("confirm_refund") == "on", request.user
+        )
+        return f"Reembolso {refund_id} confirmado por Stripe y resolución registrada."
 
     def _abandon(self, request, attempt):
         resolution.declare_abandoned(
@@ -145,9 +152,19 @@ class PaymentAttemptAdmin(_SuperuserActionAdmin):
         note = {"name": "note", "label": "Nota (obligatoria)", "type": "textarea"}
         actions = []
         if attempt.status == S.PAID_UNFULFILLED and attempt.resolution_status == R.OPEN:
+            if attempt.stripe_payment_intent_id:
+                actions.append({
+                    "name": "refund", "label": "Reembolsar en Stripe", "button": "Reembolsar",
+                    "help": "Reembolsa el cobro completo en Stripe y registra la resolución cuando Stripe lo confirma.",
+                    "fields": [
+                        note,
+                        {"name": "confirm_refund", "type": "checkbox",
+                         "label": "Confirmo el reembolso total de este cobro"},
+                    ],
+                })
             actions.append({
                 "name": "resolve", "label": "Registrar resolución del cobro (sin pedido)", "button": "Registrar",
-                "help": "Solo registra una decisión ya hecha fuera (no hace reembolsos ni crea pedidos).",
+                "help": "Solo registra una decisión ya hecha fuera de Stripe o del sistema (no reembolsa ni crea pedidos).",
                 "fields": [
                     {"name": "resolution_kind", "label": "Tipo", "type": "select",
                      "choices": [(k.value, k.label) for k in resolution.RESOLUTION_KINDS]},

@@ -45,3 +45,16 @@ def list_payment_intents(created_gte: int, created_lte: int, starting_after: str
     if starting_after:
         params["starting_after"] = starting_after
     return stripe.PaymentIntent.list(**params)
+
+
+def create_refund(payment_intent_id: str, idempotency_key: str):
+    """Reembolso total. La misma clave devuelve el mismo reembolso: un reintento nunca reembolsa dos veces."""
+    _ensure_http_client()
+    return stripe.Refund.create(
+        payment_intent=payment_intent_id, idempotency_key=idempotency_key, max_network_retries=0
+    )
+
+
+def list_refunds(payment_intent_id: str):
+    _ensure_http_client()
+    return stripe.Refund.list(payment_intent=payment_intent_id, limit=LIST_PAGE_SIZE, max_network_retries=0)["data"]

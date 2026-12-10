@@ -77,7 +77,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Completada: `pnpm audit` sin avisos | ver `git log --grep=4b` |
 | 4c | Retirar `django-cloudinary-storage` (abandonado) y sus apaños de `collectstatic` | Completada | ver `git log --grep=4c` |
 | 5a | Dirección del pedido sin `charges` (API actual de Stripe) | Completada | ver `git log --grep=5a` |
-| 5b | Reembolso desde el admin para cobros sin pedido | Pendiente | — |
+| 5b | Reembolso desde el admin para cobros sin pedido | Completada | ver `git log --grep=5b` |
 | 5c | Comando de mantenimiento periódico | Pendiente | — |
 | 5d | Reserva de stock | Descartada: desproporcionada para el alcance; el caso se resuelve con el reembolso de la 5b (§7) | — |
 | Fases 6–9 | Historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
@@ -342,8 +342,8 @@ aprobada.
   para todo el sitio): hay que fijar el valor tras la prueba manual antes de desplegar.
 - La regla de V3 cubre la API. En el admin de Django (`/admin/`) un staff solo gestiona usuarios si se le conceden
   permisos de modelo explícitos; no concederlos a cuentas que no sean de superusuario.
-- Sin reserva de stock: un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED` y los
-  reembolsos son manuales.
+- Sin reserva de stock (5d, descartada): un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED`;
+  el superusuario lo reembolsa desde el admin (5b). Los reembolsos parciales siguen siendo manuales en Stripe.
 - Sin scheduler: `CANCELLING` y `RECONCILING` avanzan solo con una petición del usuario o una acción del admin.
 - Correo de pedido al menos una vez: puede duplicarse si el proceso muere tras aceptar SMTP.
 - R-01 a R-06 (§3.2). Nada se ha probado contra Neon, Stripe real ni el contenedor de producción en Render.
@@ -365,8 +365,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual (2026-12-10, dependencias de 4a): SQLite 655 passed y 89 skipped, también con `prod`; PostgreSQL 18:
-  89 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
+- Estado actual (2026-12-10, tras la 5b): SQLite 674 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
   definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
   entonces).
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
