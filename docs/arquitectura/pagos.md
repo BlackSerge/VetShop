@@ -111,8 +111,9 @@ Solo `payment_intent.succeeded`, con firma verificada. Con el bloqueo Cart → i
 ocurre siempre fuera de cualquier transacción, tras reclamar el evento con `SELECT … FOR UPDATE SKIP LOCKED` y un
 lease de 2 min. Backoff exponencial hasta 10 intentos (`FAILED`). Semántica **al menos una vez**: si el proceso
 muere tras aceptar SMTP, el correo puede duplicarse. Los reintentos los procesa
-`python manage.py process_order_notifications [--limit N] [--requeue-failed]`, que **necesita una ejecución
-periódica externa que hoy no está configurada**.
+`python manage.py process_order_notifications [--limit N] [--requeue-failed]` y también `run_maintenance`, el
+comando periódico que además avanza las cancelaciones y reconciliaciones pendientes (ver el README del backend). En
+producción hay que programarlo (Cron Job de Render); hasta entonces no se ejecuta solo.
 
 ## 8. Administración de pagos
 

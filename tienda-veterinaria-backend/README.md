@@ -240,5 +240,20 @@ Almacenamiento (`STORAGES` en `backend/settings/prod.py`):
 Cloudinary. (Hasta la Fase 4 se usaba `django-cloudinary-storage`, sin mantenimiento desde 2020, que
 sustituía ese comando y obligaba a mantener `STATICFILES_STORAGE` y `--upload-unhashed-files`.)
 
+### Mantenimiento periódico
+
+`python manage.py run_maintenance` confirma con Stripe las cancelaciones de pago pendientes, reconcilia los
+intentos sin PaymentIntent conocido, busca los abandonados cuyo pedido ya se generó por otro intento, procesa la
+cola de correos de pedido y borra los tokens JWT caducados. Solo toca intentos sin cambios desde hace
+`--min-age` minutos (5 por defecto) y como mucho `--limit` de cada tipo (20). Es seguro repetirlo o que coincida
+con peticiones de usuarios: cada intento se bloquea y revalida antes de cambiar. Termina con código distinto de 0
+si algún intento dio un error inesperado.
+
+Sin una ejecución periódica, esos estados solo avanzan cuando el usuario vuelve a pagar o un administrador actúa.
+En Render se programa con un **Cron Job** que use la misma imagen Docker, las mismas variables de entorno y el
+comando `python manage.py run_maintenance`, por ejemplo cada 10 minutos (`*/10 * * * *`). Coste consultado el
+2026-12-10 en la página de precios de Render: 0,00016 USD por minuto de ejecución con 0,5 CPU y 512 MB,
+facturado por segundo (unos 0,70 USD al mes si cada ejecución dura un minuto). En local basta con ejecutarlo a mano.
+
 `python manage.py check --deploy` solo deja la advertencia `security.W004` (HSTS sin configurar) y
 avisos de esquema de drf-spectacular.
