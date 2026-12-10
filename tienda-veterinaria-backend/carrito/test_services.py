@@ -11,7 +11,6 @@ from .exceptions import (
     InvalidQuantityError,
     InsufficientStockError,
     ProductNotFoundError,
-    EmptyCartError,
     
 )
 from productos.models import Categoria, Producto
@@ -179,11 +178,10 @@ class TestCartService:
         count = CartItem.objects.filter(cart_id=cart.id).count()
         assert count == 0
 
-    def test_clear_empty_cart_error(self):
-        
+    def test_clearing_an_empty_cart_is_not_an_error(self):
         cart = CartService.create_anonymous_cart()
-        with pytest.raises(EmptyCartError):
-            CartService.clear_cart(cart.id)
+        CartService.clear_cart(cart.id)
+        assert CartItem.objects.filter(cart_id=cart.id).count() == 0
 
     def test_get_cart_total(self):
         

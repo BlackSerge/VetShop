@@ -12,7 +12,6 @@ from .exceptions import (
     InvalidQuantityError,
     InsufficientStockError,
     ProductNotFoundError,
-    EmptyCartError,
     InvalidSessionKeyError,
 )
 from . import selectors
@@ -180,15 +179,15 @@ class CartService:
     @staticmethod
     @transaction.atomic
     def clear_cart(cart_id: int) -> None:
-        """Vacía completamente un carrito."""
+        """Vacía completamente un carrito.
+
+        Es idempotente: tras un pago el webhook ya vacía el carrito, y la página de éxito lo vacía de nuevo.
+        """
         try:
             cart = selectors.get_cart_by_id(cart_id)
         except CartNotFoundError:
             raise CartNotFoundError(cart_id=cart_id)
         _lock_cart(cart_id)
-
-        if selectors.cart_is_empty(cart_id):
-            raise EmptyCartError()
 
         cart.items.all().delete()
 
