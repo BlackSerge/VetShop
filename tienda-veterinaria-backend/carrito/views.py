@@ -34,11 +34,15 @@ class CartView(APIView):
 
 
     def _get_cart_from_request(self, request):
-       
-        return CartService.get_cart(
-            user=request.user,
-            session_key=request.headers.get(CART_SESSION_KEY_HEADER),
-        )
+        # Un session_key sin carrito (carrito fusionado al iniciar sesión, base de datos recreada) es como no tener
+        # carrito: se crea uno nuevo y la cabecera de la respuesta le da al cliente la clave nueva.
+        try:
+            return CartService.get_cart(
+                user=request.user,
+                session_key=request.headers.get(CART_SESSION_KEY_HEADER),
+            )
+        except CartNotFoundError:
+            return None
 
     def _get_or_create_cart(self, request):
         cart = self._get_cart_from_request(request)
@@ -86,6 +90,7 @@ class CartView(APIView):
       
         product_id = request.data.get("product_id")
         quantity = request.data.get("quantity")
+        cart = None
 
         try:
             if not product_id or not quantity:
