@@ -87,6 +87,7 @@ REST_FRAMEWORK = {
         'password_reset_confirm': '10/hour',
         'refresh': '30/min',
         'password_change': '10/hour',
+        'maintenance': '12/hour',
     },
     # Proxies de confianza delante de Django: 0 usa la IP de la conexión. Detrás de Render hay que verificar la
     # cabecera X-Forwarded-For y fijar TRUSTED_PROXY_COUNT; si no, todos los clientes comparten la IP del proxy.
@@ -194,6 +195,8 @@ STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', 'sk_test_dummy')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', 'whsec_dummy')
 
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+# Token del disparador externo del mantenimiento periódico (api/ops/maintenance/); vacío = desactivado.
+MAINTENANCE_TOKEN = os.getenv('MAINTENANCE_TOKEN', '')
 # Ruta del admin de Django. En producción es obligatoria y distinta de admin/ (evita los ataques automáticos).
 ADMIN_URL = os.getenv('ADMIN_URL', 'admin/')
 

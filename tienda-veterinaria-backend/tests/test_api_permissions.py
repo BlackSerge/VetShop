@@ -18,6 +18,7 @@ PUBLIC_ROUTES = {
     "api/cuentas/token/refresh/",
     "api/cuentas/token/verify/",
     "api/docs/",
+    "api/ops/maintenance/",  # sin JWT: exige su propio token (MAINTENANCE_TOKEN) y responde 404 sin él
     "api/schema/",
     "api/pedidos/webhook/",
     "api/productos/brands/",

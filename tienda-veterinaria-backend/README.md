@@ -52,6 +52,7 @@ cp .env.example .env
 | `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |
 | `TRUSTED_PROXY_COUNT` | **Sí, antes de desplegar** | Proxies de confianza delante de Django para identificar al cliente en los límites de peticiones (0 por defecto: con 0 detrás de Render todos los clientes compartirían un único límite). Ver `docs/AUDITORIA.md` §6 |
 | `ADMIN_URL` | **Sí en producción** | Ruta del admin de Django terminada en `/` y distinta de `admin/` (p. ej. una ruta difícil de adivinar); en local, `admin/` |
+| `MAINTENANCE_TOKEN` | No | Token del disparador del mantenimiento periódico (`/api/ops/maintenance/`, ver «Mantenimiento periódico»); vacío lo desactiva |
 | `HSTS_SECONDS` | No | Duración de HSTS en segundos (3600 por defecto; subir, p. ej. a 31536000, cuando todo funcione bien por HTTPS) |
 | `STRIPE_PUBLIC_KEY` | No | Se lee pero el backend no la usa (la usa el frontend como `VITE_STRIPE_PUBLIC_KEY`) |
 
@@ -250,10 +251,27 @@ con peticiones de usuarios: cada intento se bloquea y revalida antes de cambiar.
 si algún intento dio un error inesperado.
 
 Sin una ejecución periódica, esos estados solo avanzan cuando el usuario vuelve a pagar o un administrador actúa.
-En Render se programa con un **Cron Job** que use la misma imagen Docker, las mismas variables de entorno y el
-comando `python manage.py run_maintenance`, por ejemplo cada 10 minutos (`*/10 * * * *`). Coste consultado el
-2026-12-10 en la página de precios de Render: 0,00016 USD por minuto de ejecución con 0,5 CPU y 512 MB,
-facturado por segundo (unos 0,70 USD al mes si cada ejecución dura un minuto). En local basta con ejecutarlo a mano.
+En local basta con ejecutarlo a mano.
+
+En producción, sin coste, lo dispara cada hora el workflow `.github/workflows/maintenance.yml` de GitHub Actions
+llamando a `POST /api/ops/maintenance/`:
+
+- El endpoint no usa JWT: exige la cabecera `X-Maintenance-Token` con el valor de `MAINTENANCE_TOKEN` (al menos 32
+  caracteres aleatorios; genéralo con `python -c "import secrets; print(secrets.token_urlsafe(48))"`). Sin token
+  configurado o con uno más corto, el endpoint queda desactivado; con un token incorrecto responde 404 sin ejecutar
+  nada (la protección es el token, no que la ruta esté oculta). Límite: 12 llamadas válidas por hora con un cupo
+  global; las de token incorrecto no cuentan, para que nadie pueda agotar el cupo y bloquear la llamada legítima.
+- Cada llamada procesa como mucho 3 intentos de cada tipo y 2 correos, no empieza trabajo nuevo pasados 10 s y
+  solo procesa los correos si quedan al menos 5 s de margen, para caber en el límite de 30 s de Gunicorn. Responde 500 si algún intento dio error, y el workflow falla.
+- Configuración: `MAINTENANCE_TOKEN` en Render, y en GitHub (Settings > Secrets and variables > Actions) el secreto
+  `MAINTENANCE_TOKEN` con el mismo valor y la variable `MAINTENANCE_URL` con
+  `https://<servicio>.onrender.com/api/ops/maintenance/`. Sin la variable, el workflow no hace nada.
+  El log del workflow solo muestra el código HTTP, no el cuerpo de la respuesta.
+- Plan gratuito de Render (consultado el 2026-12-10): 750 horas al mes por workspace y la API se duerme tras 15 min
+  sin tráfico. Un mes tiene como mucho 744 h, así que un único servicio web gratuito no puede agotarlas aunque esté
+  siempre despierto; la llamada horaria lo mantiene despierto unos 15-20 min por hora. Si el workspace tuviera otros
+  servicios web gratuitos, comparten esas horas. GitHub desactiva los workflows programados tras 60 días sin
+  actividad en el repositorio.
 
 `python manage.py check --deploy` solo deja la advertencia `security.W004` (HSTS sin configurar) y
 avisos de esquema de drf-spectacular.

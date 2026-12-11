@@ -1,11 +1,15 @@
+import hmac
 import os
+import time
 
+from django.conf import settings
 from django.db.migrations.recorder import MigrationRecorder
 from django.db import connection
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from backend.release import RELEASE
@@ -73,5 +77,66 @@ class OpsStatusView(APIView):
             "migrations": _last_migrations(),
         }
         response = Response(data)
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+MIN_TOKEN_LENGTH = 32
+# Gunicorn corta la petición a los 30 s: no se empieza trabajo nuevo pasados estos segundos.
+MAINTENANCE_TIME_BUDGET = 10
+
+
+def _maintenance_token_is_valid(request) -> bool:
+    expected = settings.MAINTENANCE_TOKEN or ""
+    given = request.headers.get("X-Maintenance-Token", "")
+    return len(expected) >= MIN_TOKEN_LENGTH and hmac.compare_digest(given.encode(), expected.encode())
+
+
+class MaintenanceThrottle(ScopedRateThrottle):
+    """Limita solo las llamadas con token válido, con un cupo global.
+
+    Si contara también las del resto, cualquiera podría agotar el cupo (detrás del proxy de Render todos comparten
+    IP) y bloquear la llamada legítima. Las de token incorrecto no tocan la base de datos, así que no necesitan límite.
+    """
+
+    def allow_request(self, request, view):
+        if not _maintenance_token_is_valid(request):
+            return True
+        return super().allow_request(request, view)
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": "global"}
+
+
+class MaintenanceView(APIView):
+    """Disparador del mantenimiento periódico para un programador externo (GitHub Actions).
+
+    Sin JWT: se autentica con su propio token (`MAINTENANCE_TOKEN`), que no da acceso a nada más. Sin token configurado
+    (o con uno corto) el endpoint queda desactivado. Responde 404 con un token incorrecto solo para no dar pistas
+    sobre la causa; la protección real es el token, no que la ruta no se vea.
+    """
+
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [MaintenanceThrottle]
+    throttle_scope = "maintenance"
+
+    @extend_schema(exclude=True)
+    def post(self, request):
+        from pedidos import maintenance
+
+        if not _maintenance_token_is_valid(request):
+            return Response(status=404)
+        report = maintenance.run(
+            min_age=5, limit=3, outbox_limit=2, deadline=time.monotonic() + MAINTENANCE_TIME_BUDGET
+        )
+        outbox = report.outbox
+        data = {
+            "steps": report.steps,
+            "outbox": None if outbox is None else {"sent": outbox.sent, "retried": outbox.retried, "failed": outbox.failed},
+            "errors": report.errors,
+            "out_of_time": report.out_of_time,
+        }
+        response = Response(data, status=500 if report.errors else 200)
         response["Cache-Control"] = "no-store"
         return response

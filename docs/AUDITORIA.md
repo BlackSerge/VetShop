@@ -5,7 +5,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 
 ## Dónde estamos
 
-**Fase actual: 5 (Stripe).** La Fase 4 (dependencias) se cerró el 2026-12-10. Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 6 (recuperación del historial de Git), pendiente de empezar.** La Fase 5 (Stripe) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -15,7 +15,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 2 | Tests y validación de contraseñas | Completada |
 | 3 | Seguridad: pagos, autenticación, configuración, CSP (B3) | Completada (2026-12-09) |
 | 4 | Dependencias: 4a backend, 4b frontend, 4c `django-cloudinary-storage` | Completada (2026-12-10) |
-| **5** | **Stripe: reembolsos, comando periódico, reserva de stock, `charges`** | **En diseño** |
+| 5 | Stripe: `charges`, reembolsos, mantenimiento periódico (la reserva de stock, descartada) | Completada (2026-12-11) |
 | 6 | Recuperación del historial de Git | Pendiente |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend) | Pendiente |
 | 8 | Validación integral | Pendiente |
@@ -79,6 +79,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 5a | Dirección del pedido sin `charges` (API actual de Stripe) | Completada | ver `git log --grep=5a` |
 | 5b | Reembolso desde el admin para cobros sin pedido | Completada | ver `git log --grep=5b` |
 | 5c | Comando de mantenimiento periódico (`run_maintenance`) | Completada; programarlo en Render es tarea del despliegue (§6) | ver `git log --grep=5c` |
+| 5e | Disparo gratuito del mantenimiento: endpoint con token propio y workflow horario de GitHub Actions | Completada; el workflow se activa al publicar (Fase 9) | ver `git log --grep=5e` |
 | 5d | Reserva de stock | Descartada: desproporcionada para el alcance; el caso se resuelve con el reembolso de la 5b (§7) | — |
 | Fases 6–9 | Historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
 
@@ -220,6 +221,23 @@ dependencias transitivas que seguían fijadas en el lockfile (`brace-expansion`,
 versión mayor ni `overrides`. Verificado: `pnpm audit` y `pnpm peers check` limpios, `pnpm build` y `pnpm lint`
 correctos (el lint no cubre `.ts`/`.tsx`, Fase 7) y prueba de compra en el navegador.
 
+### 3.6. Auditoría del disparador de mantenimiento (2026-12-11, tarea 5e)
+
+Auditoría estática del endpoint `api/ops/maintenance/` y del workflow. Sin hallazgos críticos ni altos; el token no
+da acceso a datos y solo ejecuta pasos idempotentes.
+
+| Id | Sev. | Hallazgo | Estado |
+|---|---|---|---|
+| M-1 | Media | El límite se contaba antes del token y por IP: tras el proxy de Render cualquiera podía agotar el cupo y bloquear la llamada legítima | Corregido: solo cuentan las llamadas con token válido, con un cupo global (12/h); un token incorrecto nunca da 429 |
+| B-1 | Baja | El workflow escribía la respuesta del endpoint en un log potencialmente público | Corregido: solo se muestra el código HTTP; `--proto '=https'` |
+| B-2 | Baja | El plazo de 10 s no se aplicaba durante la Outbox ni dentro de una reconciliación lenta (Gunicorn corta a los 30 s) | Mitigado: la Outbox solo arranca con 5 s de margen y procesa 2 correos por llamada; el resto lo cubren los reintentos y las concesiones de 2 minutos |
+| I-1 | Info | El 404 no oculta que el endpoint existe | Documentado: la protección real es el token |
+| I-5 | Info | Las ramas remotas comprometidas contienen workflows que vuelcan secretos | Pendiente: no crear el secreto `MAINTENANCE_TOKEN` en GitHub hasta limpiar el remoto (Fase 9) |
+
+Pruebas: la suite de SQLite y la de PostgreSQL pasan; las mutaciones (cupo por IP, contar tokens incorrectos, sin
+margen de la Outbox, sin plazo, sin longitud mínima, sin límite) las detecta alguna prueba. No verificado: la IP real que
+llega a Render, la visibilidad de los logs de Actions y dos llamadas válidas simultáneas en PostgreSQL.
+
 ## 4. Incidente de GitHub
 
 ### 4.1. Hechos (confirmados el 2026-11-21 con la API pública de GitHub)
@@ -315,8 +333,10 @@ Tareas manuales del propietario (fuera del alcance del asistente):
   `backend.settings.prod`.
 - Mejora posterior a la auditoría: un `docker-compose.yml` de desarrollo (PostgreSQL y API) para que un clon arranque con
   `docker compose up` y la base de datos no dependa del `.env`.
-- Programar `python manage.py run_maintenance` como Cron Job de Render (misma imagen y variables; por ejemplo cada
-  10 minutos). Sustituye a ejecutar `process_order_notifications` y `flushexpiredtokens` por separado.
+- Al publicar (Fase 9): definir `MAINTENANCE_TOKEN` en Render y, en GitHub, el secreto `MAINTENANCE_TOKEN` y la variable
+  `MAINTENANCE_URL` para activar `.github/workflows/maintenance.yml` (gratis; sin Cron Job de pago). Añadir
+  `MAINTENANCE_TOKEN` a `.env.production.example`. **No crear el secreto en GitHub hasta limpiar el remoto** (las
+  ramas comprometidas contienen workflows que vuelcan los secretos).
 
 Paso final del frontend (junto con la revisión de la interfaz): el `node_modules` de Windows ya se sustituyó por una
 instalación de Linux con pnpm (2026-12-09; `build` funciona y no hay cobertura de TS ni de ESLint para `.ts` y `.tsx`,
@@ -344,8 +364,9 @@ aprobada.
   permisos de modelo explícitos; no concederlos a cuentas que no sean de superusuario.
 - Sin reserva de stock (5d, descartada): un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED`;
   el superusuario lo reembolsa desde el admin (5b). Los reembolsos parciales siguen siendo manuales en Stripe.
-- Hasta programar `run_maintenance` en Render (5c), `CANCELLING` y `RECONCILING` avanzan solo con una petición del
-  usuario o una acción del admin, y la Outbox y los tokens caducados no se procesan solos.
+- Hasta activar el workflow de mantenimiento (5e, Fase 9), `CANCELLING` y `RECONCILING` avanzan solo con una petición
+  del usuario o una acción del admin, y la Outbox y los tokens caducados no se procesan solos. Después, con un
+  retraso de hasta una hora; GitHub desactiva el workflow tras 60 días sin actividad en el repositorio.
 - Correo de pedido al menos una vez: puede duplicarse si el proceso muere tras aceptar SMTP.
 - R-01 a R-06 (§3.2). Nada se ha probado contra Neon, Stripe real ni el contenedor de producción en Render.
 - `VETSHOP_ALLOW_GATE_IN_ATOMIC` (desactiva las guardas contra transacciones abiertas) solo vale `True` en
@@ -397,6 +418,8 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
   `PAID_UNFULFILLED` (`insufficient_stock`); reembolso desde el servicio del admin → Stripe confirma `succeeded`, se
   registra `REFUNDED` con el id del reembolso, repetir la llamada con la misma clave devuelve el mismo reembolso, un
   segundo reembolso se rechaza antes de llamar a Stripe y Stripe muestra un único reembolso de 650 céntimos.
+  El propietario repitió el caso (intento 14) con el botón «Reembolsar en Stripe» del admin de Django: correcto
+  (2026-12-11).
 - Hallazgo de esa prueba (corregido): `stripe.api_key` solo se fijaba al importar `pedidos/services.py`; en la consola
   y en los comandos de gestión Stripe respondía `No API key provided`. Ahora la fija la capa única de Stripe
   (`stripe_gateway`) antes de cada llamada. El reembolso fallido no se registró (se trató como respuesta incierta).

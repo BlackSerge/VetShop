@@ -113,7 +113,7 @@ lease de 2 min. Backoff exponencial hasta 10 intentos (`FAILED`). Semántica **a
 muere tras aceptar SMTP, el correo puede duplicarse. Los reintentos los procesa
 `python manage.py process_order_notifications [--limit N] [--requeue-failed]` y también `run_maintenance`, el
 comando periódico que además avanza las cancelaciones y reconciliaciones pendientes (ver el README del backend). En
-producción hay que programarlo (Cron Job de Render); hasta entonces no se ejecuta solo.
+producción lo dispara cada hora GitHub Actions a través de `POST /api/ops/maintenance/`, protegido por su propio token.
 
 ## 8. Administración de pagos
 

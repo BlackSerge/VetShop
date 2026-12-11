@@ -21,6 +21,7 @@ APPROVED_RATES = {
     "password_reset_confirm": "10/hour",
     "refresh": "30/min",
     "password_change": "10/hour",
+    "maintenance": "12/hour",
 }
 
 

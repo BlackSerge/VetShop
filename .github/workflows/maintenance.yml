@@ -1,0 +1,32 @@
+# Mantenimiento periódico del backend: llama cada hora al endpoint protegido api/ops/maintenance/.
+# Necesita en el repositorio el secreto MAINTENANCE_TOKEN (el mismo valor que en Render) y la variable
+# MAINTENANCE_URL (https://<servicio>.onrender.com/api/ops/maintenance/). Sin la variable no hace nada.
+# Render gratis duerme la API tras 15 min sin tráfico: la llamada la despierta (puede tardar ~1 min).
+name: Mantenimiento periódico
+
+on:
+  schedule:
+    - cron: "23 * * * *"  # cada hora, fuera del minuto 0 (el más cargado en GitHub)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ vars.MAINTENANCE_URL != '' }}
+    steps:
+      - name: Llamar al endpoint de mantenimiento
+        env:
+          MAINTENANCE_URL: ${{ vars.MAINTENANCE_URL }}
+          MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
+        run: |
+          # El cuerpo de la respuesta no se escribe en el log (repositorio público): solo el código HTTP.
+          curl --fail --silent --show-error --proto '=https' --max-time 120 --retry 2 --retry-delay 30 \
+            --output /dev/null --write-out 'HTTP %{http_code}\n' \
+            -X POST -H "X-Maintenance-Token: ${MAINTENANCE_TOKEN}" "${MAINTENANCE_URL}"
