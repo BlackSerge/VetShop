@@ -5,7 +5,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 
 ## Dónde estamos
 
-**Fase actual: 6 (recuperación del historial de Git), pendiente de empezar.** La Fase 5 (Stripe) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 7 (calidad y mantenibilidad), pendiente de empezar.** La Fase 6 (historial de Git) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -16,7 +16,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 3 | Seguridad: pagos, autenticación, configuración, CSP (B3) | Completada (2026-12-09) |
 | 4 | Dependencias: 4a backend, 4b frontend, 4c `django-cloudinary-storage` | Completada (2026-12-10) |
 | 5 | Stripe: `charges`, reembolsos, mantenimiento periódico (la reserva de stock, descartada) | Completada (2026-12-11) |
-| 6 | Recuperación del historial de Git | Pendiente |
+| 6 | Recuperación del historial de Git | Completada (2026-12-11) |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend) | Pendiente |
 | 8 | Validación integral | Pendiente |
 | 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Pendiente; requiere la 6 |
@@ -28,7 +28,8 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 
 - **Qué se hizo:** una auditoría completa (código, dependencias, Git, despliegue) y una remediación por fases,
   cada tarea en su propio commit local con pruebas. Todo el trabajo está en `main` y es **local**: nada se ha
-  publicado ni desplegado (`origin/main` sigue en `964b6c0`).
+  publicado ni desplegado (`origin/main` sigue en `964b6c0`, la raíz huérfana; en local la historia se reescribió en la
+  Fase 6, §4.3).
 - **Corregido:** despliegue y compatibilidad (Fase 1), tests y contraseñas (Fase 2), congelación operativa para
   desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
@@ -48,16 +49,16 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 
 | Tarea | Objetivo | Estado | Commit |
 |---|---|---|---|
-| Fase 0 | Preservar y diagnosticar Git | Diagnóstico hecho; el resto, en la Fase 6 | — |
-| Fase 1 | Despliegue y compatibilidad | Completada | `ca4afab`, `8a86bf2`, `f1f6a2a` |
-| Fase 2 | Tests y validación de contraseñas | Completada | `47662aa`, `a978995`, `c7f2c70` |
-| Fase 3 · B0 | Congelación de operaciones | Completada | `d097e11`, `40ecb71` |
-| Fase 3 · Etapa 1 | Núcleo de pagos (V1, V2) | Implementada; sus reservas son A-01…A-10 | `c6129f4` |
-| A-09 | Pruebas deterministas de carreras | Completada | `07d7845` |
-| A-10 | Fusión del carrito del login atómica | Completada | `1d938df` |
-| A-01 | Correo de pedido por Outbox | Completada | `1a15b14` |
-| A-02 | Acciones del admin fuera de la transacción | Completada | `5c346d6`, `3205853` |
-| A-04 | `CREATING` sin llamadas no se retoma obsoleto | Completada | `0b74e9e` |
+| Fase 0 | Preservar y diagnosticar Git | Completada con la Fase 6 | — |
+| Fase 1 | Despliegue y compatibilidad | Completada | `645a039`, `f7eaf55`, `55288b2` |
+| Fase 2 | Tests y validación de contraseñas | Completada | `8f231d8`, `e13526e`, `03eebac` |
+| Fase 3 · B0 | Congelación de operaciones | Completada | `a0e5e82`, `644a47a` |
+| Fase 3 · Etapa 1 | Núcleo de pagos (V1, V2) | Implementada; sus reservas son A-01…A-10 | `d5345aa` |
+| A-09 | Pruebas deterministas de carreras | Completada | `a21b12c` |
+| A-10 | Fusión del carrito del login atómica | Completada | `b29220c` |
+| A-01 | Correo de pedido por Outbox | Completada | `7488623` |
+| A-02 | Acciones del admin fuera de la transacción | Completada | `fb5cc99`, `356e333` |
+| A-04 | `CREATING` sin llamadas no se retoma obsoleto | Completada | `b9f3a41` |
 | A-03 | `PENDING` inviable deja de ser cobrable | Completada la corrección en `_plan`; el barrido tras escrituras del carrito, aplazado | ver `git log --grep=A-03` |
 | A-07 | Campos de resolución coherentes | Completada | ver `git log --grep=A-07` |
 | A-08 | Código muerto y `discover_and_cancel` | Completada | ver `git log --grep=A-08` |
@@ -71,8 +72,8 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | V5, V7 | Secretos obligatorios en producción y login/registro | Completadas | ver `git log --grep=V5`, `--grep=V7` |
 | V8, P8 | Contraseña actual para cambiar el email y borrar la cuenta | Completadas | ver `git log --grep=V8`, `--grep=P8` |
 | P1–P6 | IP, logging, restablecimiento, carrito, imágenes, cuentas | Completadas | ver `git log --grep=P1`… `--grep=P6` |
-| Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `265ed62`, `9cb03ff`, `66c4238`, `a7d8bc0`, `ea8acee`, `743e287`, `371a9a8` |
-| B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `64f3b4b`, `c472075`, `41eb4a3` |
+| Entorno local | Pnpm como único gestor, semilla de 12 productos con imágenes locales, correo de desarrollo legible, plantillas `.env` por proyecto y guía local | Completada | `3509dd9`, `81b9fb5`, `0164f92`, `b6d8f35`, `67c6192`, `0667476`, `b9134a8` |
+| B3 | Cabeceras de seguridad y CSP en `vercel.json`; fuera el catálogo inventado del frontend | Completada (la prueba definitiva, en Vercel, queda para la Fase 9) | `57eda85`, `456f3ac`, `6827426` |
 | 4a | Dependencias del backend con avisos de seguridad (§3.5) | Completada: `pip-audit` sin avisos en producción ni en desarrollo | ver `git log --grep=4a` |
 | 4b | Dependencias del frontend con avisos de seguridad (§3.5) | Completada: `pnpm audit` sin avisos | ver `git log --grep=4b` |
 | 4c | Retirar `django-cloudinary-storage` (abandonado) y sus apaños de `collectstatic` | Completada | ver `git log --grep=4c` |
@@ -81,7 +82,8 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 5c | Comando de mantenimiento periódico (`run_maintenance`) | Completada; programarlo en Render es tarea del despliegue (§6) | ver `git log --grep=5c` |
 | 5e | Disparo gratuito del mantenimiento: endpoint con token propio y workflow horario de GitHub Actions | Completada; el workflow se activa al publicar (Fase 9) | ver `git log --grep=5e` |
 | 5d | Reserva de stock | Descartada: desproporcionada para el alcance; el caso se resuelve con el reembolso de la 5b (§7) | — |
-| Fases 6–9 | Historial Git, calidad, validación, publicación | Pendientes (Fase 9 bloqueada por la 6 y el incidente) | — |
+| Fase 6 | Recuperar la historia anterior a 2026-04 en `main`, limpia de secretos | Completada (2026-12-11), §4.3 | reescritura (sin commit propio) |
+| Fases 7–9 | Calidad, validación, publicación | Pendientes (Fase 9 bloqueada por el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -93,8 +95,8 @@ queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras d
 
 | # | Hallazgo | Sev. | Estado |
 |---|---|---|---|
-| V1 | IDOR: PaymentIntent con el carrito de otro usuario | Alta | **Corregido** (`c6129f4`) |
-| V2 | Lo pagado no se compara con el pedido | Alta | **Corregido** (`c6129f4`) |
+| V1 | IDOR: PaymentIntent con el carrito de otro usuario | Alta | **Corregido** (`d5345aa`) |
+| V2 | Lo pagado no se compara con el pedido | Alta | **Corregido** (`d5345aa`) |
 | V3 | Escalada staff → superusuario (`UserAdminRetrieveUpdateDestroyAPIView`, `IsAdminUser`) | Media/Alta | Corregido (staff gestiona solo clientes; `is_staff` solo lo cambia un superusuario) |
 | V4 | Sin límites de peticiones (`DEFAULT_THROTTLE_RATES` comentado) | Alta | Corregido (límites por IP y por usuario; el webhook está exento) |
 | V5 | Secretos ficticios por defecto en producción (`SECRET_KEY`, Stripe) | Alta | Corregido (producción no arranca sin secretos válidos) |
@@ -114,25 +116,25 @@ queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras d
 | P4 | Usuario autenticado sin carrito recibe un carrito anónimo | Corregido |
 | P5 | Imágenes del admin sin validación de tipo y tamaño | Corregido (JPG, PNG, WebP o GIF de hasta 5 MB) |
 | P6 | Usuarios creados por la API admin con contraseña `''` | Corregido (contraseña no usable) |
-| P7 | Error de Stripe devuelto con 403 | Corregido en pagos (`c6129f4`) |
+| P7 | Error de Stripe devuelto con 403 | Corregido en pagos (`d5345aa`) |
 | P8 | Borrado de cuenta sin confirmar la contraseña | Corregido |
 
-### 3.2. Revisión del núcleo de pagos (2026-11-26, sobre `c6129f4`)
+### 3.2. Revisión del núcleo de pagos (2026-11-26, sobre `d5345aa`)
 
 Sin defectos críticos. Cada uno se reprodujo con una sonda.
 
 | # | Defecto | Estado |
 |---|---|---|
-| A-01 | Correo duplicado en cada reentrega del webhook | Corregido (`1a15b14`) |
-| A-02 | Acciones del admin llamaban a Stripe dentro de la transacción del admin | Corregido (`5c346d6`) |
+| A-01 | Correo duplicado en cada reentrega del webhook | Corregido (`7488623`) |
+| A-02 | Acciones del admin llamaban a Stripe dentro de la transacción del admin | Corregido (`fb5cc99`) |
 | A-03 | Un `PENDING` sigue cobrable si el carrito se vacía o baja el stock | Corregido al pedir pago; barrido aplazado |
-| A-04 | Un `CREATING` se retomaba con una instantánea de cualquier antigüedad | Corregido (`0b74e9e`) |
+| A-04 | Un `CREATING` se retomaba con una instantánea de cualquier antigüedad | Corregido (`b9f3a41`) |
 | A-05 | El inventario solo es atómico en pagos; un `PATCH` del panel pisa un descuento concurrente | Corregido (concurrencia optimista con `expected_stock`) |
 | A-06 | Una reconciliación hace hasta 10 llamadas `list` por petición (supera los 30 s de Gunicorn) | Corregido (2 páginas como máximo) |
 | A-07 | Campos de resolución obsoletos tras el cobro tardío de un `ABANDONED` | Corregido |
 | A-08 | Código muerto: rama inalcanzable de `_supersede_siblings`, `discover_and_cancel` incompleto, excepciones sin uso | Corregido |
-| A-09 | Pruebas con aserciones de rango y carreras no deterministas | Corregido (`07d7845`) |
-| A-10 | El merge del carrito al iniciar sesión escribía sin transacción ni bloqueo | Corregido (`1d938df`) |
+| A-09 | Pruebas con aserciones de rango y carreras no deterministas | Corregido (`a21b12c`) |
+| A-10 | El merge del carrito al iniciar sesión escribía sin transacción ni bloqueo | Corregido (`b29220c`) |
 
 Riesgos plausibles sin demostrar: **R-01** el peor caso de `create-payment-intent` puede superar los 30 s de
 Gunicorn (lo acota A-06); **R-02** el pooler de Neon (PgBouncer en modo transacción) rompería los cerrojos
@@ -282,11 +284,25 @@ llega a Render, la visibilidad de los logs de Actions y dos llamadas válidas si
 - Ninguna operación remota sin autorización expresa.
 - Antes de publicar: contención completa, rotación de secretos y limpieza del historial (`git filter-repo`) o
   repositorio nuevo.
-- Recuperación del historial (Fase 6): `main` se sustituyó por `964b6c0`, sin ancestro común. La historia anterior
-  está en la rama local `codex/analyze-project-architecture-and-context` (`19fddfe`). `stash@{1}` solo lo retiene el
-  reflog y necesita una referencia de protección. Estrategia candidata: un commit de enlace con el árbol actual y
-  padre `19fddfe` (`git commit-tree`), o conservar la historia antigua en una rama. Nunca recuperar los commits
-  remotos maliciosos.
+- Recuperación del historial (Fase 6, 2026-12-11, autorizada por el propietario como única excepción a «no reescribir
+  commits»): con `git filter-repo`, en un clon desechable, `964b6c0` («Initial commit») se colgó del último commit
+  antiguo (`19fddfe`) y pasó a llamarse `refactor: restructure the project (v1.0.0)` (`e5aec30`). `main` tiene ahora
+  139 commits en orden cronológico desde `4d1c81a` (2025-12-06). En la misma pasada:
+  - se quitaron de toda la historia `.env_db`, los `.pem` de mkcert y `__pycache__`/`.pyc`;
+  - se sustituyeron por `***REMOVED***` la contraseña de aplicación de Gmail, la API key de Cloudinary y la contraseña
+    de PostgreSQL local de los archivos de configuración antiguos (`.env.example`, `.env.template`,
+    `SETUP_DEVELOPMENT.md`; ya estaban rotadas);
+  - los 14 commits con la identidad `Collaborative Board Dev Team` se reasignaron a BlackSerge: el reflog prueba que se
+    crearon en este equipo (identidad heredada de otro proyecto) y no contienen firmas del incidente.
+
+  Verificado: árbol final idéntico al anterior (`0f23482`), un solo autor y gitleaks sin hallazgos reales (3 falsos
+  positivos: contraseñas ficticias de tests y un marcador `$TOKEN`). Los hashes de este documento se actualizaron; los
+  posteriores a `964b6c0` cambiaron todos. Vuelta atrás: `refs/archivo/main-antes-fase6` (`0f23482`, historia anterior a
+  la reescritura).
+- **Las ramas `codex/analyze-project-architecture-and-context` y `archivo/historia-anterior` (`19fddfe`) y
+  `refs/archivo/*` conservan la historia antigua sin limpiar: solo locales, nunca se publican.** `refs/archivo/stash-1`
+  protege `stash@{1}`. El tag `v1.0.0` sobre `e5aec30` se crea en la Fase 9. Nunca recuperar los commits remotos
+  maliciosos.
 
 ## 5. Decisiones de diseño
 
@@ -428,40 +444,42 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
-493bc6b Local  fix(carrito): clearing an empty cart is not an error
-8987383 Local  fix(carrito): create a new cart when the session key has no cart
-41eb4a3 B3     fix(frontend): allow Stripe subdomains and blob workers in the CSP
-64f3b4b B3     feat(frontend): add a content security policy and security headers
-c472075 B3     fix(frontend): stop inventing products when the backend is unreachable
-056090d Local  docs(auditoria): close phase 3 after the local end-to-end test
-db77292 Local  docs: record the local Stripe test and add the test payment data
-371a9a8 Local  fix(carrito): return the full URL of local product images in the cart
-743e287 Local  build(env): one development and one production template per project
-ea8acee Local  docs: local-first setup guide with sample images, console email and Stripe
-a7d8bc0 Local  feat(productos): seed 12 sample products with local images
-66c4238 Local  feat(settings): print development emails decoded with complete links
-9cb03ff Local  build(frontend): use pnpm as the only package manager
-265ed62 Local  fix(settings): send dev emails to the console and allow the Vite fallback port
-0b74e9e A-04  fix(pagos): do not resume a stale CREATING attempt that never reached Stripe
-3205853 A-02  test(admin): assert persisted state in the read-only form test
-5c346d6 A-02  feat(admin): payment actions as POST-only views outside the admin transaction
-1a15b14 A-01  feat(pedidos): transactional outbox for order confirmation emails
-1d938df A-10  fix(carrito): make the login cart merge atomic and lock both carts
-07d7845 A-09  test(pagos): deterministic race tests and exact assertions for stage 1
-c6129f4 Etapa 1  feat(pagos): persistent payment snapshot, idempotent PaymentIntents and safe webhook
-40ecb71 B0   fix(ops): bound freeze waits, scope lock cleanup and add row repair
-d097e11 B0   feat(ops): add verifiable operations freeze for deployments
-c7f2c70 Fase 2  build(deps): separate test tooling from the production image
-a978995 Fase 2  fix(tests): force isolated settings and block unsafe test databases
-47662aa Fase 2  fix(tests): isolate test database and enforce password validation
-f1f6a2a Fase 1  build(deploy): verify and complete phase 1 deployment fixes
-8a86bf2 Fase 1  build(deploy): fix Docker/requirements/storage blockers for production
-ca4afab        fix(email): configure Gmail SMTP through environment variables
-964b6c0        Initial commit (2026-04-02)
+154b6f5 Local  fix(carrito): clearing an empty cart is not an error
+5da5f95 Local  fix(carrito): create a new cart when the session key has no cart
+6827426 B3     fix(frontend): allow Stripe subdomains and blob workers in the CSP
+57eda85 B3     feat(frontend): add a content security policy and security headers
+456f3ac B3     fix(frontend): stop inventing products when the backend is unreachable
+40284ef Local  docs(auditoria): close phase 3 after the local end-to-end test
+5cbf93a Local  docs: record the local Stripe test and add the test payment data
+b9134a8 Local  fix(carrito): return the full URL of local product images in the cart
+0667476 Local  build(env): one development and one production template per project
+67c6192 Local  docs: local-first setup guide with sample images, console email and Stripe
+b6d8f35 Local  feat(productos): seed 12 sample products with local images
+0164f92 Local  feat(settings): print development emails decoded with complete links
+81b9fb5 Local  build(frontend): use pnpm as the only package manager
+3509dd9 Local  fix(settings): send dev emails to the console and allow the Vite fallback port
+b9f3a41 A-04  fix(pagos): do not resume a stale CREATING attempt that never reached Stripe
+356e333 A-02  test(admin): assert persisted state in the read-only form test
+fb5cc99 A-02  feat(admin): payment actions as POST-only views outside the admin transaction
+7488623 A-01  feat(pedidos): transactional outbox for order confirmation emails
+b29220c A-10  fix(carrito): make the login cart merge atomic and lock both carts
+a21b12c A-09  test(pagos): deterministic race tests and exact assertions for stage 1
+d5345aa Etapa 1  feat(pagos): persistent payment snapshot, idempotent PaymentIntents and safe webhook
+644a47a B0   fix(ops): bound freeze waits, scope lock cleanup and add row repair
+a0e5e82 B0   feat(ops): add verifiable operations freeze for deployments
+03eebac Fase 2  build(deps): separate test tooling from the production image
+e13526e Fase 2  fix(tests): force isolated settings and block unsafe test databases
+8f231d8 Fase 2  fix(tests): isolate test database and enforce password validation
+55288b2 Fase 1  build(deploy): verify and complete phase 1 deployment fixes
+f7eaf55 Fase 1  build(deploy): fix Docker/requirements/storage blockers for production
+645a039        fix(email): configure Gmail SMTP through environment variables
+e5aec30        refactor: restructure the project (v1.0.0) (2026-04-02; antes «Initial commit», `964b6c0`)
+…              60 commits anteriores, de `4d1c81a` (2025-12-06) a `989d6bc` (2026-03-27)
 ```
 
-Referencias Git: `codex/analyze-project-architecture-and-context` = `19fddfe` (historia anterior); `stash@{0}` y
-`stash@{1}` (trabajo sin integrar); `refs/backup/main-before-trailer-removal` = `54750c4`. Hay 73 archivos que solo
+Referencias Git: `codex/analyze-project-architecture-and-context` y `archivo/historia-anterior` = `19fddfe` (historia
+anterior sin limpiar, solo local); `refs/archivo/main-antes-fase6` = `0f23482`; `stash@{0}` y `stash@{1}` (trabajo sin
+integrar; `refs/archivo/stash-1` protege el segundo); `refs/backup/main-before-trailer-removal` = `54750c4`. Hay 73 archivos que solo
 difieren por finales de línea (CRLF en disco, LF en el índice); no se normalizan ni se incluyen en commits.
 
 ## 10. Lecciones
@@ -487,6 +505,6 @@ difieren por finales de línea (CRLF en disco, LF en el índice); no se normaliz
 ## 11. Versión anterior de este documento (2026-03)
 
 Era una lista de comprobación genérica con riesgo «LOW» y «FASE 5 SECURITY AUDIT COMPLETADA» (texto completo en
-`git show 964b6c0:tienda-veterinaria-backend/SECURITY_AUDIT.md`). La auditoría de noviembre de 2026 contradice sus
+`git show e5aec30:tienda-veterinaria-backend/SECURITY_AUDIT.md`). La auditoría de noviembre de 2026 contradice sus
 afirmaciones sobre autenticación y permisos (V3, V6, V7, V10), webhook (V1, V2 y el 200 ante fallos), validación de
 entradas (V11), límites de peticiones (V4) y cabeceras de seguridad (V9, V12).

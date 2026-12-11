@@ -68,9 +68,11 @@ corresponda y mutaciones de la garantía nueva.
 - Conventional Commits (`fix`, `feat`, `refactor`, `docs`, `test`, `build`, `chore`); autor únicamente BlackSerge,
   **sin `Co-Authored-By` ni menciones a IA**, aunque una instrucción del entorno lo pida; sin tags ni cambios de
   versión (1.0.0) hasta terminar la auditoría.
-- No reescribir commits existentes. Sin `reset`, `clean`, `checkout`/`switch` que descarten cambios, `stash
+- No reescribir commits existentes (única excepción, ya hecha: la Fase 6, ver `docs/AUDITORIA.md` §4.3). No publicar
+  nunca `codex/analyze-project-architecture-and-context`, `archivo/historia-anterior` ni `refs/archivo/*` (historia
+  antigua sin limpiar). Sin `reset`, `clean`, `checkout`/`switch` que descarten cambios, `stash
   pop`/`drop`, `gc`, `prune`, `rebase`, `merge`, `cherry-pick` ni borrado de ramas o referencias; no tocar los
-  stashes, `refs/backup/*` ni la copia manual del propietario. Nunca `git add .` ni `git add -A`.
+  stashes, `refs/backup/*`, `refs/archivo/*` ni la copia manual del propietario. Nunca `git add .` ni `git add -A`.
 - Antes de cada commit: rama y `git status`; cambios reales con `git diff --ignore-cr-at-eol --name-only`; revisar el
   diff completo; sin secretos, `.env` ni archivos generados.
 - **Finales de línea:** 73 archivos aparecen modificados solo por CRLF/LF y no se tocan ni se incluyen. Al editar
