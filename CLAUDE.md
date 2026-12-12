@@ -29,8 +29,8 @@ Estado actual: ver `docs/AUDITORIA.md` §2. Rama de trabajo: `main`, solo con co
 ## Reglas permanentes
 
 **Cambios:** en el lugar más pequeño; sin refactorizaciones masivas; el frontend se modifica cuando la tarea lo
-requiera, y un cambio de contrato de API incluye revisar y adaptar el frontend que lo usa (sin tests de frontend
-todavía: verificar con `pnpm build` y una prueba en el navegador); sin dependencias nuevas sin justificarlas; sin modificar migraciones aplicadas ni configuración de
+requiera, y un cambio de contrato de API incluye revisar y adaptar el frontend que lo usa (verificar con `pnpm build`,
+`pnpm vitest run` y una prueba en el navegador); sin dependencias nuevas sin justificarlas; sin modificar migraciones aplicadas ni configuración de
 producción sin autorización; Stripe se conserva.
 
 **Secretos:** nunca mostrar ni copiar contraseñas, tokens, claves o credenciales (usar `<REDACTED>`); no leer `.env`
