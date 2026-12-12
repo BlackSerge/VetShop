@@ -88,6 +88,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 7d | Las variantes `dark:` siguen el tema elegido en la app (`@custom-variant dark` sobre la clase `.dark`) y no el del sistema; fuera `allowedHosts: true` del servidor de desarrollo y el `tailwind.config.js` que Tailwind 4 ya no leía | Completada; la transición desigual entre elementos al cambiar de tema es estructural (293 condicionales `isDark ?`) y se resuelve en la Fase 8 | ver `git log --grep=7d` |
 | 7e · P2 | Logging de los errores inesperados del backend: los `except Exception` que devolvían 500 sin rastro registran la traza con `logger.exception`, cada app tiene su logger en `LOGGING` y el error de subida de imágenes ya no reenvía al cliente el mensaje interno (p. ej. de Cloudinary) | Completada | ver `git log --grep=P2` |
 | 7e · I2 | Las ediciones de cuentas de clientes por el staff quedan en el registro de actividad (`ADMIN_UPDATE`), con el administrador y los nombres de los campos, nunca sus valores | Completada | ver `git log --grep=I2` |
+| 7f | El panel de administración (con `recharts`) se descarga aparte, solo al entrar en él (`React.lazy`) | Completada: el bundle principal baja de 1056 kB a 660 kB; el del admin, 421 kB | ver `git log --grep=7f` |
 | Fases 7–9 | Calidad, validación, publicación | Pendientes (Fase 9 bloqueada por el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03

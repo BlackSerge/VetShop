@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -10,20 +10,20 @@ import { CartPage, CheckoutPage, SuccessPage } from './features/cart';
 import { LoginPage, RegisterPage, ResetPasswordRequestPage, ResetPasswordConfirmPage, ChangePasswordPage, ProfilePage, PrivateRoute, useAuthStore } from './features/auth';
 import NotFoundPage from './pages/NotFoundPage'; // <--- 404
 
-import { 
-  AdminPanelPage, 
-  AdminProductListPage, 
-  AdminProductFormPage, 
-  AdminProductImageManagerPage, 
-  AdminCategoryListPage, 
-  AdminCategoryFormPage, 
-  AdminUserListPage, 
-  AdminUserDetailPage,
-  AdminLayout
-} from './features/admin';
+// El panel de administración (con recharts) solo lo usa el staff: se descarga aparte, al entrar en él.
+const loadAdmin = () => import('./features/admin');
+const AdminPanelPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminPanelPage })));
+const AdminProductListPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminProductListPage })));
+const AdminProductFormPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminProductFormPage })));
+const AdminProductImageManagerPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminProductImageManagerPage })));
+const AdminCategoryListPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminCategoryListPage })));
+const AdminCategoryFormPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminCategoryFormPage })));
+const AdminUserListPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminUserListPage })));
+const AdminUserDetailPage = lazy(() => loadAdmin().then((m) => ({ default: m.AdminUserDetailPage })));
+const AdminLayout = lazy(() => loadAdmin().then((m) => ({ default: m.AdminLayout })));
 
 
-import { Header, Footer, ScrollToTop, useThemeStore } from './shared';
+import { Header, Footer, ScrollToTop, LoadingSpinner, useThemeStore } from './shared';
 import { useCartStore } from './features/cart';
 
 
@@ -93,7 +93,7 @@ const App = () => {
 
           {/* --- RUTAS ADMIN (SOLO STAFF) --- */}
           <Route element={<PrivateRoute requireStaff={true} />}>
-              <Route path="/admin-panel" element={<AdminLayout />}>
+              <Route path="/admin-panel" element={<Suspense fallback={<LoadingSpinner />}><AdminLayout /></Suspense>}>
                   <Route index element={<AdminPanelPage />} />
                   
                   {/* Productos */}
