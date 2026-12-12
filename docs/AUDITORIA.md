@@ -1,11 +1,11 @@
 # VetShop — Auditoría de seguridad y plan de remediación
 
-Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-10**.
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-11**.
 Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
 
 ## Dónde estamos
 
-**Fase actual: 7 (calidad y mantenibilidad), pendiente de empezar.** La Fase 6 (historial de Git) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 8 (frontend: verificación en el navegador y rediseño), en curso.** La Fase 7 (calidad) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -17,8 +17,8 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 4 | Dependencias: 4a backend, 4b frontend, 4c `django-cloudinary-storage` | Completada (2026-12-10) |
 | 5 | Stripe: `charges`, reembolsos, mantenimiento periódico (la reserva de stock, descartada) | Completada (2026-12-11) |
 | 6 | Recuperación del historial de Git | Completada (2026-12-11) |
-| 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend) | Pendiente |
-| 8 | Validación integral | Pendiente |
+| 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend, logging, carga diferida del admin) | Completada (2026-12-11) |
+| 8 | Frontend: verificación en el navegador (tienda y admin), rediseño profesional con un sistema de diseño propio y tema claro/oscuro sincronizado; validación integral | En curso |
 | 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Pendiente; requiere la 6 |
 
 Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de GitHub · §5 decisiones · §6 hoja de ruta ·
@@ -37,7 +37,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
   Autenticación y configuración (Fase 3): límites de peticiones, JWT con blacklist, permisos de cuentas, secretos y HSTS
   en producción, login y perfil endurecidos y entradas validadas.
 - **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
-  historial Git (Fase 6), calidad (Fase 7), validación integral (Fase 8) y publicación (Fase 9).
+  historial Git (Fase 6), calidad (Fase 7), verificación y rediseño del frontend (Fase 8) y publicación (Fase 9).
 - **Incidente:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia y el propietario
   confirmó la rotación de secretos y la revisión de cuentas (2026-12-03); queda limpiar el repositorio remoto (Fase 9).
 - **Entorno local (2026-12-09):** la aplicación corre en local con Docker (PostgreSQL 18 desechable, API en `dev`, Stripe CLI
@@ -89,7 +89,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 7e · P2 | Logging de los errores inesperados del backend: los `except Exception` que devolvían 500 sin rastro registran la traza con `logger.exception`, cada app tiene su logger en `LOGGING` y el error de subida de imágenes ya no reenvía al cliente el mensaje interno (p. ej. de Cloudinary) | Completada | ver `git log --grep=P2` |
 | 7e · I2 | Las ediciones de cuentas de clientes por el staff quedan en el registro de actividad (`ADMIN_UPDATE`), con el administrador y los nombres de los campos, nunca sus valores | Completada | ver `git log --grep=I2` |
 | 7f | El panel de administración (con `recharts`) se descarga aparte, solo al entrar en él (`React.lazy`) | Completada: el bundle principal baja de 1056 kB a 660 kB; el del admin, 421 kB | ver `git log --grep=7f` |
-| Fases 7–9 | Calidad, validación, publicación | Pendientes (Fase 9 bloqueada por el incidente) | — |
+| Fases 8–9 | Frontend (verificación y rediseño), publicación | Fase 8 en curso; la 9, bloqueada por el incidente | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -360,18 +360,19 @@ Tareas manuales del propietario (fuera del alcance del asistente):
   `MAINTENANCE_TOKEN` a `.env.production.example`. **No crear el secreto en GitHub hasta limpiar el remoto** (las
   ramas comprometidas contienen workflows que vuelcan los secretos).
 
-Paso final del frontend (junto con la revisión de la interfaz): el `node_modules` de Windows ya se sustituyó por una
-instalación de Linux con pnpm (2026-12-09; `build` funciona y no hay cobertura de TS ni de ESLint para `.ts` y `.tsx`,
-pendiente de la Fase 7). Falta verificar el panel, incluidos el envío de `expected_stock`
-de A-05, la gestión de tokens de V6 (refresco único, refresh rotado y logout) y los campos de contraseña actual del
-perfil (V8 y P8), revisados a mano pero sin compilar. Las cabeceras de seguridad y la CSP (B3) ya están en
+Frontend (Fase 8): desde la Fase 7 el build comprueba los tipos, ESLint cubre `.ts`/`.tsx` y hay tests de Vitest
+(el `expected_stock` de A-05 y el refresco único de V6 están cubiertos). Falta verificar en el navegador el panel
+completo y los campos de contraseña actual del perfil (V8 y P8). La Fase 8 añade un rediseño profesional
+(`tienda-veterinaria-frontend/PRODUCT.md`): sistema de diseño con tokens, tema claro/oscuro con una sola transición
+y pulido de cada pantalla, conservando funciones y contratos de la API. La subida de imágenes en local falla sin
+credenciales de Cloudinary (`Must supply api_key`); su prueba real queda para la Fase 9. Las cabeceras de seguridad y la CSP (B3) ya están en
 `vercel.json` y se probaron en local sirviendo el build con esas cabeceras (pago con Stripe incluido); la comprobación
 en Vercel queda para la Fase 9.
 
 Alcance previsto de las fases 4–9: **4** auditoría npm y Python sin `npm audit fix --force` indiscriminado y
 revisando el mantenimiento de `django-cloudinary-storage`; **5** reembolsos, comando periódico para `CANCELLING` y
 `RECONCILING`, reserva de stock y el campo `charges`; **6** recuperación del historial; **7** calidad y
-mantenibilidad; **8** validación integral; **9** publicación, solo con la contención completa y la estrategia
+mantenibilidad; **8** verificación y rediseño del frontend y validación integral; **9** publicación, solo con la contención completa y la estrategia
 aprobada.
 
 ## 7. Riesgos residuales vigentes
@@ -450,6 +451,12 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+95e0fad 7f     perf(frontend): load the admin panel on demand
+f123f89 I2     feat(usuarios): record staff edits of customer accounts
+6ffe427 P2     fix(logging): log unexpected errors and stop leaking upload errors
+5ebab1c 7d     fix(frontend): dark mode follows the app theme; tighten the dev server
+5eed91b 7c     test(frontend): API client, cart store, product form and admin table
+ea5846d 7a/7b  build(frontend): type-check and lint the TypeScript sources
 154b6f5 Local  fix(carrito): clearing an empty cart is not an error
 5da5f95 Local  fix(carrito): create a new cart when the session key has no cart
 6827426 B3     fix(frontend): allow Stripe subdomains and blob workers in the CSP
