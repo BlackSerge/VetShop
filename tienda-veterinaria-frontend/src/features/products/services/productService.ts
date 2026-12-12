@@ -1,7 +1,7 @@
 // src/services/productService.ts
 import api from '../../../shared/api/axios';
 import { PaginatedResponse } from '../../../shared/types';
-import { Product, Category } from '../types';
+import { Product, Category, Review } from '../types';
 
 export const productService = {
     getProductBySlug: async (slug: string): Promise<Product> => {
@@ -16,7 +16,7 @@ export const productService = {
         const response = await api.get("/productos/categorias/");
         return Array.isArray(response.data) ? response.data : (response.data.results || []);
     },
-    getBrands: async (): Promise<any> => {
+    getBrands: async (): Promise<string[]> => {
         const response = await api.get("/productos/brands/");
         return response.data;
     },
@@ -24,7 +24,7 @@ export const productService = {
         const response = await api.get<PaginatedResponse<Product>>('/productos/items/?featured=true&page_size=8');
         return response.data.results;
     },
-    createProductReview: async (productId: string | number, payload: {rating: number, comment: string}): Promise<any> => {
+    createProductReview: async (productId: string | number, payload: {rating: number, comment: string}): Promise<Review> => {
         const response = await api.post(`/productos/items/${productId}/reviews/`, payload);
         return response.data;
     }

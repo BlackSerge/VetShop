@@ -50,9 +50,9 @@ const LayoutWithHeader = ({ children }: LayoutProps) => (
 );
 
 const App = () => {
-  const theme = useThemeStore((state: any) => state.theme);
-  const checkAuth = useAuthStore((state: any) => state.checkAuth);
-  const fetchCart = useCartStore((state: any) => state.fetchCart);
+  const theme = useThemeStore((state) => state.theme);
+  const checkAuth = useAuthStore((state) => state.checkAuth);
+  const fetchCart = useCartStore((state) => state.fetchCart);
   
   const isDark = theme === 'dark';
 

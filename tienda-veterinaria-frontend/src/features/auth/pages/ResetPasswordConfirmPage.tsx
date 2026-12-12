@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { useNavigate, Link } from 'react-router-dom';
 import authService from '../services/authService';
 import { LoadingSpinner } from '@/shared';
@@ -6,6 +7,11 @@ import { useThemeStore } from '@/shared';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { Lock, PawPrint, ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+
+interface ResetPasswordErrors {
+  new_password?: string[];
+  detail?: string;
+}
 
 export default function ResetPasswordConfirmPage() {
   const [newPassword, setNewPassword] = useState('');
@@ -17,7 +23,7 @@ export default function ResetPasswordConfirmPage() {
   const queryParams = new URLSearchParams(window.location.search);
   const uidb64 = queryParams.get('uidb64');
   const token = queryParams.get('token');
-  const { theme } = useThemeStore((state) => state.theme);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
 
@@ -33,7 +39,7 @@ export default function ResetPasswordConfirmPage() {
     }
   }, [uidb64, token]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setMessage('');
     setError('');
@@ -58,8 +64,9 @@ export default function ResetPasswordConfirmPage() {
         navigate('/login');
       }, 3000); 
     } catch (err) {
-      console.error("Error confirming password reset:", err.response?.data || err.message);
-      const errorMessage = err.response?.data?.new_password?.[0] || err.response?.data?.detail || 'Error al restablecer. El enlace puede haber caducado.';
+      const data = isAxiosError<ResetPasswordErrors>(err) ? err.response?.data : undefined;
+      console.error("Error confirming password reset:", data || (err instanceof Error ? err.message : err));
+      const errorMessage = data?.new_password?.[0] || data?.detail || 'Error al restablecer. El enlace puede haber caducado.';
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -128,7 +135,7 @@ export default function ResetPasswordConfirmPage() {
                  <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Lock className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
-                        <label htmlFor="new_password" class="sr-only">Nueva contraseña</label>
+                        <label htmlFor="new_password" className="sr-only">Nueva contraseña</label>
                         <input
                             id="new_password"
                             type="password"
@@ -145,7 +152,7 @@ export default function ResetPasswordConfirmPage() {
                 <div className={`flex items-center gap-4 px-5 py-3.5 rounded-2xl border-2 transition-all duration-300 group ${inputContainerClass}`}>
                     <Lock className={`w-5 h-5 ${isDark ? "text-gray-400 group-focus-within:text-purple-400" : "text-gray-400 group-focus-within:text-purple-600"}`} />
                     <div className="flex-1">
-                        <label htmlFor="new_password_confirm" class="sr-only">Confirmar contraseña</label>
+                        <label htmlFor="new_password_confirm" className="sr-only">Confirmar contraseña</label>
                         <input
                             id="new_password_confirm"
                             type="password"

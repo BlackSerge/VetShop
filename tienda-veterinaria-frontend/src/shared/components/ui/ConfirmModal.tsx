@@ -12,7 +12,7 @@ interface ConfirmModalProps {
 }
 
 export default function ConfirmModal({  isOpen, onClose, onConfirm, message, title = "Confirmar Acción", children }: ConfirmModalProps) {
-  const theme = useThemeStore((state: any) => state.theme);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
   if (!isOpen) return null;

@@ -11,10 +11,10 @@ import { useCartStore} from "@/features/cart";
 import ConfirmModal from "../ui/ConfirmModal";
 
 export default function Header() {
-  const { theme, toggleTheme } = useThemeStore() as any;
-  const { user, isAuthenticated, logout, isStaff } = useAuthStore() as any;
-  const cartCount = useCartStore((state: any) => state.count);
-  const isAnimating = useCartStore((state: any) => state.isAnimating);
+  const { theme, toggleTheme } = useThemeStore();
+  const { user, isAuthenticated, logout, isStaff } = useAuthStore();
+  const cartCount = useCartStore((state) => state.count);
+  const isAnimating = useCartStore((state) => state.isAnimating);
 
   const navigate = useNavigate();
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);

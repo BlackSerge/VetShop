@@ -5,8 +5,8 @@ export interface CartItem {
   product_slug: string; 
   product_main_image: string | null; 
   quantity: number;
-  price: number;
-  subtotal: number;
+  price: string;
+  subtotal: string;
 }
 
 export interface Cart {
@@ -14,7 +14,7 @@ export interface Cart {
   user?: number | null;
   session_key?: string; 
   items: CartItem[];
-  total_price: number;
+  total_price: string;
   created_at: string;
   updated_at: string;
 }

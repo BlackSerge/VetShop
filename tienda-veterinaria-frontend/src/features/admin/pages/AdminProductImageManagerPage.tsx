@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { Image as ImageIcon, Plus, ArrowLeft, UploadCloud, Trash2 } from 'lucide-react';
 import { useThemeStore } from '@/shared';
 import adminService from '../services/adminService';
+import { getErrorMessage } from '@/utils/errorHandler';
 import { LoadingSpinner } from '@/shared';
 import ImageUploader from '../components/ImageUploader';
 import AdminFormInput from '../components/AdminFormInput';
@@ -14,7 +15,7 @@ interface ProductWithImages extends ProductoCreateUpdate {
   imagenes?: ImagenProductoAdmin[];
 }
 
-export default function AdminProductImageManagerPage(): JSX.Element {
+export default function AdminProductImageManagerPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
@@ -103,7 +104,7 @@ export default function AdminProductImageManagerPage(): JSX.Element {
       
     } catch (err) {
       console.error(err);
-      toast.error("Error al subir imagen.");
+      toast.error(getErrorMessage(err));
     } finally {
       setIsUploading(false);
     }
@@ -122,7 +123,7 @@ export default function AdminProductImageManagerPage(): JSX.Element {
         toast.success("Imagen eliminada.");
         setFeaturedImage(null); 
         await fetchProductAndImage(); 
-      } catch (err) {
+      } catch {
         toast.error("Error al eliminar imagen.");
       } finally {
         setIsModalOpen(false);

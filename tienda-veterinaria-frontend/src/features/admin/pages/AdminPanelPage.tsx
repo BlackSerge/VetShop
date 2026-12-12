@@ -14,7 +14,7 @@ import SkeletonLoader from '@/features/products/components/ProductCardSkeleton';
 import { useThemeStore } from '@/shared';
 import adminService from '../services/adminService';
 import { formatPrice } from '@/utils/format';
-import type { AdminDashboardStatsResponse } from '../types';
+import type { DashboardStats } from '../types';
 
 interface ColorClass {
   bg: string;
@@ -43,12 +43,7 @@ interface ProductData {
   total_revenue: string | number;
 }
 
-interface SalesByCategory {
-  category: string;
-  total_revenue: number;
-}
-
-export default function AdminPanelPage(): JSX.Element {
+export default function AdminPanelPage(): React.JSX.Element {
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === "dark";
   const [period, setPeriod] = useState<string>(() => {
@@ -65,7 +60,7 @@ export default function AdminPanelPage(): JSX.Element {
     queryKey: ['adminStats', period],
     queryFn: () => adminService.getDashboardStats(period),
     refetchInterval: 30000,
-  }) as { data?: AdminDashboardStatsResponse; isLoading: boolean };
+  }) as { data?: DashboardStats; isLoading: boolean };
 
   useEffect(() => {
     if (stats?.sales_by_category && Array.isArray(stats.sales_by_category) && stats.sales_by_category.length > 1) {
@@ -83,7 +78,7 @@ export default function AdminPanelPage(): JSX.Element {
   const textTitle = isDark ? "text-white" : "text-gray-900";
   const textMuted = isDark ? "text-gray-400" : "text-gray-600";
 
-  const StatCard = ({ title, value, icon, trend, colorClass, subTitle }: StatCardProps): JSX.Element => {
+  const StatCard = ({ title, value, icon, trend, colorClass, subTitle }: StatCardProps): React.JSX.Element => {
     const IconComponent = icon;
     return (
       <div className={`p-5 sm:p-6 rounded-3xl border flex flex-col justify-between h-40 sm:h-44 relative overflow-hidden transition-all hover:shadow-xl group ${cardStyle}`}>
@@ -213,7 +208,7 @@ export default function AdminPanelPage(): JSX.Element {
                 
                 <div className="h-64 sm:h-80 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={(stats.chart_data as unknown as any[]) || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                        <AreaChart data={stats.chart_data || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <defs>
                                 <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="#9333ea" stopOpacity={0.4}/>
@@ -268,7 +263,7 @@ export default function AdminPanelPage(): JSX.Element {
                 
                 <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-4 max-h-80 lg:max-h-none">
                     {stats.top_products && Array.isArray(stats.top_products) && stats.top_products.length > 0 ? (
-                        stats.top_products.map((prod: any, index: number) => (
+                        stats.top_products.map((prod, index) => (
                             <div key={index} className={`flex items-center gap-4 group p-3 rounded-2xl transition-colors ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}>
                                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shadow-sm ${
                                     index === 0 ? 'bg-yellow-100 text-yellow-700' :
@@ -350,7 +345,7 @@ export default function AdminPanelPage(): JSX.Element {
                                 radius={[0, 20, 20, 0]} 
                                 barSize={14} 
                             >
-                                {(stats.sales_by_category as SalesByCategory[]).map((_entry: any, index: number) => (
+                                {stats.sales_by_category.map((_entry, index) => (
                                     <Cell 
                                         key={`cell-${index}`} 
                                         fill={index === activeIndex ? '#8b5cf6' : (isDark ? '#4b5563' : '#f3f4f6')} 

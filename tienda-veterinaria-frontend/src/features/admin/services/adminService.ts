@@ -1,4 +1,7 @@
 import { api } from '@/shared';
+import type {
+    CategoryFormState, ProductSubmitData, ImagenProductoAdmin, UserFormState, GetProductsParams, GetUsersParams,
+} from '../types';
 
 const adminService = {
 
@@ -10,11 +13,11 @@ const adminService = {
         const response = await api.get(`/productos/admin/categorias/${slug}/`);
         return response.data;
     },
-    createCategory: async (categoryData: any) => {
+    createCategory: async (categoryData: CategoryFormState) => {
         const response = await api.post('/productos/admin/categorias/', categoryData);
         return response.data;
     },
-    updateCategory: async (slug: string, categoryData: any) => {
+    updateCategory: async (slug: string, categoryData: CategoryFormState) => {
         const response = await api.patch(`/productos/admin/categorias/${slug}/`, categoryData);
         return response.data;
     },
@@ -23,11 +26,11 @@ const adminService = {
         return true;
     },
 
-    getProducts: async (params: Record<string, any> = {}) => {
-        const cleanParams: Record<string, any> = {};
-        Object.keys(params).forEach(key => {
-            if (params[key] !== null && params[key] !== undefined && params[key] !== '') {
-                cleanParams[key] = params[key];
+    getProducts: async (params: GetProductsParams = {}) => {
+        const cleanParams: Record<string, string> = {};
+        Object.entries(params).forEach(([key, value]) => {
+            if (value !== null && value !== undefined && value !== '') {
+                cleanParams[key] = String(value);
             }
         });
         const query = new URLSearchParams(cleanParams).toString();
@@ -39,11 +42,11 @@ const adminService = {
         const response = await api.get(`/productos/admin/items/${slug}/`);
         return response.data;
     },
-    createProduct: async (productData: any) => {
+    createProduct: async (productData: ProductSubmitData) => {
         const response = await api.post('/productos/admin/items/', productData);
         return response.data;
     },
-    updateProduct: async (slug: string, productData: any) => {
+    updateProduct: async (slug: string, productData: ProductSubmitData) => {
         const response = await api.patch(`/productos/admin/items/${slug}/`, productData);
         return response.data;
     },
@@ -60,7 +63,7 @@ const adminService = {
         const response = await api.post('/productos/admin/imagenes/', formData);
         return response.data;
     },
-    updateProductImage: async (imageId: number | string, imageData: any) => {
+    updateProductImage: async (imageId: number | string, imageData: Partial<ImagenProductoAdmin>) => {
         const response = await api.patch(`/productos/admin/imagenes/${imageId}/`, imageData);
         return response.data;
     },
@@ -70,11 +73,11 @@ const adminService = {
     },
 
 
-    getUsers: async (params: Record<string, any> = {}) => {
-        const cleanParams: Record<string, any> = {};
-        Object.keys(params).forEach(key => {
-            if (params[key] !== null && params[key] !== undefined && params[key] !== '') {
-                cleanParams[key] = params[key];
+    getUsers: async (params: GetUsersParams = {}) => {
+        const cleanParams: Record<string, string> = {};
+        Object.entries(params).forEach(([key, value]) => {
+            if (value !== null && value !== undefined && value !== '') {
+                cleanParams[key] = String(value);
             }
         });
         const query = new URLSearchParams(cleanParams).toString();
@@ -87,7 +90,7 @@ const adminService = {
         return response.data;
     },
 
-    updateUser: async (id: number | string, userData: any) => {
+    updateUser: async (id: number | string, userData: Partial<UserFormState>) => {
         const response = await api.patch(`/cuentas/admin/users/${id}/`, userData);
         return response.data;
     },

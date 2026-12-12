@@ -1,12 +1,13 @@
+import type { Review } from '../types';
 import { useProductReview } from '../hooks/useProductReview';
 import { Star } from 'lucide-react';
 import { useAuthStore } from '@/features/auth';
 import { useThemeStore, LoadingSpinner } from '@/shared';
 import { Link } from 'react-router-dom';
 
-export default function ProductReviews({ productId, reviews = [], onReviewAdded }: { productId: number; reviews?: any[]; onReviewAdded: () => void }) {
-  const { isAuthenticated } = useAuthStore() as any;
-  const theme = useThemeStore((state: any) => state.theme);
+export default function ProductReviews({ productId, reviews = [], onReviewAdded }: { productId: number; reviews?: Review[]; onReviewAdded: () => void }) {
+  const { isAuthenticated } = useAuthStore();
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
   const { rating, setRating, comment, setComment, submitting, submitReview } = useProductReview(productId, onReviewAdded);

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { LoadingSpinner } from '@/shared';
@@ -41,7 +42,7 @@ export default function LoginPage() {
     
   const inputTextClass = isDark ? "text-white placeholder-gray-500" : "text-gray-900 placeholder-gray-400";
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       toast.warning(' Por favor completa todos los campos.');
@@ -54,13 +55,13 @@ export default function LoginPage() {
     } catch (err) {
       console.error("Login error object:", err);
       let msg = ' Error inesperado. Intenta de nuevo.';
-      if (err.response) {
+      if (isAxiosError(err) && err.response) {
         const status = err.response.status;
         if (status === 401 || status === 400) msg = ' Credenciales incorrectas.';
         else if (status === 404) msg = ' El usuario no existe.';
         else if (status === 429) msg = ' Demasiados intentos.';
         else msg = ` Error del servidor (${status}).`;
-      } else if (err.request) {
+      } else if (isAxiosError(err) && err.request) {
         msg = ' No se pudo conectar con el servidor.';
       }
       sessionStorage.setItem('pendingToastMessage', msg);

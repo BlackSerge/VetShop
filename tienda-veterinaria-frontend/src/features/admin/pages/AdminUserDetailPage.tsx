@@ -9,7 +9,7 @@ import adminService from '../services/adminService';
 import { LoadingSpinner, useThemeStore } from '@/shared';
 import type { AdminUserDetail, Order } from '../types';
 
-export default function AdminUserDetailPage(): JSX.Element {
+export default function AdminUserDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const theme = useThemeStore((state) => state.theme) as string;

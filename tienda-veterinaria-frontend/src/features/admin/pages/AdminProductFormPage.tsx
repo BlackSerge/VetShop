@@ -1,4 +1,5 @@
 import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
@@ -19,7 +20,7 @@ const PET_TYPE_OPTIONS: SelectOption[] = [
   { value: 'otros', label: 'Otros' },
 ];
 
-export default function AdminProductFormPage(): JSX.Element {
+export default function AdminProductFormPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
   const theme = useThemeStore((state) => state.theme) as string;
@@ -128,16 +129,16 @@ export default function AdminProductFormPage(): JSX.Element {
 
     try {
       if (isEditing && slug) {
-        await adminService.updateProduct(slug, dataToSend as any);
+        await adminService.updateProduct(slug, dataToSend);
         toast.success("Producto actualizado con éxito!");
       } else {
-        await adminService.createProduct(dataToSend as any);
+        await adminService.createProduct(dataToSend);
         toast.success("Producto creado con éxito!");
       }
       navigate('/admin-panel/productos');
-    } catch (err: any) {
-      console.error("Error saving product:", err.response?.data || err.message);
-      const errMessages = err.response?.data as FormError;
+    } catch (err) {
+      const errMessages = isAxiosError<FormError>(err) ? err.response?.data : undefined;
+      console.error("Error saving product:", errMessages || (err instanceof Error ? err.message : err));
       let displayError = "Error al guardar el producto.";
       
       if (errMessages) {

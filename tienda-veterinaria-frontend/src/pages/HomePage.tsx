@@ -25,8 +25,8 @@ function FeatureCard({ icon, title, desc }: FeatureCardProps) {
 }
 
 export default function Home() {
-  const theme = useThemeStore((state: any) => state.theme);
-  const addItem = useCartStore((state: any) => state.addItem);
+  const theme = useThemeStore((state) => state.theme);
+  const addItem = useCartStore((state) => state.addItem);
   const isDark = theme === "dark";
 
   const { featuredProducts, loading, error, fetchFeatured } = useFeaturedProducts();

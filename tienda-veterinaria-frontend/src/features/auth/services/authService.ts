@@ -1,5 +1,5 @@
 import api from '../../../shared/api/axios';
-import { LoginRequest, RegisterRequest, AuthResponse, User } from '../types';
+import { LoginRequest, RegisterRequest, AuthResponse, User, Order } from '../types';
 
 const authService = {
     login: async (credentials: LoginRequest): Promise<AuthResponse> => {
@@ -30,22 +30,22 @@ const authService = {
         return response.data;
     },
 
-    changePassword: async (old_password: string, new_password: string, new_password_confirm: string): Promise<any> => {
+    changePassword: async (old_password: string, new_password: string, new_password_confirm: string): Promise<unknown> => {
         const response = await api.post('/cuentas/cambiar-contrasena/', { old_password, new_password, new_password_confirm });
         return response.data;
     },
 
-    requestPasswordReset: async (email: string): Promise<any> => {
+    requestPasswordReset: async (email: string): Promise<unknown> => {
         const response = await api.post('/cuentas/restablecer-contrasena/solicitar/', { email });
         return response.data;
     },
 
-    confirmPasswordReset: async (uidb64: string, token: string, new_password: string, new_password_confirm: string): Promise<any> => {
+    confirmPasswordReset: async (uidb64: string, token: string, new_password: string, new_password_confirm: string): Promise<unknown> => {
         const response = await api.post('/cuentas/restablecer-contrasena/confirmar/', { uidb64, token, new_password, new_password_confirm });
         return response.data;
     },
 
-    getMyOrders: async (): Promise<any[]> => {
+    getMyOrders: async (): Promise<Order[]> => {
         const response = await api.get('/pedidos/my-orders/');
         return response.data; 
     },

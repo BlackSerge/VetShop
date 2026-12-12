@@ -2,8 +2,14 @@ import { Link } from "react-router-dom";
 import { useThemeStore } from "@/shared/store/useThemeStore";
 import { ShoppingCart, MessageCircle } from "lucide-react";
 import { formatPrice } from '@/utils/format';
+import type { Product } from '../types';
 
-export default function ProductCard({ product, onAdd }) {
+interface ProductCardProps {
+  product: Product;
+  onAdd?: (product: Product) => void;
+}
+
+export default function ProductCard({ product, onAdd }: ProductCardProps) {
 
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === "dark";
@@ -15,7 +21,7 @@ export default function ProductCard({ product, onAdd }) {
   const imageUrl = featuredImage?.imagen || '/placeholder.jpg';
   const altText = featuredImage?.alt_text || product.nombre;
   const productBadges = product.is_featured ? ["Destacado"] : [];
-  const productRating = product.rating || 0;
+  const productRating = product.rating_average || 0;
   const MY_PHONE_NUMBER = import.meta.env.VITE_WHATSAPP_PHONE || "5358430189";
   const message = `Hola, estoy interesado en el producto: ${product.nombre}. `;
   const whatsappUrl = `https://wa.me/${MY_PHONE_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -60,7 +66,7 @@ export default function ProductCard({ product, onAdd }) {
             </p>
             )}
             {productRating > 0 && (
-                <div className="flex items-center gap-1 text-[10px] text-yellow-500 font-bold">★ {formatPrice(productRating)}</div>
+                <div className="flex items-center gap-1 text-[10px] text-yellow-500 font-bold">★ {productRating.toFixed(1)}</div>
             )}
         </div>
 
@@ -73,10 +79,10 @@ export default function ProductCard({ product, onAdd }) {
         <div className="mt-auto flex items-end justify-between">
             <div className="flex flex-col">
                 {product.precio_oferta && (
-                    <span className={`text-xs line-through ${mutedTextColor}`}>${formatPrice(product.precio)}</span>
+                    <span className={`text-xs line-through ${mutedTextColor}`}>{formatPrice(product.precio)}</span>
                 )}
                 <span className={`text-lg md:text-xl font-extrabold ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
-                    ${formatPrice(product.get_precio_actual)}
+                    {formatPrice(product.get_precio_actual)}
                 </span>
             </div>
             <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${product.stock > 0 ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-red-700"}`}>

@@ -13,13 +13,16 @@ import { formatPrice } from '@/utils/format';
 export default function ProductDetailPage() {
   const { id } = useParams(); 
   const navigate = useNavigate();
-  const addItem = useCartStore((state: any) => state.addItem);
-  const theme = useThemeStore((state: any) => state.theme);
+  const addItem = useCartStore((state) => state.addItem);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedImage, setSelectedImage] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  // Se guarda qué imagen terminó de cargar (no un booleano): una imagen en caché dispara onLoad antes de que un
+  // efecto pudiera reiniciar el estado, y la foto se quedaba invisible.
+  const [loadedImage, setLoadedImage] = useState<string | undefined>(undefined);
+  const imageLoaded = selectedImage !== undefined && loadedImage === selectedImage;
   const { data: product, isLoading, isError, refetch } = useProductDetail(id);
   const bgPage = isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
   const cardBg = isDark ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200";
@@ -33,14 +36,10 @@ export default function ProductDetailPage() {
         if (mainImg) {
             setSelectedImage(mainImg.imagen);
         } else {
-            setSelectedImage(product.imagen || '/placeholder.jpg');
+            setSelectedImage('/placeholder.jpg');
         }
     }
   }, [product]);
-
-  useEffect(() => {
-      setImageLoaded(false);
-  }, [selectedImage]);
 
   useEffect(() => {
       if (isError) {
@@ -59,16 +58,16 @@ export default function ProductDetailPage() {
 
   const stock = product.stock !== undefined ? product.stock : 50;
   const isOutOfStock = stock <= 0;
-  const currentPrice = product.effective_price || product.get_precio_actual || product.precio;
+  const currentPrice = product.get_precio_actual || product.precio;
   const categoryName = product.categoria_info?.nombre || product.categoria || "General";
-  const description = product.descripcion_larga || product.descripcion || "Descripción detallada no disponible para este producto.";
+  const description = product.descripcion_larga || "Descripción detallada no disponible para este producto.";
 
   return (
     <div className={`min-h-screen py-12 px-4 ${bgPage}`}>
       
       <Helmet>
         <title>{product.nombre} | VetShop</title>
-        <meta name="description" content={product.descripcion || `Compra ${product.nombre} al mejor precio.`} />
+        <meta name="description" content={product.descripcion_corta || `Compra ${product.nombre} al mejor precio.`} />
       </Helmet>
       
       <div className="max-w-7xl mx-auto">
@@ -94,7 +93,7 @@ export default function ProductDetailPage() {
                         src={selectedImage} 
                         alt={product.nombre} 
                         className={`w-full h-auto max-h-[600px] block object-contain transition-opacity duration-500 p-4 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                        onLoad={() => setImageLoaded(true)}
+                        onLoad={() => setLoadedImage(selectedImage)}
                     />
                 </div>
             </div>
@@ -113,7 +112,7 @@ export default function ProductDetailPage() {
                         {formatPrice(currentPrice)}
                     </p>
                     
-                    {product.precio > currentPrice && (
+                    {Number(product.precio) > Number(currentPrice) && (
                         <p className="text-xl text-gray-400 line-through mb-1">
                             {formatPrice(product.precio)}
                         </p>
@@ -133,7 +132,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 <p className={`text-lg leading-relaxed mb-8 ${textMuted}`}>
-                    {product.descripcion || product.nombre}
+                    {product.descripcion_corta || product.nombre}
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4 mb-8">

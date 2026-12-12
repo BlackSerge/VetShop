@@ -14,7 +14,7 @@ interface ProductWithDisplay extends ProductoCreateUpdate {
   nombre_text?: string; 
 }
 
-export default function AdminProductListPage(): JSX.Element {
+export default function AdminProductListPage(): React.JSX.Element {
   const [products, setProducts] = useState<ProductWithDisplay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,8 +127,9 @@ export default function AdminProductListPage(): JSX.Element {
     { field: 'is_active', label: 'Estado' },
   ];
 
-  const renderProductActions = (row: Record<string, any>): JSX.Element => {
-    const product = row as ProductWithDisplay;
+  const renderProductActions = (row: Record<string, unknown>): React.JSX.Element | null => {
+    const product = products.find(p => p.id === row.id);
+    if (!product) return null;
     const editLink = `/admin-panel/productos/edit/${product.slug}`;
     const imagesLink = `/admin-panel/productos/${product.slug}/imagenes`;
 
@@ -223,7 +224,7 @@ export default function AdminProductListPage(): JSX.Element {
             nombre_text: prod.nombre,
             categoria_display_name: (
                 <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wide border ${isDark ? 'bg-gray-800 border-gray-600 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-600'}`}>
-                    {(prod as any).categoria_info?.nombre || '—'}
+                    {prod.categoria_info?.nombre || '—'}
                 </span>
             ),
             precio_formateado: (

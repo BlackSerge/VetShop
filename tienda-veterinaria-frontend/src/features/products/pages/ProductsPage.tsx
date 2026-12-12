@@ -10,12 +10,13 @@ import { useProducts, useCategories, useBrands } from "../hooks/useProductQuerie
 import ProductCard from "../components/ProductCard";
 import ProductCardSkeleton from "../components/ProductCardSkeleton";
 import AdminFormSelect from "@/features/admin/components/AdminFormSelect";
+import type { Product } from "../types";
 
 export default function ProductsPage() {
   const navigate = useNavigate();
-  const addItem = useCartStore((state: any) => state.addItem);
-  const cartCount = useCartStore((state: any) => state.count);
-  const theme = useThemeStore((state: any) => state.theme);
+  const addItem = useCartStore((state) => state.addItem);
+  const cartCount = useCartStore((state) => state.count);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,7 +97,7 @@ export default function ProductsPage() {
     if (value === "" || Number(value) >= 0) setPriceMaxInput(value);
   };
 
-  const handleAddToCart = (product: any) => {
+  const handleAddToCart = (product: Product) => {
     addItem(product);
     setAnimateCart(true);
     setTimeout(() => setAnimateCart(false), 1200);
@@ -119,7 +120,7 @@ export default function ProductsPage() {
       if (query.length >= 1) {
         try {
             const data = await productService.getProducts(`search=${query}&page_size=5`);
-            const matches = data.results.map((p: any) => p.nombre);
+            const matches = data.results.map((p) => p.nombre);
             setSuggestions([...new Set(matches)]);
         } catch { setSuggestions([]); }
       } else {

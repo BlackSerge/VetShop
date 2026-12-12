@@ -1,4 +1,7 @@
 import { Cart } from '../../cart/types';
+import type { components } from '@/shared/types/api-generated';
+
+export type Order = components['schemas']['Order'];
 
 export interface User {
   id: number;

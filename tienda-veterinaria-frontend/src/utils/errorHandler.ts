@@ -1,14 +1,16 @@
+import { isAxiosError } from 'axios';
 
-export const getErrorMessage = (error) => {
+export const getErrorMessage = (error: unknown): string => {
  
-  if (!error.response) {
+  const response = isAxiosError<Record<string, unknown>>(error) ? error.response : undefined;
+  if (!response) {
     return "Error de conexión. Intente más tarde.";
   }
 
-  const data = error.response.data;
+  const data = response.data ?? {};
 
   if (data.detail) {
-    return data.detail;
+    return String(data.detail);
   }
 
   if (typeof data === 'object') {

@@ -3,6 +3,10 @@ import cartService from '../services/cartService';
 import { Cart, CartItem } from '../types';
 import { Product } from '../../products/types';
 import { toast } from 'react-toastify';
+import { isAxiosError } from 'axios';
+
+const errorDetail = (error: unknown): string | undefined =>
+  isAxiosError<{ detail?: string }>(error) ? error.response?.data?.detail : undefined;
 
 interface CartState {
   items: CartItem[];
@@ -16,7 +20,7 @@ interface CartState {
   addItem: (product: Product, quantity?: number) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
   updateQuantity: (itemId: number, quantity: number) => Promise<void>;
-  clearCart: () => Promise<void>;
+  clearCart: (silent?: boolean) => Promise<void>;
   setCart: (cart: Cart) => void; // Para uso interno (login/fusión)
   clearLocalCart: () => void;
 }
@@ -73,8 +77,8 @@ setCart: (cart: Cart) => {
       
       setTimeout(() => set({ isAnimating: false }), 2000);
 
-    } catch (error: any) {
-      const msg = error.response?.data?.detail || "Error al añadir";
+    } catch (error) {
+      const msg = errorDetail(error) || "Error al añadir";
       toast.error(msg);
     }
   },
@@ -88,8 +92,8 @@ setCart: (cart: Cart) => {
         quantity,
       });
       get().setCart(data);
-    } catch (error: any) {
-       toast.error(error.response?.data?.detail || "Error al actualizar");
+    } catch (error) {
+       toast.error(errorDetail(error) || "Error al actualizar");
     }
   },
 
@@ -98,7 +102,7 @@ setCart: (cart: Cart) => {
       const data = await cartService.removeItem(itemId);
       get().setCart(data);
       toast.warn("Producto eliminado");
-    } catch (error: any) {
+    } catch {
       toast.error("Error al eliminar");
     }
   },
@@ -112,7 +116,7 @@ setCart: (cart: Cart) => {
           toast.info("Carrito vaciado");
       }
     } catch (error) {
-      
+      console.error("Error al vaciar el carrito:", error);
     }
   
   }

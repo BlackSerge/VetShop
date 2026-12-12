@@ -1,4 +1,4 @@
-export const formatPrice = (amount) => {
+export const formatPrice = (amount: unknown) => {
   const numberAmount = Number(amount);
   
   if (isNaN(numberAmount)) return '$0.00';

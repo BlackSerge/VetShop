@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ChangeEvent, type FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { 
@@ -13,6 +14,10 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useThemeStore } from '@/shared';
 import { Helmet } from 'react-helmet-async';
 import { formatPrice } from '@/utils/format';
+import type { Order } from '../types';
+
+const isWrongCurrentPassword = (err: unknown) =>
+  isAxiosError<{ current_password?: unknown }>(err) && Boolean(err.response?.data?.current_password);
 
 export default function ProfilePage() {
   const { user, updateProfileLocal, logout } = useAuthStore();
@@ -20,9 +25,9 @@ export default function ProfilePage() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('profile');
-  const [orders, setOrders] = useState([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
 
   const [profileData, setProfileData] = useState({
     first_name: '',
@@ -53,7 +58,7 @@ export default function ProfilePage() {
             last_name: data.last_name || '',
             email: data.email || '',
           });
-        } catch (err) {
+        } catch {
           toast.error("No se pudo cargar el perfil.");
         } finally {
           setLoading(false);
@@ -67,17 +72,17 @@ export default function ProfilePage() {
     if (activeTab === 'orders' && orders.length === 0) {
         setLoadingOrders(true);
         authService.getMyOrders()
-            .then(data => setOrders(data.results || data))
+            .then(setOrders)
             .catch(() => toast.error("Error al cargar pedidos"))
             .finally(() => setLoadingOrders(false));
     }
-  }, [activeTab]);
+  }, [activeTab, orders.length]);
 
-  const handleChange = (e) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     setProfileData({ ...profileData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
     try {
@@ -89,14 +94,13 @@ export default function ProfilePage() {
       setCurrentPassword('');
       toast.success('¡Perfil actualizado correctamente!');
     } catch (err) {
-      const detail = err?.response?.data?.current_password;
-      toast.error(detail ? "Contraseña actual incorrecta." : "Error al actualizar.");
+      toast.error(isWrongCurrentPassword(err) ? "Contraseña actual incorrecta." : "Error al actualizar.");
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleOrder = (id) => {
+  const toggleOrder = (id: number) => {
       setExpandedOrderId(expandedOrderId === id ? null : id);
   };
 
@@ -107,7 +111,7 @@ export default function ProfilePage() {
           logout(); 
           navigate('/');
       } catch (err) {
-          toast.error(err?.response?.data?.current_password ? "Contraseña actual incorrecta." : "Error al eliminar cuenta.");
+          toast.error(isWrongCurrentPassword(err) ? "Contraseña actual incorrecta." : "Error al eliminar cuenta.");
           setDeletePassword('');
       }
   };

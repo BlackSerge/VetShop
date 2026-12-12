@@ -1,4 +1,5 @@
 import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
@@ -8,7 +9,7 @@ import { LoadingSpinner } from '@/shared';
 import { useThemeStore } from '@/shared';
 import type { CategoryFormState, FormError } from '../types';
 
-export default function AdminCategoryFormPage(): JSX.Element {
+export default function AdminCategoryFormPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
   const theme = useThemeStore((state) => state.theme) as string;
@@ -79,9 +80,9 @@ export default function AdminCategoryFormPage(): JSX.Element {
         toast.success("Categoría creada con éxito!");
       }
       navigate('/admin-panel/categorias');
-    } catch (err: any) {
-      console.error("Error saving category:", err.response?.data || err.message);
-      const errData = err.response?.data as FormError;
+    } catch (err) {
+      const errData = isAxiosError<FormError>(err) ? err.response?.data : undefined;
+      console.error("Error saving category:", errData || (err instanceof Error ? err.message : err));
       let errMessage = "Error al guardar la categoría.";
       
       if (errData) {

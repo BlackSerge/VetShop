@@ -9,8 +9,8 @@ interface TableHeader {
 
 interface AdminTableProps {
   headers: TableHeader[];
-  data: Record<string, any>[];
-  renderRowActions?: (row: Record<string, any>) => ReactNode;
+  data: Record<string, unknown>[];
+  renderRowActions?: (row: Record<string, unknown>) => ReactNode;
   isLoading?: boolean;
 }
 
@@ -19,7 +19,7 @@ export default function AdminTable({
   data, 
   renderRowActions, 
   isLoading = false 
-}: AdminTableProps): JSX.Element {
+}: AdminTableProps): React.JSX.Element {
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
   const tableContainerClass = isDark 
@@ -82,13 +82,14 @@ export default function AdminTable({
             </thead>
             <tbody className={`divide-y ${dividerColor} ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
               {data.map((row, rowIndex) => (
-                <tr key={row.id || rowIndex} className={`transition-colors duration-150 ${rowHoverClass}`}>
+                <tr key={typeof row.id === 'string' || typeof row.id === 'number' ? row.id || rowIndex : rowIndex} className={`transition-colors duration-150 ${rowHoverClass}`}>
                   {headers.map((headerConfig, colIndex) => {
                     const fieldName = headerConfig.field;
-                    let displayValue = row[fieldName];
+                    const rawValue = row[fieldName];
+                    let displayValue: ReactNode;
 
-                    if (typeof displayValue === 'boolean') {
-                      displayValue = displayValue ? (
+                    if (typeof rawValue === 'boolean') {
+                      displayValue = rawValue ? (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20">
                            Sí
                         </span>
@@ -98,11 +99,17 @@ export default function AdminTable({
                         </span>
                       );
                     }
-                    else if (typeof displayValue === 'object' && displayValue !== null && !React.isValidElement(displayValue) && 'nombre' in displayValue) {
-                        displayValue = displayValue.nombre;
+                    else if (typeof rawValue === 'object' && rawValue !== null && !React.isValidElement(rawValue) && 'nombre' in rawValue) {
+                        displayValue = String(rawValue.nombre);
                     }
-                    else if (displayValue === null || displayValue === undefined || displayValue === '') {
+                    else if (rawValue === null || rawValue === undefined || rawValue === '') {
                         displayValue = <span className="opacity-30">—</span>;
+                    }
+                    else if (typeof rawValue === 'string' || typeof rawValue === 'number' || React.isValidElement(rawValue)) {
+                        displayValue = rawValue;
+                    }
+                    else {
+                        displayValue = String(rawValue);
                     }
 
                     return (

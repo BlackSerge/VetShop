@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Lock, ArrowLeft, Save, ShieldCheck } from 'lucide-react';
@@ -8,6 +9,13 @@ import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
 import { useAuthStore } from '../store/useAuthStore';
 import { useThemeStore } from '@/shared';
+
+interface ChangePasswordErrors {
+  old_password?: string[];
+  new_password?: string[];
+  new_password_confirm?: string[];
+  detail?: string;
+}
 
 export default function ChangePasswordPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -26,7 +34,7 @@ export default function ChangePasswordPage() {
     ? "bg-gray-800/50 border-gray-600 focus-within:border-purple-400 focus-within:ring-purple-400/30" 
     : "bg-white/60 border-gray-200 focus-within:border-purple-500 focus-within:ring-purple-200";
   const inputTextClass = isDark ? "text-white placeholder-gray-500" : "text-gray-900 placeholder-gray-400";
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
 
@@ -45,7 +53,7 @@ export default function ChangePasswordPage() {
     } catch (err) {
       console.error("Error changing password:", err);
       let msg = 'Error al cambiar la contraseña.';
-      if (err.response && err.response.data) {
+      if (isAxiosError<ChangePasswordErrors>(err) && err.response && err.response.data) {
           const data = err.response.data;
           if (data.old_password) msg = `Contraseña actual: ${data.old_password[0]}`;
           else if (data.new_password) msg = `Nueva contraseña: ${data.new_password[0]}`;

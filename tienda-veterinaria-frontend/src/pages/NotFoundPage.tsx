@@ -4,7 +4,7 @@ import { useThemeStore } from "../shared";
 import { Helmet } from 'react-helmet-async';
 
 export default function NotFoundPage() {
-  const theme = useThemeStore((state: any) => state.theme);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === "dark";
 
   return (

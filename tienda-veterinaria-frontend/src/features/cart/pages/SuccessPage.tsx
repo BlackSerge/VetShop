@@ -11,7 +11,6 @@ import { toast } from 'react-toastify';
 export default function SuccessPage() {
   const [searchParams] = useSearchParams();
   const paymentIntent = searchParams.get('payment_intent');
-  const redirectStatus = searchParams.get('redirect_status');
 
   const { clearCart } = useCartStore();
   const theme = useThemeStore((state) => state.theme);

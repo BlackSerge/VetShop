@@ -1,4 +1,4 @@
-import  { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   PaymentElement,
   LinkAuthenticationElement,
@@ -19,21 +19,22 @@ export default function CheckoutForm() {
   const navigate = useNavigate(); 
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === "dark";
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [readyStates, setReadyStates] = useState({
     payment: false,
     address: false,
     auth: false
   });
+  type ElementName = keyof typeof readyStates;
 
   const isFullyReady = readyStates.payment && readyStates.address && readyStates.auth;
 
-  const handleElementReady = (elementName) => {
+  const handleElementReady = (elementName: ElementName) => {
     setReadyStates(prev => ({ ...prev, [elementName]: true }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!stripe || !elements) return;
@@ -52,7 +53,7 @@ export default function CheckoutForm() {
 
         if (error) {
           if (error.type === "card_error" || error.type === "validation_error") {
-            setMessage(error.message);
+            setMessage(error.message ?? null);
             toast.error(error.message);
           } else {
             setMessage("Ocurrió un error inesperado en el pago.");

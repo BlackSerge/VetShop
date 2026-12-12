@@ -8,7 +8,7 @@ import { ConfirmModal } from '@/shared';
 import { useThemeStore } from '@/shared';
 import type { Categoria } from '../types';
 
-export default function AdminCategoriesPage(): JSX.Element {
+export default function AdminCategoriesPage(): React.JSX.Element {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<Categoria[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -63,8 +63,9 @@ export default function AdminCategoriesPage(): JSX.Element {
     { label: "Activa", field: "is_active" },
   ];
 
-  const renderActions = (row: Record<string, any>): JSX.Element => {
-    const category = row as Categoria;
+  const renderActions = (row: Record<string, unknown>): React.JSX.Element | null => {
+    const category = categories.find(c => c.id === row.id);
+    if (!category) return null;
     return (
     <div className="flex gap-2 justify-end">
         <button 

@@ -1,7 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import LoadingSpinner from '@/shared';
+import { LoadingSpinner, useThemeStore } from '@/shared';
 import { useAuthStore } from '../store/useAuthStore';
-import { useThemeStore } from '@/shared';
 
 const PrivateRoute = ({ requireStaff = false }) => {
 const isAuthenticated = useAuthStore((state) => state.isAuthenticated);

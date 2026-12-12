@@ -108,7 +108,7 @@ export const useAuthStore = create<AuthState>((set) => ({
             isStaff: user.is_staff || user.is_superuser,
             isLoading: false 
         });
-      } catch (e) {
+      } catch {
         set({ user: null, isAuthenticated: false, isStaff: false, isLoading: false });
       }
     } else {

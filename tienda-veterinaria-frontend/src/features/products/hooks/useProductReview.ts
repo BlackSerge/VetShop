@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'react-toastify';
+import { isAxiosError } from 'axios';
 import { productService } from '../services/productService';
 
 export const useProductReview = (productId: string | number, onReviewAdded?: () => void) => {
@@ -20,8 +21,8 @@ export const useProductReview = (productId: string | number, onReviewAdded?: () 
       setComment('');
       setRating(5);
       if (onReviewAdded) onReviewAdded();
-    } catch (err: any) {
-      const msg = err.response?.data?.[0] || "Error al publicar reseña.";
+    } catch (err) {
+      const msg = (isAxiosError<string[]>(err) && err.response?.data?.[0]) || "Error al publicar reseña.";
       toast.error(msg);
     } finally {
       setSubmitting(false);

@@ -7,7 +7,7 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
   const bgBase = isDark ? "bg-gray-700" : "bg-gray-200"; 
   const bgCard = isDark ? "bg-gray-800/60 border-gray-700/50" : "bg-white border-gray-100";
   
-  const renderProduct = (key) => (
+  const renderProduct = (key: number) => (
     <div key={key} className={`rounded-2xl border p-3 w-full h-full flex flex-col gap-3 ${bgCard} ${className}`}>
       <div className={`aspect-square w-full rounded-xl ${bgBase} ${shimmer} opacity-70`}></div>
       <div className="space-y-2 flex-1 pt-2">
@@ -21,7 +21,7 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
     </div>
   );
 
-  const renderTable = (key) => (
+  const renderTable = (key: number) => (
     <div key={key} className={`flex items-center gap-4 py-4 px-6 border-b ${isDark ? 'border-gray-700/50' : 'border-gray-100'} ${className}`}>
         <div className={`h-4 w-4 rounded ${bgBase} ${shimmer}`}></div>
         <div className={`h-10 w-10 rounded-lg ${bgBase} ${shimmer}`}></div>
@@ -31,7 +31,7 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
     </div>
   );
 
-  const renderCheckout = (key) => (
+  const renderCheckout = (key: number) => (
     <div key={key} className={`space-y-6 ${className}`}>
         <div className="flex gap-4 mb-6">
             <div className={`h-10 w-full rounded-xl ${bgBase} ${shimmer}`}></div>
@@ -45,7 +45,7 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
     </div>
   );
 
-  const renderAdminDashboard = (key) => (
+  const renderAdminDashboard = (key: number) => (
     <div key={key} className={`p-6 rounded-3xl border h-44 flex flex-col justify-between ${bgCard} ${className}`}>
         <div className={`h-10 w-10 rounded-xl ${bgBase} ${shimmer}`}></div>
         <div className="space-y-2">
@@ -55,7 +55,7 @@ export default function SkeletonLoader({ type = 'product', count = 1, className 
     </div>
   );
 
-  const renderText = (key) => (
+  const renderText = (key: number) => (
      <div key={key} className={`h-4 w-full rounded ${bgBase} ${shimmer} ${className}`}></div>
   );
 

@@ -1,6 +1,14 @@
-import React, { useState, useRef, useEffect  } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import { UploadCloud, X } from 'lucide-react';
 import { useThemeStore } from '@/shared';
+
+interface ImageUploaderProps {
+  onImageSelect: (file: File | null) => void;
+  onImageRemove: () => void;
+  currentImageUrl?: string | null;
+  label?: string;
+  error?: string | null;
+}
 
 export default function ImageUploader({
   onImageSelect,
@@ -8,14 +16,14 @@ export default function ImageUploader({
   currentImageUrl, 
   label = "Subir Imagen",
   error,
-}) {
+}: ImageUploaderProps) {
   const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
-  const [preview, setPreview] = useState(currentImageUrl || null);
+  const [preview, setPreview] = useState<string | null>(currentImageUrl || null);
   
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-      setPreview(currentImageUrl);
+      setPreview(currentImageUrl ?? null);
   }, [currentImageUrl]);
 
   const containerBaseClasses = `relative flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-2xl transition-all duration-300`;
@@ -28,8 +36,8 @@ export default function ImageUploader({
   const mutedTextColor = isDark ? 'text-gray-500' : 'text-gray-400';
   const errorColor = 'text-red-500';
   
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       setPreview(URL.createObjectURL(file));
       onImageSelect(file);
@@ -56,7 +64,7 @@ export default function ImageUploader({
       )}
       <div 
         className={`${containerBaseClasses} ${containerThemeClasses} ${containerErrorClasses} cursor-pointer group`} 
-        onClick={() => fileInputRef.current.click()}
+        onClick={() => fileInputRef.current?.click()}
       >
         <input
           type="file"

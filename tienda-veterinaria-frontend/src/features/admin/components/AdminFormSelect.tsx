@@ -21,7 +21,7 @@ const AdminFormSelect = ({
   disabled,
   ...props 
 }: AdminFormSelectProps) => {
-  const { theme } = useThemeStore() as any;
+  const { theme } = useThemeStore();
   const isDark = theme === 'dark';
 
   return (

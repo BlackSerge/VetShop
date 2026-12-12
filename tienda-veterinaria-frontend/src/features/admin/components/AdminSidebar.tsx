@@ -7,7 +7,7 @@ interface AdminSidebarProps {
 }
 
 export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
-  const theme = useThemeStore((state: any) => state.theme);
+  const theme = useThemeStore((state) => state.theme);
   const isDark = theme === 'dark';
   const sidebarBg = isDark ? 'bg-gray-800' : 'bg-white';
   const textColor = isDark ? 'text-gray-100' : 'text-gray-800';

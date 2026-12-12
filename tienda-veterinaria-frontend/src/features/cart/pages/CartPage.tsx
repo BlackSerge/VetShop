@@ -21,7 +21,7 @@ export default function CartPage() {
   const isDark = theme === 'dark';
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [itemToDelete, setItemToDelete] = useState(null);
+  const [itemToDelete, setItemToDelete] = useState<number | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
   const sortedItems = [...cartItems].sort((a, b) => a.id - b.id);
@@ -38,7 +38,7 @@ export default function CartPage() {
     ? "border-gray-600 text-gray-300 hover:bg-gray-700 hover:text-white" 
     : "border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900";
 
-  const handleUpdateQuantity = async (itemId, currentQuantity, change) => {
+  const handleUpdateQuantity = async (itemId: number, currentQuantity: number, change: number) => {
     const newQuantity = currentQuantity + change;
     if (newQuantity <= 0) {
       openDeleteModal(itemId);
@@ -47,7 +47,7 @@ export default function CartPage() {
     }
   };
 
-  const openDeleteModal = (itemId) => {
+  const openDeleteModal = (itemId: number) => {
     setItemToDelete(itemId);
     setIsDeleteModalOpen(true);
   };

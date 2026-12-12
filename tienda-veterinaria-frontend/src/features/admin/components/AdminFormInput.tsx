@@ -29,7 +29,7 @@ export default function AdminFormInput({
   readOnly = false,
   textarea = false,
   ...props
-}: AdminFormInputProps): JSX.Element {
+}: AdminFormInputProps): React.JSX.Element {
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 

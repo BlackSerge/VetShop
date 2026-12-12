@@ -1,4 +1,4 @@
-import  { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import authService from '../services/authService';
@@ -22,7 +22,7 @@ export default function ResetPasswordRequestPage() {
     
   const inputTextClass = isDark ? "text-white placeholder-gray-500" : "text-gray-900 placeholder-gray-400";
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     try {
@@ -30,7 +30,7 @@ export default function ResetPasswordRequestPage() {
       setIsSent(true);
       toast.success('Si el email existe, recibirás un enlace.');
       setEmail('');
-    } catch (err) {
+    } catch {
       toast.success('Si el email existe, recibirás un enlace.');
       setIsSent(true);
     } finally {

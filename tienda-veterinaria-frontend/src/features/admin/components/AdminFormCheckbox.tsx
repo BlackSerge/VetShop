@@ -16,7 +16,7 @@ export default function AdminFormCheckbox({
   onChange,
   disabled = false,
   ...props
-}: AdminFormCheckboxProps): JSX.Element {
+}: AdminFormCheckboxProps): React.JSX.Element {
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
 

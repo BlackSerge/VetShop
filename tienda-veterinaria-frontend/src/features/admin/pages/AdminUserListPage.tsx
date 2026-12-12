@@ -6,16 +6,25 @@ import adminService from '../services/adminService';
 import AdminTable from '../components/AdminTable';
 import { ConfirmModal } from '@/shared';
 import { useThemeStore } from '@/shared';
+import type { AdminUser } from '../types';
+
+type ModalType = 'delete' | 'vip' | 'staff' | 'status';
+
+interface ModalConfig {
+  isOpen: boolean;
+  type: ModalType | null;
+  user: AdminUser | null;
+}
 
 export default function AdminUserListPage() {
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const PAGE_SIZE = 10;
 
-  const [modalConfig, setModalConfig] = useState({ 
+  const [modalConfig, setModalConfig] = useState<ModalConfig>({ 
     isOpen: false, 
     type: null, 
     user: null 
@@ -77,7 +86,7 @@ export default function AdminUserListPage() {
       }
   };
 
-  const openModal = (type, user) => {
+  const openModal = (type: ModalType, user: AdminUser) => {
       setModalConfig({ isOpen: true, type, user });
   };
 
@@ -93,7 +102,6 @@ export default function AdminUserListPage() {
 
   const tableData = users.map(u => ({
       ...u,
-      username_text: u.username || u.email, 
       username: (
         <Link 
             to={`/admin-panel/usuarios/${u.id}`} 
@@ -116,7 +124,7 @@ export default function AdminUserListPage() {
       date_joined: new Date(u.date_joined).toLocaleDateString()
   }));
 
-  const renderActions = (user) => (
+  const renderActions = (user: AdminUser) => (
       <div className="flex gap-2 justify-end">
           <button 
             onClick={() => openModal('vip', user)} 
@@ -171,7 +179,7 @@ export default function AdminUserListPage() {
   const getModalMessage = () => {
     const { type, user } = modalConfig;
     if (!user) return "";
-    const name = user.username_text || user.email; // <--- RAW TEXT, avoid JSX [object Object]
+    const name = user.username || user.email;
     
     switch(type) {
         case 'delete': return `¿Estás seguro de que quieres eliminar al usuario "${name}"? Esta acción es irreversible.`;
@@ -210,7 +218,10 @@ export default function AdminUserListPage() {
         <AdminTable 
             headers={headers} 
             data={tableData} 
-            renderRowActions={renderActions} 
+            renderRowActions={(row) => {
+              const user = users.find(u => u.id === row.id);
+              return user ? renderActions(user) : null;
+            }} 
             isLoading={loading} 
         />
       </div>

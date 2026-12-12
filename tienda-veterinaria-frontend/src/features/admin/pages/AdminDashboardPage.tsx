@@ -11,12 +11,12 @@ import adminService from '../services/adminService';
 import { useThemeStore } from '@/shared';
 import { LoadingSpinner } from '@/shared';
 import { formatPrice } from '@/utils/format';
-import type { AdminDashboardStatsResponse } from '../types';
+import type { DashboardStats } from '../types';
 
 interface MetricCardProps {
   title: string;
   value: string | number;
-  icon: JSX.Element;
+  icon: React.JSX.Element;
   trend?: string | number;
   color: 'purple' | 'blue' | 'green' | 'orange';
   isDark: boolean;
@@ -25,8 +25,8 @@ interface MetricCardProps {
 
 interface CustomTooltipProps {
   active?: boolean;
-  payload?: any[];
-  label?: string;
+  payload?: readonly { value?: unknown }[];
+  label?: string | number;
   isDark: boolean;
 }
 
@@ -43,10 +43,10 @@ interface PeriodOption {
   label: string;
 }
 
-export default function AdminDashboardPage(): JSX.Element {
+export default function AdminDashboardPage(): React.JSX.Element {
   const theme = useThemeStore((state) => state.theme) as string;
   const isDark = theme === 'dark';
-  const [stats, setStats] = useState<AdminDashboardStatsResponse | null>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<PeriodType>('30d');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -174,7 +174,7 @@ export default function AdminDashboardPage(): JSX.Element {
 
             <div className="h-80 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={(stats.chart_data as unknown as any[]) || []}>
+                    <AreaChart data={stats.chart_data || []}>
                         <defs>
                             <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="5%" stopColor={accentColor} stopOpacity={0.3}/>
@@ -195,7 +195,7 @@ export default function AdminDashboardPage(): JSX.Element {
                             tick={{ fontSize: 10, fill: isDark ? '#9ca3af' : '#6b7280' }}
                         />
                         <Tooltip 
-                            content={(props: any) => <CustomTooltip {...props} isDark={isDark} />}
+                            content={(props) => <CustomTooltip active={props.active} payload={props.payload} label={props.label} isDark={isDark} />}
                         />
                         <Area 
                             type="monotone" 
@@ -218,7 +218,7 @@ export default function AdminDashboardPage(): JSX.Element {
             </div>
             
             <div className="space-y-5 flex-grow">
-                {(stats.top_products || []).map((prod: any, i: number) => {
+                {(stats.top_products || []).map((prod, i) => {
                     const productData = prod as ProductData;
                     return (
                     <div key={i} className="group flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
@@ -260,7 +260,7 @@ export default function AdminDashboardPage(): JSX.Element {
 }
 
 
-function MetricCard({ title, value, icon, trend, color, isDark, isLoading }: MetricCardProps): JSX.Element {
+function MetricCard({ title, value, icon, trend, color, isDark, isLoading }: MetricCardProps): React.JSX.Element {
     const colorClasses = {
         purple: "bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400",
         blue: "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
@@ -295,7 +295,7 @@ function MetricCard({ title, value, icon, trend, color, isDark, isLoading }: Met
     );
 }
 
-function CustomTooltip({ active, payload, label, isDark }: CustomTooltipProps): JSX.Element | null {
+function CustomTooltip({ active, payload, label, isDark }: CustomTooltipProps): React.JSX.Element | null {
     if (active && payload && payload.length) {
         return (
             <div className={`${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-xl'} border p-3 rounded-xl`}>

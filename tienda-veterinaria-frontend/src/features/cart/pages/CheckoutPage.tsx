@@ -1,4 +1,4 @@
-import { loadStripe } from "@stripe/stripe-js";
+import { loadStripe, type Appearance } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -21,11 +21,11 @@ export default function CheckoutPage() {
   const isDark = theme === "dark";
   const navigate = useNavigate();
 
-  const cartTotal = storeTotal || cartItems.reduce((acc, item) => acc + (Number(item.effective_price || item.price) * (item.quantity || 1)), 0);
+  const cartTotal = storeTotal || cartItems.reduce((acc, item) => acc + (Number(item.price) * (item.quantity || 1)), 0);
 
   const { clientSecret, error, fetchPaymentIntent } = usePaymentIntent(cartId, cartItems.length);
   
-  const appearance = { 
+  const appearance: Appearance = { 
     theme: isDark ? 'night' : 'stripe', 
     variables: {
       colorPrimary: '#9333ea', 
@@ -144,7 +144,7 @@ export default function CheckoutPage() {
                                 <div key={item.id} className="flex gap-4 items-center">
                                     <div className={`w-20 h-20 rounded-2xl overflow-hidden border flex-shrink-0 ${isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-white'}`}>
                                         <img 
-                                            src={item.product_main_image || item.imagen} 
+                                            src={item.product_main_image || undefined} 
                                             alt={item.product_name} 
                                             className="w-full h-full object-cover"
                                         />
@@ -159,7 +159,7 @@ export default function CheckoutPage() {
                                     </div>
                                     <div className="text-right">
                                         <p className={`font-black text-base ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                                            {formatPrice((item.effective_price || item.price) * (item.quantity || 1))}
+                                            {formatPrice(Number(item.price) * (item.quantity || 1))}
                                         </p>
                                     </div>
                                 </div>

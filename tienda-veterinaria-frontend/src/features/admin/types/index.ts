@@ -9,6 +9,35 @@ export type Producto = components['schemas']['Producto'];
 export type ImagenProductoAdmin = components['schemas']['ImagenProductoAdmin'];
 export type AdminDashboardStatsResponse = components['schemas']['AdminDashboardStatsResponse'];
 export type Order = components['schemas']['Order'];
+
+// El esquema generado declara chart_data como objeto y top_products/sales_by_category como unknown[],
+// pero la vista devuelve listas con estas formas (ver pedidos/selectors.py).
+export interface DashboardChartPoint {
+  label: string;
+  sales: number;
+  date: string;
+}
+
+export interface DashboardTopProduct {
+  product__nombre: string;
+  total_quantity: number;
+  total_revenue: string | number;
+}
+
+export interface DashboardCategorySales {
+  product__categoria__nombre: string | null;
+  total_sales: string | number;
+  count: number;
+}
+
+export type DashboardStats = Omit<
+  components['schemas']['AdminDashboardStatsResponse'],
+  'chart_data' | 'top_products' | 'sales_by_category'
+> & {
+  chart_data: DashboardChartPoint[];
+  top_products: DashboardTopProduct[];
+  sales_by_category: DashboardCategorySales[];
+};
 export type OrderItem = components['schemas']['OrderItem'];
 export type UserActivityLog = components['schemas']['UserActivityLog'];
 export type PaginatedCategoriaList = components['schemas']['PaginatedCategoriaList'];
