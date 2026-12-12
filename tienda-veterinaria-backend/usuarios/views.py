@@ -443,6 +443,17 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
             return AdminUserDetailSerializer
         return AdminUserSerializer
 
+    def perform_update(self, serializer):
+        # Solo los nombres de los campos: el registro no debe copiar datos personales ni contraseñas.
+        fields = ", ".join(sorted(serializer.validated_data)) or "ninguno"
+        super().perform_update(serializer)
+        UserService.log_activity(
+            serializer.instance,
+            "ADMIN_UPDATE",
+            f"Cuenta editada por el administrador {self.request.user.pk} (campos: {fields})",
+            ip_address=_get_client_ip(self.request),
+        )
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         UserService.log_activity(

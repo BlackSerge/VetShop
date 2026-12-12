@@ -105,6 +105,16 @@ def test_staff_manages_customers(staff, client_account):
     assert client.delete(detail(client_account)).status_code == 204
 
 
+def test_staff_edits_of_a_customer_are_recorded_without_the_values(staff, client_account):
+    from usuarios.models import UserActivityLog
+
+    response = api_client(staff).patch(detail(client_account), {"email": "otro@example.invalid", "is_vip": True}, format="json")
+    assert response.status_code == 200
+    entry = UserActivityLog.objects.get(user=client_account, action="ADMIN_UPDATE")
+    assert str(staff.pk) in entry.details and "email, is_vip" in entry.details
+    assert "otro@example.invalid" not in entry.details
+
+
 # -- superusuario: gestiona todo -------------------------------------------------------------------
 
 
