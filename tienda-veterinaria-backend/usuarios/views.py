@@ -153,7 +153,8 @@ class UserRegistrationView(generics.CreateAPIView):
                 {"detail": e.message},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al registrar usuario")
             return Response(
                 {"detail": "Error al registrar usuario"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -295,7 +296,8 @@ class ChangePasswordView(APIView):
                 {"detail": e.message},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al cambiar contraseña")
             return Response(
                 {"detail": "Error al cambiar contraseña"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -408,7 +410,8 @@ class ConfirmPasswordResetAPIView(APIView):
                 {"detail": e.message},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al restablecimiento de contraseña")
             return Response(
                 {"detail": "Error al restablecimiento de contraseña"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

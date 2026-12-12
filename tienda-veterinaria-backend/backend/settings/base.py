@@ -117,8 +117,8 @@ SIMPLE_JWT = {
     'TOKEN_TYPE_CLAIM': 'token_type', 
 }
 
-# Registro mínimo para las aplicaciones propias (login, pagos, restablecimiento de contraseña): a la consola, que es
-# donde Render recoge los logs. El resto de loggers conserva el comportamiento por defecto de Django.
+# Registro de las aplicaciones propias a la consola, que es donde Render recoge los logs. El resto de loggers conserva
+# el comportamiento por defecto de Django.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -129,8 +129,8 @@ LOGGING = {
         'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'},
     },
     'loggers': {
-        'usuarios': {'handlers': ['console'], 'level': 'INFO'},
-        'pedidos.payments': {'handlers': ['console'], 'level': 'INFO'},
+        app: {'handlers': ['console'], 'level': 'INFO'}
+        for app in ('usuarios', 'pedidos', 'carrito', 'productos', 'operaciones')
     },
 }
 

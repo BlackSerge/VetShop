@@ -86,6 +86,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 7a, 7b | Comprobación de tipos (`tsc --noEmit` antes de `vite build`) y ESLint con `typescript-eslint` para `.ts`/`.tsx`, sin `any` | Completada: 0 errores de `tsc`, lint limpio. Salieron a la luz y se corrigieron 9 bugs (import de `LoadingSpinner` en `PrivateRoute`, tema y `class` en el restablecimiento de contraseña, valoración y precio tachado de la tarjeta, descripción corta del detalle, campos muertos del checkout, `clearCart` silencioso, fila de usuarios del admin, tipos de ventas por categoría) y, en la prueba en el navegador, 3 más: booleanos del admin siempre «No» (regresión de la 7b, con test), precios «$$» en las tarjetas y la imagen del detalle invisible si estaba en caché | ver `git log --grep=7a` |
 | 7c | Tests de frontend (Vitest + Testing Library) de lo que más importa: refresco único del token y logout, store del carrito, `expected_stock` del formulario de producto y tabla del admin | Completada: 12 tests; las mutaciones (sin refresco único, sin `expected_stock`, booleano evaluado sobre el valor equivocado) los hacen fallar | ver `git log --grep=7c` |
 | 7d | Las variantes `dark:` siguen el tema elegido en la app (`@custom-variant dark` sobre la clase `.dark`) y no el del sistema; fuera `allowedHosts: true` del servidor de desarrollo y el `tailwind.config.js` que Tailwind 4 ya no leía | Completada; la transición desigual entre elementos al cambiar de tema es estructural (293 condicionales `isDark ?`) y se resuelve en la Fase 8 | ver `git log --grep=7d` |
+| 7e · P2 | Logging de los errores inesperados del backend: los `except Exception` que devolvían 500 sin rastro registran la traza con `logger.exception`, cada app tiene su logger en `LOGGING` y el error de subida de imágenes ya no reenvía al cliente el mensaje interno (p. ej. de Cloudinary) | Completada | ver `git log --grep=P2` |
 | Fases 7–9 | Calidad, validación, publicación | Pendientes (Fase 9 bloqueada por el incidente) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
@@ -114,7 +115,7 @@ queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras d
 | # | Debilidad | Estado |
 |---|---|---|
 | P1 | IP registrada desde `X-Forwarded-For` sin criterio de proxies | Corregido (mismo criterio que los límites de peticiones) |
-| P2 | `except Exception` sin rastro, `LOGGING = {}` | Corregido en login y restablecimiento (el pago ya registraba); el resto del refactor de logging queda en la Fase 7 |
+| P2 | `except Exception` sin rastro, `LOGGING = {}` | Corregido (login y restablecimiento en la Fase 3; el resto en la 7e) |
 | P3 | El restablecimiento de contraseña revela qué cuentas existen | Corregido (respuesta genérica; el tiempo de respuesta aún puede diferir) |
 | P4 | Usuario autenticado sin carrito recibe un carrito anónimo | Corregido |
 | P5 | Imágenes del admin sin validación de tipo y tamaño | Corregido (JPG, PNG, WebP o GIF de hasta 5 MB) |

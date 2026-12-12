@@ -1,3 +1,4 @@
+import logging
 from typing import Optional
 from rest_framework import generics, filters, permissions, serializers, status
 from rest_framework.pagination import PageNumberPagination
@@ -30,6 +31,8 @@ from .exceptions import (
 )
 from . import selectors
 from operaciones.guards import FreezeGuardedWriteMixin
+
+logger = logging.getLogger(__name__)
 
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 12
@@ -80,7 +83,8 @@ class CategoriaAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.ListCrea
 
         except DuplicateCategoryError as e:
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al crear categoría")
             return Response(
                 {"detail": "Error al crear categoría"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -225,7 +229,8 @@ class ProductoAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.ListCreat
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
         except CategoryNotFoundError as e:
             return Response({"detail": e.message}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al crear producto")
             return Response(
                 {"detail": "Error al crear producto"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -277,7 +282,8 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
         except ProductNotFoundError as e:
             return Response({"detail": e.message}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al actualizar producto")
             return Response(
                 {"detail": "Error al actualizar producto"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -329,7 +335,8 @@ class ImagenProductoAdminListCreateAPIView(FreezeGuardedWriteMixin, generics.Lis
             return Response({"detail": e.message}, status=status.HTTP_404_NOT_FOUND)
         except ImageUploadError as e:
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al subir imagen")
             return Response(
                 {"detail": "Error al subir imagen"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -365,7 +372,8 @@ class ImagenProductoAdminRetrieveUpdateDestroyAPIView(
 
         except ImageUploadError as e:
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al actualizar imagen")
             return Response(
                 {"detail": "Error al actualizar imagen"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -401,7 +409,8 @@ class CreateReviewAPIView(generics.CreateAPIView):
             return Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
         except ProductNotFoundError as e:
             return Response({"detail": e.message}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al crear review")
             return Response(
                 {"detail": "Error al crear review"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

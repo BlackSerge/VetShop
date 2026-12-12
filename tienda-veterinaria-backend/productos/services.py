@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.utils.text import slugify
 from django.db.models import F, Max
 from django.utils import timezone
+import logging
 import uuid
 
 from .models import Categoria, Producto, ImagenProducto, Review
@@ -24,6 +25,8 @@ from .exceptions import (
     StockConflictError,
 )
 from . import selectors
+
+logger = logging.getLogger(__name__)
 
 CustomUser = get_user_model()
 
@@ -403,7 +406,8 @@ class ImageService:
         except ProductNotFoundError:
             raise
         except Exception as e:
-            raise ImageUploadError(str(e))
+            logger.exception("No se pudo guardar la imagen del producto %s", product_id)
+            raise ImageUploadError("No se pudo subir la imagen") from e
 
     @staticmethod
     @transaction.atomic

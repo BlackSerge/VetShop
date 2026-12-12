@@ -1,3 +1,4 @@
+import logging
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -15,6 +16,8 @@ from .exceptions import (
     EmptyCartError,
 
 )
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -73,7 +76,8 @@ class CartView(APIView):
         except CartServiceError as e:
             response = Response({"detail": e.message}, status=status.HTTP_400_BAD_REQUEST)
             return response
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al obtener carrito")
             response = Response(
                 {"detail": "Error al obtener carrito"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -130,7 +134,8 @@ class CartView(APIView):
             if cart:
                 self._set_cart_session_header(response, cart.session_key)
             return response
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al añadir producto")
             response = Response(
                 {"detail": "Error al añadir producto"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -195,7 +200,8 @@ class CartView(APIView):
             if cart:
                 self._set_cart_session_header(response, cart.session_key)
             return response
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al actualizar carrito")
             response = Response(
                 {"detail": "Error al actualizar carrito"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -248,7 +254,8 @@ class CartView(APIView):
             if cart:
                 self._set_cart_session_header(response, cart.session_key)
             return response
-        except Exception as e:
+        except Exception:
+            logger.exception("Error al eliminar del carrito")
             response = Response(
                 {"detail": "Error al eliminar del carrito"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
