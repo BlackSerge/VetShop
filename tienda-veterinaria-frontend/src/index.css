@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Las variantes dark: siguen el tema elegido en la app (clase .dark en <html>), no el del sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html {
   scroll-behavior: smooth;
 }
