@@ -268,7 +268,8 @@ export default function ProfilePage() {
           <section aria-labelledby="danger-title" className="mt-12 border-t border-line pt-8">
             <h2 id="danger-title" className="text-lg font-bold text-ink">Eliminar cuenta</h2>
             <p className="mt-1 max-w-xl text-sm text-ink-soft">
-              Esta acción eliminará permanentemente tu cuenta y pedidos.
+              Se borran tus datos personales, tu carrito y tus reseñas, y no podrás volver a entrar. Los pedidos ya pagados
+              se conservan sin tu nombre de usuario, como registro de la venta.
             </p>
             <button
               type="button"
@@ -372,7 +373,10 @@ export default function ProfilePage() {
         isOpen={isDeleteModalOpen}
         onClose={() => { setIsDeleteModalOpen(false); setDeletePassword(''); }}
         onConfirm={handleDeleteAccount}
-        message="¿Estás completamente seguro? Tu cuenta y historial de pedidos se perderán para siempre."
+        title="Eliminar cuenta"
+        message="No se puede deshacer: no podrás volver a iniciar sesión con esta cuenta. Escribe tu contraseña para confirmarlo."
+        confirmLabel="Eliminar cuenta"
+        tone="danger"
       >
         <label htmlFor="delete_password" className="sr-only">Tu contraseña actual</label>
         <input

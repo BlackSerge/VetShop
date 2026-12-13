@@ -145,6 +145,40 @@ class UserService:
         BlacklistedToken.objects.bulk_create([BlacklistedToken(token=token) for token in pending], ignore_conflicts=True)
 
     @staticmethod
+    def anonymize_account(user: CustomUser, details: str) -> None:
+        """«Eliminar cuenta»: borra los datos personales pero conserva la fila del usuario.
+
+        Sus pedidos y sus intentos de pago se quedan (registro de ventas; y un pago cobrado cuyo webhook aún no ha
+        llegado tiene que poder crear su pedido), así que la cuenta se desactiva y se vacía en lugar de borrarse.
+        Los datos de envío de los pedidos ya hechos se conservan con el pedido.
+        """
+        from carrito.models import Cart
+        from pedidos.payment_locks import lock_user_cart
+        from productos.models import Review
+
+        with transaction.atomic():
+            # El carrito primero, como en el pago: así no se cruza con un checkout en curso.
+            Cart.objects.filter(pk=lock_user_cart(user.pk).pk).delete()
+            user = get_user_model().objects.select_for_update().get(pk=user.pk)
+            user.username = f"borrado-{user.pk}"
+            user.email = f"borrado-{user.pk}@borrado.invalid"  # .invalid (RFC 2606): nunca recibe correo.
+            user.first_name = ""
+            user.last_name = ""
+            user.is_active = False
+            user.is_staff = False
+            user.is_superuser = False
+            user.is_vip = False
+            user.set_unusable_password()
+            user.save()
+            user.groups.clear()
+            user.user_permissions.clear()
+            Review.objects.filter(user=user).delete()
+            # El historial guarda IPs: se sustituye por una sola entrada sin IP.
+            UserActivityLog.objects.filter(user=user).delete()
+            UserActivityLog.objects.create(user=user, action="ACCOUNT_DELETED", details=details)
+            UserService.revoke_sessions(user)
+
+    @staticmethod
     def request_password_reset(email: str) -> CustomUser:
        
         user = selectors.get_user_by_email(email)

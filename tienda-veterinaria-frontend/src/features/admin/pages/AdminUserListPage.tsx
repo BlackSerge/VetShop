@@ -74,7 +74,7 @@ export default function AdminUserListPage() {
       try {
           if (type === 'delete') {
               await adminService.deleteUser(user.id);
-              toast.success("Usuario eliminado.");
+              toast.success("Cuenta eliminada: sus datos personales se han borrado.");
           } else if (type === 'vip') {
               await adminService.updateUser(user.id, { is_vip: !user.is_vip });
               toast.success(`VIP ${user.is_vip ? 'quitado' : 'otorgado'}.`);
@@ -167,7 +167,7 @@ export default function AdminUserListPage() {
     const name = user.username || user.email;
 
     switch(type) {
-        case 'delete': return `¿Estás seguro de que quieres eliminar al usuario "${name}"? Esta acción es irreversible.`;
+        case 'delete': return `Se borrarán los datos personales de "${name}" y no podrá volver a entrar. Sus pedidos se conservan. No se puede deshacer.`;
         case 'vip': return `¿${user.is_vip ? 'Quitar' : 'Otorgar'} estatus VIP a "${name}"?`;
         case 'staff': return `¿${user.is_staff ? 'Quitar' : 'Otorgar'} permisos de Staff a "${name}"?`;
         case 'status': return `¿Deseas ${user.is_active ? 'bloquear' : 'activar'} el acceso a "${name}"?`;

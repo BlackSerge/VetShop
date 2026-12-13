@@ -13,7 +13,8 @@ class Order(models.Model):
         ('CANCELLED', 'Cancelado'),
     )
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='orders')
+    # PROTECT: una cuenta con pedidos no se borra, se anonimiza (UserService.anonymize_account).
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     full_name = models.CharField(max_length=100)
     email = models.EmailField()
     address = models.CharField(max_length=250)
@@ -123,7 +124,7 @@ class PaymentAttempt(models.Model):
         ADMIN_OVERRIDE = "ADMIN_OVERRIDE", "Decisión administrativa excepcional"
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payment_attempts")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payment_attempts")
     cart = models.ForeignKey("carrito.Cart", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     stripe_payment_intent_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     amount_cents = models.PositiveBigIntegerField()
@@ -289,7 +290,7 @@ class PaymentIncident(models.Model):
     )
 
     kind = models.CharField(max_length=40, choices=Kind.choices)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     attempt = models.ForeignKey(PaymentAttempt, null=True, blank=True, on_delete=models.SET_NULL, related_name="incidents")
     stripe_payment_intent_id = models.CharField(max_length=100, null=True, blank=True)
     amount_cents = models.PositiveBigIntegerField(null=True, blank=True)

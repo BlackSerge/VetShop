@@ -65,4 +65,5 @@ def test_deleting_the_account_requires_the_current_password(account):
 
 def test_deleting_the_account_with_the_current_password_works(account):
     assert api_client(account).delete(URL, {"current_password": PASSWORD}, format="json").status_code == 204
-    assert not CustomUser.objects.filter(pk=account.pk).exists()
+    # La cuenta no se borra: se anonimiza (test_account_anonymization.py).
+    assert not CustomUser.objects.get(pk=account.pk).is_active

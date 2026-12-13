@@ -12,6 +12,7 @@ from django.test import Client
 from rest_framework.test import APIClient
 from rest_framework import status
 from django.db import transaction
+from django.db.models import ProtectedError
 
 from usuarios.models import UserActivityLog, CustomUser
 from productos.models import Producto, Categoria, ImagenProducto, Review
@@ -544,8 +545,8 @@ def test_no_orphaned_order_items(test_user, test_products):
 
 
 @pytest.mark.django_db
-def test_user_cascade_delete(test_user, test_products):
-    """✓ Test: cuando usuario se borra, se limpian dependencias."""
+def test_a_user_with_orders_is_protected_from_deletion(test_user, test_products):
+    """Un usuario con pedidos no se puede borrar: se anonimiza (UserService.anonymize_account)."""
     # 1. Crear datos asociados al usuario
     cart = Cart.objects.create(user=test_user)
     CartItem.objects.create(
@@ -566,14 +567,13 @@ def test_user_cascade_delete(test_user, test_products):
         status="PAID",
     )
 
-    user_id = test_user.id
+    # 2. Borrar el usuario falla y no se pierde nada
+    with pytest.raises(ProtectedError):
+        test_user.delete()
 
-    # 2. Borrar usuario
-    test_user.delete()
-
-    # 3. Verificar que órdenes son orphaned (seguro con ON_DELETE=CASCADE)
-    # En caso de ON_DELETE=PROTECT, se lanzaría error
-    assert not User.objects.filter(id=user_id).exists()
+    assert User.objects.filter(id=test_user.id).exists()
+    assert Order.objects.filter(pk=order.pk).exists()
+    assert Cart.objects.filter(pk=cart.pk).exists()
 
 
 # ==============================================================================

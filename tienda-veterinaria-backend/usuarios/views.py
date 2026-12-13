@@ -244,13 +244,7 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
                 {"current_password": "Para eliminar la cuenta hay que indicar la contraseña actual."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        UserService.log_activity(
-            user,
-            "ACCOUNT_DELETED",
-            "Cuenta eliminada por el usuario",
-            ip_address=_get_client_ip(request),
-        )
-        user.delete()
+        UserService.anonymize_account(user, "Cuenta eliminada por el usuario")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -466,13 +460,8 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
             return Response(
                 {"detail": "No puedes eliminar tu propia cuenta desde el panel."}, status=status.HTTP_400_BAD_REQUEST
             )
-        UserService.log_activity(
-            instance,
-            "ACCOUNT_DELETED",
-            "Cuenta eliminada por administrador",
-            ip_address=_get_client_ip(request),
-        )
-        return super().destroy(request, *args, **kwargs)
+        UserService.anonymize_account(instance, f"Cuenta eliminada por el administrador {request.user.pk}")
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ThrottledTokenRefreshView(TokenRefreshView):
