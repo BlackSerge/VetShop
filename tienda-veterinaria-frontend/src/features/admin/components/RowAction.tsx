@@ -24,8 +24,16 @@ export default function RowAction({ label, icon: Icon, to, onClick, tone = 'defa
       </Link>
     );
   }
+  // aria-disabled en vez de disabled: el botón sigue recibiendo el ratón y el foco, así se ve el motivo en el tooltip.
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className} aria-label={label} title={label}>
+    <button
+      type="button"
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled || undefined}
+      className={`${className} aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-transparent`}
+      aria-label={label}
+      title={label}
+    >
       {icon}
     </button>
   );

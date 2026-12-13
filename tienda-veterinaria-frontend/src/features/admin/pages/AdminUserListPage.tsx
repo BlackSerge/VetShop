@@ -10,6 +10,9 @@ import RowAction from '../components/RowAction';
 import { fieldClass } from '../components/fieldStyles';
 import { ConfirmModal } from '@/shared';
 import type { AdminUser } from '../types';
+import { accountPermissions } from '../permissions';
+import { useAuthStore } from '@/features/auth';
+import { getErrorMessage } from '@/utils/errorHandler';
 
 type ModalType = 'delete' | 'vip' | 'staff' | 'status';
 
@@ -20,6 +23,7 @@ interface ModalConfig {
 }
 
 export default function AdminUserListPage() {
+  const me = useAuthStore((state) => state.user);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,8 +86,8 @@ export default function AdminUserListPage() {
               toast.success(`Usuario ${user.is_active ? 'bloqueado' : 'activado'}.`);
           }
           fetchUsers();
-      } catch {
-          toast.error("Error al procesar la acción.");
+      } catch (err) {
+          toast.error(getErrorMessage(err));
       } finally {
           setModalConfig({ isOpen: false, type: null, user: null });
       }
@@ -114,30 +118,48 @@ export default function AdminUserListPage() {
       ),
       role_display: (
         <span className="text-ink">
-            {u.is_staff ? 'Staff' : 'Cliente'}
+            {u.is_superuser ? 'Superusuario' : u.is_staff ? 'Staff' : 'Cliente'}
             {u.is_vip && <span className="ml-2 text-xs font-semibold text-warn">VIP</span>}
         </span>
       ),
       date_joined: <span className="tabular">{new Date(u.date_joined).toLocaleDateString()}</span>
   }));
 
-  const renderActions = (user: AdminUser) => (
+  const renderActions = (user: AdminUser) => {
+    const can = accountPermissions(me, user);
+    const blocked = (allowed: boolean, label: string) => (allowed ? label : `${label}: ${can.reason ?? 'no permitido'}`);
+    return (
       <>
           <RowAction label="Ver usuario" icon={Eye} to={`/admin-panel/usuarios/${user.id}`} />
-          <RowAction label={user.is_vip ? 'Quitar VIP' : 'Otorgar VIP'} icon={Crown} onClick={() => openModal('vip', user)} />
           <RowAction
-            label={user.is_staff ? 'Quitar permisos de Staff' : 'Otorgar permisos de Staff'}
-            icon={user.is_staff ? Shield : ShieldOff}
-            onClick={() => openModal('staff', user)}
+            label={blocked(can.canEdit, user.is_vip ? 'Quitar VIP' : 'Otorgar VIP')}
+            icon={Crown}
+            disabled={!can.canEdit}
+            onClick={() => openModal('vip', user)}
           />
+          {can.canToggleStaff && (
+            <RowAction
+              label={user.is_staff ? 'Quitar permisos de staff' : 'Otorgar permisos de staff'}
+              icon={user.is_staff ? Shield : ShieldOff}
+              onClick={() => openModal('staff', user)}
+            />
+          )}
           <RowAction
-            label={user.is_active ? 'Bloquear' : 'Activar'}
+            label={blocked(can.canToggleActive, user.is_active ? 'Bloquear' : 'Activar')}
             icon={user.is_active ? UserCheck : UserX}
+            disabled={!can.canToggleActive}
             onClick={() => openModal('status', user)}
           />
-          <RowAction label="Eliminar" icon={Trash2} tone="danger" onClick={() => openModal('delete', user)} />
+          <RowAction
+            label={blocked(can.canDelete, 'Eliminar')}
+            icon={Trash2}
+            tone="danger"
+            disabled={!can.canDelete}
+            onClick={() => openModal('delete', user)}
+          />
       </>
-  );
+    );
+  };
 
   const getModalMessage = () => {
     const { type, user } = modalConfig;
@@ -196,7 +218,9 @@ export default function AdminUserListPage() {
         onClose={() => setModalConfig({ ...modalConfig, isOpen: false })}
         onConfirm={handleAction}
         message={getModalMessage()}
-        title={modalConfig.type === 'delete' ? "Eliminar Cuenta" : "Gestión de Estado"}
+        title={modalConfig.type === 'delete' ? "Eliminar cuenta" : "Cambiar el estado de la cuenta"}
+        confirmLabel={modalConfig.type === 'delete' ? "Eliminar" : "Confirmar"}
+        tone={modalConfig.type === 'delete' ? 'danger' : 'brand'}
       />
     </div>
   );

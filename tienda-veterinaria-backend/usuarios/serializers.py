@@ -102,8 +102,8 @@ class MessageResponseSerializer(serializers.Serializer):
 class AdminUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'date_joined', 'is_vip')
-        read_only_fields = ('date_joined',)
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_superuser', 'is_active', 'date_joined', 'is_vip')
+        read_only_fields = ('date_joined', 'is_superuser')
 
     def create(self, validated_data):
         # Sin contraseña no se puede iniciar sesión: la persona la establece con el restablecimiento.
@@ -134,11 +134,11 @@ class AdminUserDetailSerializer(serializers.ModelSerializer):
         model = CustomUser
         fields = (
             'id', 'username', 'email', 'first_name', 'last_name', 
-            'is_staff', 'is_active', 'is_vip', 'date_joined', 'last_login',
+            'is_staff', 'is_superuser', 'is_active', 'is_vip', 'date_joined', 'last_login',
             'activity_logs', 
             'total_orders', 'total_spent', 'last_order_date' # <--- NUEVOS
         )
-        read_only_fields = ('date_joined', 'last_login', 'activity_logs')
+        read_only_fields = ('date_joined', 'last_login', 'activity_logs', 'is_superuser')
 
     def get_total_orders(self, obj) -> int:
         return obj.orders.count()

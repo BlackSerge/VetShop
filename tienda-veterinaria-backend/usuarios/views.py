@@ -3,6 +3,7 @@ import logging
 from typing import Optional
 from rest_framework import generics, status, filters
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -444,6 +445,11 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
         return AdminUserSerializer
 
     def perform_update(self, serializer):
+        # Desde el panel nadie se bloquea a sí mismo: quitarse el acceso o el staff dejaría la cuenta fuera del panel.
+        if serializer.instance.pk == self.request.user.pk and (
+            serializer.validated_data.get("is_active") is False or serializer.validated_data.get("is_staff") is False
+        ):
+            raise ValidationError({"detail": "No puedes desactivar tu propia cuenta ni retirarte el acceso de staff."})
         # Solo los nombres de los campos: el registro no debe copiar datos personales ni contraseñas.
         fields = ", ".join(sorted(serializer.validated_data)) or "ninguno"
         super().perform_update(serializer)
@@ -456,6 +462,10 @@ class UserAdminRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIVie
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
+        if instance.pk == request.user.pk:
+            return Response(
+                {"detail": "No puedes eliminar tu propia cuenta desde el panel."}, status=status.HTTP_400_BAD_REQUEST
+            )
         UserService.log_activity(
             instance,
             "ACCOUNT_DELETED",

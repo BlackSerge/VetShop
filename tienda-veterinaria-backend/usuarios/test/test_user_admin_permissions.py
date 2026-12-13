@@ -132,3 +132,36 @@ def test_superuser_manages_privileged_accounts(root):
 
 def test_customers_cannot_use_the_admin_api(client_account, root):
     assert api_client(client_account).patch(detail(root), {"email": "x@example.invalid"}, format="json").status_code == 403
+
+
+# -- datos para la interfaz y protección frente a uno mismo ---------------------------------------------
+
+
+def test_the_admin_api_says_which_accounts_are_superusers(root, client_account):
+    rows = {row["username"]: row for row in api_client(root).get(LIST).json()}
+    assert rows["root_member"]["is_superuser"] is True and rows["customer"]["is_superuser"] is False
+    assert api_client(root).get(detail(client_account)).json()["is_superuser"] is False
+
+
+def test_is_superuser_cannot_be_set_through_the_admin_api(root, client_account):
+    api_client(root).patch(detail(client_account), {"is_superuser": True}, format="json")
+    client_account.refresh_from_db()
+    assert client_account.is_superuser is False
+
+
+@pytest.mark.parametrize("body", [{"is_active": False}, {"is_staff": False}])
+def test_a_superuser_cannot_lock_themselves_out_from_the_panel(root, body):
+    before = snapshot(root)
+    response = api_client(root).patch(detail(root), body, format="json")
+    assert response.status_code == 400 and snapshot(root) == before
+
+
+def test_a_superuser_cannot_delete_their_own_account_from_the_panel(root):
+    assert api_client(root).delete(detail(root)).status_code == 400
+    assert CustomUser.objects.filter(pk=root.pk).exists()
+
+
+def test_a_superuser_can_still_edit_their_own_name(root):
+    response = api_client(root).patch(detail(root), {"first_name": "Raíz"}, format="json")
+    root.refresh_from_db()
+    assert response.status_code == 200 and root.first_name == "Raíz"

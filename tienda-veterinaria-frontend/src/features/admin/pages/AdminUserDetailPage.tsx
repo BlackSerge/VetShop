@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Pencil } from 'lucide-react';
 import adminService from '../services/adminService';
 import AdminPageHeader from '../components/AdminPageHeader';
 import { LoadingSpinner } from '@/shared';
 import { formatPrice } from '@/utils/format';
 import type { AdminUserDetail, Order } from '../types';
+import AdminUserEditForm from '../components/AdminUserEditForm';
+import { accountPermissions } from '../permissions';
+import { useAuthStore } from '@/features/auth';
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
   PAID: 'Pagado',
@@ -27,6 +30,8 @@ const labelClass = 'text-xs font-medium text-ink-soft';
 export default function AdminUserDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  const me = useAuthStore((state) => state.user);
+  const [editing, setEditing] = useState(false);
 
   const [user, setUser] = useState<AdminUserDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +78,8 @@ export default function AdminUserDetailPage(): React.JSX.Element {
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><LoadingSpinner /></div>;
   if (!user) return <div className="p-6 text-center text-danger">Error al cargar usuario</div>;
 
+  const can = accountPermissions(me, user);
+
   const tabClass = (tab: 'activity' | 'orders') =>
     `-mb-px border-b-2 px-4 pb-2.5 text-sm font-semibold transition-colors duration-200 ${
       activeTab === tab ? 'border-brand text-brand-ink' : 'border-transparent text-ink-soft hover:text-ink'
@@ -94,15 +101,38 @@ export default function AdminUserDetailPage(): React.JSX.Element {
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="rounded-md border border-line bg-sheet lg:col-span-1" aria-labelledby="user-profile-title">
           <div className="p-6">
-            <h2 id="user-profile-title" className="mb-5 text-base font-bold text-ink">Perfil</h2>
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="user-profile-title" className="text-base font-bold text-ink">Perfil</h2>
+              {can.canEdit && !editing && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong px-3 text-sm font-semibold text-ink hover:bg-sunken"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
+                </button>
+              )}
+            </div>
+            {!can.canEdit && <p className="mb-5 rounded-sm bg-sunken p-3 text-sm text-ink-soft">{can.reason}</p>}
+            {editing ? (
+              <AdminUserEditForm
+                user={user}
+                can={can}
+                onCancel={() => setEditing(false)}
+                onSaved={() => {
+                  setEditing(false);
+                  fetchUser();
+                }}
+              />
+            ) : (
             <dl className="grid gap-5">
               <div>
                 <dt className={labelClass}>Nombre completo</dt>
-                <dd className="mt-1 font-medium text-ink">{user.first_name} {user.last_name || '—'}</dd>
+                <dd className="mt-1 font-medium text-ink">{[user.first_name, user.last_name].filter(Boolean).join(' ') || '—'}</dd>
               </div>
               <div>
                 <dt className={labelClass}>Rol</dt>
-                <dd className="mt-1 text-ink">{user.is_staff ? "Staff" : "Cliente"}</dd>
+                <dd className="mt-1 text-ink">{user.is_superuser ? "Superusuario" : user.is_staff ? "Staff" : "Cliente"}</dd>
               </div>
               <div>
                 <dt className={labelClass}>Estado</dt>
@@ -120,6 +150,7 @@ export default function AdminUserDetailPage(): React.JSX.Element {
                 <dd className="tabular mt-1 text-ink">{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Nunca'}</dd>
               </div>
             </dl>
+            )}
           </div>
           <div className="border-t border-line p-6">
             <h2 className="mb-5 text-base font-bold text-ink">Compras</h2>

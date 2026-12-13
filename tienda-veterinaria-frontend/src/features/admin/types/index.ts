@@ -1,8 +1,9 @@
 
 import { components } from '@/shared/types/api-generated';
 
-export type AdminUser = components['schemas']['AdminUser'];
-export type AdminUserDetail = components['schemas']['AdminUserDetail'];
+// is_superuser (solo lectura) aún no está en el esquema generado.
+export type AdminUser = components['schemas']['AdminUser'] & { readonly is_superuser?: boolean };
+export type AdminUserDetail = components['schemas']['AdminUserDetail'] & { readonly is_superuser?: boolean };
 export type Categoria = components['schemas']['Categoria'];
 export type ProductoCreateUpdate = components['schemas']['ProductoCreateUpdate'];
 export type Producto = components['schemas']['Producto'];
