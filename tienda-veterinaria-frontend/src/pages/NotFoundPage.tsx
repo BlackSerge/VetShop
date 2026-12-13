@@ -1,42 +1,33 @@
 import { Link } from "react-router-dom";
-import { Home, Search } from "lucide-react";
-import { useThemeStore } from "../shared";
 import { Helmet } from 'react-helmet-async';
 
 export default function NotFoundPage() {
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === "dark";
-
   return (
-    <div className={`flex flex-col items-center justify-center min-h-[70vh] px-6 text-center ${isDark ? "text-white" : "text-gray-900"}`}>
+    <div className="mx-auto w-full max-w-md px-4 py-16 sm:py-24">
       <Helmet>
         <title>Página no encontrada | VetShop</title>
       </Helmet>
-      
-      <div className="text-9xl mb-6 animate-bounce">
-        🐶❓
-      </div>
 
-      <h1 className="text-6xl font-extrabold mb-4 text-purple-600">404</h1>
-      <h2 className="text-2xl font-bold mb-4">¡Ups! Nos hemos perdido.</h2>
-      
-      <p className={`text-lg mb-8 max-w-md ${isDark ? "text-gray-400" : "text-gray-600"}`}>
-        Parece que la página que buscas se fue a pasear y no volvió. ¿Quizás te equivocaste de dirección?
+      <p className="tabular font-display text-6xl font-extrabold tracking-tight text-brand-ink">404</p>
+      <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+        Página no encontrada
+      </h1>
+      <p className="mt-2 text-ink-soft">
+        La dirección no existe o la página se ha movido. Vuelve a la tienda para seguir comprando.
       </p>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Link 
-          to="/" 
-          className="flex items-center justify-center gap-2 px-6 py-3 bg-purple-600 text-white rounded-full font-bold hover:bg-purple-700 transition-transform hover:scale-105 shadow-lg"
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <Link
+          to="/products"
+          className="inline-flex h-11 items-center justify-center rounded-sm bg-brand px-5 text-sm font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover"
         >
-          <Home size={20} /> Volver al Inicio
+          Ir a la tienda
         </Link>
-        
-        <Link 
-          to="/products" 
-          className={`flex items-center justify-center gap-2 px-6 py-3 rounded-full font-bold border transition-transform hover:scale-105 ${isDark ? "border-gray-600 hover:bg-gray-800" : "border-gray-300 hover:bg-gray-100"}`}
+        <Link
+          to="/"
+          className="inline-flex h-11 items-center justify-center rounded-sm border border-line-strong px-5 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-sunken"
         >
-          <Search size={20} /> Buscar Productos
+          Volver al inicio
         </Link>
       </div>
     </div>

@@ -26,9 +26,6 @@ importers:
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      canvas-confetti:
-        specifier: ^1.9.4
-        version: 1.9.4
       framer-motion:
         specifier: ^12.23.24
         version: 12.23.24(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -1191,9 +1188,6 @@ packages:
 
   caniuse-lite@1.0.30001832:
     resolution: {integrity: sha512-0KbDOsXFf/+Ix/qEevRwpAiXFlsOzDcLU0dJsM9uc8G4q+6lzuJ60mz0qZoRPmdXD4lrd6Vl5iC1fn1zw8Qgvw==}
-
-  canvas-confetti@1.9.4:
-    resolution: {integrity: sha512-yxQbJkAVrFXWNbTUjPqjF7G+g6pDotOUHGbkZq2NELZUMDpiJ85rIEazVb8GTaAptNW2miJAXbs1BtioA251Pw==}
 
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
@@ -3398,8 +3392,6 @@ snapshots:
   callsites@3.1.0: {}
 
   caniuse-lite@1.0.30001832: {}
-
-  canvas-confetti@1.9.4: {}
 
   chai@6.3.0: {}
 

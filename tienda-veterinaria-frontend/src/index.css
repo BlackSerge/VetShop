@@ -3,28 +3,202 @@
 /* Las variantes dark: siguen el tema elegido en la app (clase .dark en <html>), no el del sistema. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-html {
-  scroll-behavior: smooth;
+/* Archivo (SIL OFL 1.1, licencia en public/fonts/archivo/OFL.txt), servida desde el propio sitio: subconjunto latino,
+   eje de peso variable 400–900. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/archivo/archivo-latin-wght.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px; 
+/*
+ * Tokens del sistema de diseño. Los colores son variables CSS que cambian con la clase .dark,
+ * así que un componente usa bg-paper o text-ink y nunca necesita saber qué tema está activo.
+ */
+:root {
+  --paper: #f5f2fa;
+  --sheet: #ffffff;
+  --sunken: #ece7f4;
+  --ink: #1b1525;
+  --ink-soft: #5d5470;
+  --ink-faint: #8a8199;
+  --line: rgb(27 21 37 / 0.12);
+  --line-strong: rgb(27 21 37 / 0.22);
+
+  --brand: #5b21b6;
+  --brand-hover: #4c1d95;
+  --brand-ink: #5b21b6;
+  --brand-wash: #ede7f8;
+  --on-brand: #ffffff;
+
+  --ok: #2f6b3a;
+  --ok-wash: #e3efe4;
+  --warn: #8a5a00;
+  --warn-wash: #f6ecd6;
+  --danger: #b42318;
+  --danger-wash: #f9e3e1;
+
+  /* Colores de lámina: uno por categoría, planos y con contraste AA para texto blanco. */
+  --plate-1: #4f6b42;
+  --plate-2: #9a6212;
+  --plate-3: #b4472f;
+  --plate-4: #35607e;
+  --plate-5: #6b3f7e;
+  --plate-6: #2a6b66;
+  --plate-7: #8a4126;
+  --plate-8: #646424;
+
+  --shadow-raise: 0 1px 2px rgb(27 21 37 / 0.06), 0 10px 24px -14px rgb(27 21 37 / 0.28);
+  --shadow-float: 0 2px 6px rgb(27 21 37 / 0.08), 0 24px 48px -20px rgb(27 21 37 / 0.35);
+
+  color-scheme: light;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent; 
+.dark {
+  --paper: #141019;
+  --sheet: #1d1824;
+  --sunken: #100c15;
+  --ink: #eee9f5;
+  --ink-soft: #a79eb6;
+  --ink-faint: #7d748c;
+  --line: rgb(238 233 245 / 0.12);
+  --line-strong: rgb(238 233 245 / 0.24);
+
+  --brand: #7c4ddb;
+  --brand-hover: #8f63e6;
+  --brand-ink: #c4b0f5;
+  --brand-wash: #2a2139;
+  --on-brand: #ffffff;
+
+  --ok: #86c995;
+  --ok-wash: #1d2e21;
+  --warn: #e3b25c;
+  --warn-wash: #33291a;
+  --danger: #f97066;
+  --danger-wash: #3a1d1b;
+
+  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -14px rgb(0 0 0 / 0.7);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.8);
+
+  color-scheme: dark;
 }
 
-@keyframes scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); } 
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Archivo", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-wash: var(--brand-wash);
+  --color-on-brand: var(--on-brand);
+  --color-ok: var(--ok);
+  --color-ok-wash: var(--ok-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-danger: var(--danger);
+  --color-danger-wash: var(--danger-wash);
+  --color-plate-1: var(--plate-1);
+  --color-plate-2: var(--plate-2);
+  --color-plate-3: var(--plate-3);
+  --color-plate-4: var(--plate-4);
+  --color-plate-5: var(--plate-5);
+  --color-plate-6: var(--plate-6);
+  --color-plate-7: var(--plate-7);
+  --color-plate-8: var(--plate-8);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-raise: var(--shadow-raise);
+  --shadow-float: var(--shadow-float);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.animate-scroll {
-  animation: scroll 20s linear infinite;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-ink);
+    outline-offset: 2px;
+  }
+
+  input, textarea, select {
+    caret-color: var(--brand-ink);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  * {
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
 }
 
-.animate-scroll:hover {
-  animation-play-state: paused; 
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Cambio de tema: un único fundido de toda la página (View Transitions). Mientras dura, las transiciones propias de
+   cada elemento se desactivan para que nada cambie a destiempo. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }

@@ -29,7 +29,8 @@ catálogo sin errores, con una calidad visible de producto profesional.
 - Panel `/admin-panel` (solo staff): dashboard con gráficos de ventas, listados y formularios de productos,
   categorías y usuarios, y gestor de imágenes de producto.
 - Tema claro y oscuro elegible por el usuario (no sigue al sistema operativo).
-- Contacto opcional por WhatsApp (`VITE_WHATSAPP_PHONE`).
+- Ayuda por WhatsApp solo ante incidencias (error de pago, pedido confirmado, lista de pedidos) y solo si está
+  configurado `VITE_WHATSAPP_PHONE`; no hay WhatsApp en cada producto.
 
 ## Capabilities and Constraints
 

@@ -1,187 +1,178 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, Truck, ShieldCheck, HeartHandshake, AlertTriangle } from "lucide-react";
-import { useThemeStore, LoadingSpinner } from "../shared";
+import { FormEvent, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Search } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 import { useCartStore } from "../features/cart";
-import { useFeaturedProducts, ProductCard, Product } from "../features/products";
-import { Helmet } from 'react-helmet-async';
-
-interface FeatureCardProps {
-    icon: React.ReactNode;
-    title: string;
-    desc: string;
-}
-
-function FeatureCard({ icon, title, desc }: FeatureCardProps) {
-    return (
-        <div className="p-8 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 hover:-translate-y-2 flex flex-col items-center shadow-lg">
-            <div className="w-24 h-24 md:w-20 md:h-20 mx-auto mb-6 rounded-full flex items-center justify-center bg-white/10 shadow-inner">
-                {icon}
-            </div>
-            <h3 className="text-2xl md:text-xl font-bold mb-3 text-white text-center">{title}</h3>
-            <p className="text-lg md:text-base leading-relaxed text-blue-100/90 text-center">{desc}</p>
-        </div>
-    );
-}
+import { useFeaturedProducts, useCategories, ProductCard, ProductCardSkeleton, type Product } from "../features/products";
+import { plateFor } from "../features/products/plates";
 
 export default function Home() {
-  const theme = useThemeStore((state) => state.theme);
+  const navigate = useNavigate();
   const addItem = useCartStore((state) => state.addItem);
-  const isDark = theme === "dark";
+  const [query, setQuery] = useState("");
 
   const { featuredProducts, loading, error, fetchFeatured } = useFeaturedProducts();
+  const { data: categories, isLoading: categoriesLoading } = useCategories();
+  const activeCategories = (categories || [])
+    .filter((c) => c.is_active !== false)
+    .sort((a, b) => plateFor(a.slug).number - plateFor(b.slug).number);
 
-  const gradientLight = "bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600";
-  const gradientDark = "bg-gradient-to-r from-indigo-950 via-purple-950 to-slate-900";
-  const productsSectionClass = isDark ? "bg-gray-900" : "bg-white";
-  const textTitle = isDark ? "text-white" : "text-gray-900";
-  
-  const ctaBtnBg = "bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold shadow-xl shadow-yellow-400/20";
-
-  const MY_PHONE_NUMBER = import.meta.env.VITE_WHATSAPP_PHONE || "5358430189";
-  const homeMessage = "Hola, tengo una consulta sobre la tienda VetShop.";
-  const homeWhatsappUrl = `https://wa.me/${MY_PHONE_NUMBER}?text=${encodeURIComponent(homeMessage)}`;
-
-  const handleAddToCart = (product: Product) => addItem(product);
-
-  const carouselItems = featuredProducts.length > 0 
-    ? [...featuredProducts, ...featuredProducts, ...featuredProducts, ...featuredProducts] 
-    : [];
+  const onSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+  };
 
   return (
-    <div className="flex flex-col flex-grow w-full overflow-x-hidden font-sans">
+    <div className="w-full">
       <Helmet>
-        <title>VetShop - Todo para tu mascota</title>
-        <meta name="description" content="La mejor tienda de alimentos y accesorios para perros, gatos y más." />
+        <title>VetShop · Tienda veterinaria online</title>
+        <meta
+          name="description"
+          content="Alimentos, medicamentos, higiene, accesorios y juguetes para tu mascota, con precio y stock a la vista."
+        />
       </Helmet>
 
-      <style>{`
-        @keyframes scroll {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-50%); } 
-        }
-        .animate-scroll {
-          animation: scroll 40s linear infinite;
-        }
-        .animate-scroll:hover {
-          animation-play-state: paused;
-        }
-      `}</style>
- 
-      <section id="home" className="relative text-center py-10 md:py-20 text-white overflow-hidden">
-         <div className={`absolute inset-0 ${gradientLight} z-0`}></div>
-         <div className={`absolute inset-0 ${gradientDark} z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
+      <section className="mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-10 sm:px-6 md:pt-16 lg:grid-cols-12 lg:gap-12 lg:px-8">
+        <div className="flex flex-col justify-center lg:col-span-5">
+          <h1 className="font-display text-[clamp(2.4rem,4.6vw,3.9rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
+            Lo que tu mascota necesita, <span className="text-brand-ink">bien ordenado.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-soft">
+            Alimentos, medicamentos, higiene, accesorios y juguetes, con el precio y el stock de cada producto a la vista.
+          </p>
 
-         <div className="relative z-10 px-4 max-w-6xl mx-auto flex flex-col items-center">
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold mb-4 md:mb-6 drop-shadow-2xl tracking-tight leading-tight">
-              Bienestar total para tu <br className="md:hidden" /><span className="text-yellow-400">mejor amigo</span>
-            </h1>
-            
-            <p className="text-lg md:text-xl mb-6 md:mb-10 text-blue-100 font-medium max-w-2xl mx-auto leading-relaxed px-2">
-              Alimentos premium, juguetes y accesorios seleccionados por expertos veterinarios.
-            </p>
-            
-            <Link 
-              to="/products" 
-              className={`w-auto inline-flex items-center justify-center px-8 py-4 md:px-12 rounded-full text-lg md:text-lg font-bold transition-transform hover:scale-105 active:scale-95 ${ctaBtnBg}`}
+          <form onSubmit={onSearch} role="search" className="mt-8 flex max-w-md gap-2">
+            <label htmlFor="home-search" className="sr-only">
+              Buscar productos
+            </label>
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+              <input
+                id="home-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Pienso, antiparasitario, collar…"
+                className="h-12 w-full rounded-sm border border-line-strong bg-sheet pl-10 pr-3 text-base text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="h-12 rounded-sm bg-brand px-5 text-base font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover"
             >
-              Explorar Tienda <ArrowRight className="ml-3 w-5 h-5 stroke-[3]" />
-            </Link>
-         </div>
+              Buscar
+            </button>
+          </form>
+        </div>
+
+        <nav aria-label="Categorías" className="lg:col-span-7">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {categoriesLoading &&
+              Array.from({ length: 6 }, (_, i) => (
+                <li key={i} className="aspect-[4/3] animate-pulse rounded-md bg-sunken motion-reduce:animate-none" />
+              ))}
+            {activeCategories.map((category) => {
+              const plate = plateFor(category.slug);
+              return (
+                <li key={category.id}>
+                  <Link
+                    to={`/products?categoria=${encodeURIComponent(category.slug)}`}
+                    className={`group relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-md p-4 text-white transition-[transform,box-shadow] duration-300 ease-out-expo hover:-translate-y-0.5 hover:shadow-float sm:p-5 ${plate.bgClass}`}
+                  >
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-white/80">{plate.label.toUpperCase()}</span>
+                    <span className="flex items-end justify-between gap-2">
+                      <span className="hyphens-auto font-display text-lg font-extrabold leading-tight sm:text-xl xl:text-[1.375rem]">{category.nombre}</span>
+                      <ArrowRight
+                        className="h-5 w-5 shrink-0 -translate-x-1 opacity-0 transition-all duration-300 ease-out-expo group-hover:translate-x-0 group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {!categoriesLoading && (
+              <li>
+                <Link
+                  to="/products"
+                  className="flex aspect-[4/3] flex-col justify-between rounded-md border border-line-strong bg-sheet p-4 text-ink transition-colors duration-200 hover:bg-sunken sm:p-5"
+                >
+                  <span className="h-3 w-3 rounded-[3px] border border-line-strong" aria-hidden="true" />
+                  <span className="flex items-end justify-between gap-2">
+                    <span className="font-display text-lg font-extrabold leading-tight sm:text-xl xl:text-[1.375rem]">Todo el catálogo</span>
+                    <ArrowRight className="h-5 w-5 shrink-0 text-brand-ink" aria-hidden="true" />
+                  </span>
+                </Link>
+              </li>
+            )}
+          </ul>
+        </nav>
       </section>
 
-      <section className={`py-10 md:py-20 ${productsSectionClass} overflow-hidden transition-colors duration-500`}>
-          <div className="container mx-auto px-6 mb-6 text-center">
-              <h2 className={`text-2xl md:text-5xl font-bold ${textTitle} mb-1`}>Destacados</h2>
-              <p className={isDark ? "text-gray-300 text-sm md:text-lg" : "text-gray-600 text-sm md:text-lg"}>Lo favorito de nuestros clientes</p>
+      <section className="border-t border-line bg-sheet">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+          <div className="mb-8 flex items-end justify-between gap-4">
+            <h2 className="font-display text-3xl font-extrabold text-ink">Destacados</h2>
+            <Link
+              to="/products"
+              className="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-brand-ink hover:underline"
+            >
+              Ver todo el catálogo <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
 
           {loading ? (
-              <div className="flex justify-center py-8"><LoadingSpinner /></div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              <ProductCardSkeleton count={4} />
+            </div>
           ) : error ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center px-6">
-                  <div className="p-4 bg-red-100 dark:bg-red-900/20 rounded-full mb-4 text-red-500">
-                      <AlertTriangle size={40} />
-                  </div>
-                  <p className={`text-lg mb-6 ${isDark ? "text-gray-300" : "text-gray-600"}`}>No pudimos cargar los destacados.</p>
-                  <button onClick={fetchFeatured} className="w-full md:w-auto px-8 py-4 bg-purple-600 text-white rounded-full font-bold text-lg hover:bg-purple-700 transition-colors shadow-lg">
-                      Reintentar
-                  </button>
-              </div>
+            <div className="rounded-md border border-line bg-paper px-6 py-10 text-center">
+              <p className="text-ink-soft">No se pudieron cargar los productos destacados.</p>
+              <button
+                type="button"
+                onClick={fetchFeatured}
+                className="mt-4 h-10 rounded-sm bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-hover"
+              >
+                Reintentar
+              </button>
+            </div>
           ) : featuredProducts.length > 0 ? (
-              <div className="relative w-full overflow-hidden">
-                  <div className={`absolute left-0 top-0 bottom-0 w-4 md:w-8 z-10 bg-gradient-to-r ${isDark ? 'from-gray-900' : 'from-white'} to-transparent pointer-events-none`}></div>
-                  <div className={`absolute right-0 top-0 bottom-0 w-4 md:w-8 z-10 bg-gradient-to-l ${isDark ? 'from-gray-900' : 'from-white'} to-transparent pointer-events-none`}></div>
-
-                  <div className="flex w-max animate-scroll">
-                      {carouselItems.map((product, index) => (
-                          <div 
-                              key={`${product.id}-${index}`} 
-                              className="flex-shrink-0 px-3 md:px-4 w-60 md:w-80"
-                          >
-                             <div className="transform transition-transform hover:scale-[1.02] h-full">
-                                <ProductCard product={product} onAdd={handleAddToCart} />
-                             </div>
-                          </div>
-                      ))}
-                  </div>
-              </div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {featuredProducts.slice(0, 4).map((product: Product) => (
+                <ProductCard key={product.id} product={product} onAdd={(p) => addItem(p)} />
+              ))}
+            </div>
           ) : (
-              <p className="text-center text-gray-500 text-lg">No hay productos destacados.</p>
+            <p className="text-ink-soft">Todavía no hay productos destacados.</p>
           )}
-          
-          <div className="text-center mt-8 md:mt-12">
-               <Link to="/products" className="inline-flex items-center gap-2 text-purple-600 dark:text-purple-400 font-bold text-sm md:text-lg hover:underline decoration-2 underline-offset-4">
-                  Ver todo el catálogo <ArrowRight size={18} />
-               </Link>
-          </div>
-      </section>
-
-      <section className="relative text-white py-16 md:py-24 overflow-hidden">
-        <div className={`absolute inset-0 ${gradientLight} z-0`}></div>
-        <div className={`absolute inset-0 ${gradientDark} z-0 transition-opacity duration-700 ease-in-out ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-
-        <div className="relative z-10 container mx-auto px-6">
-            <div className="text-center mb-16">
-                <h2 className="text-3xl md:text-5xl font-extrabold mb-8 md:mb-12">¿Por qué elegirnos?</h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 max-w-6xl mx-auto">
-                    <FeatureCard 
-                        icon={<Truck className="w-10 h-10 md:w-12 md:h-12 text-blue-300" />} 
-                        title="Envío Rápido" 
-                        desc="Recibe tus productos en 24-48 horas en la puerta de tu casa." 
-                    />
-                    <FeatureCard 
-                        icon={<ShieldCheck className="w-10 h-10 md:w-12 md:h-12 text-green-300" />} 
-                        title="Calidad Garantizada" 
-                        desc="Solo trabajamos con marcas certificadas y seguras." 
-                    />
-                    <FeatureCard 
-                        icon={<HeartHandshake className="w-10 h-10 md:w-12 md:h-12 text-pink-300" />} 
-                        title="Atención Veterinaria" 
-                        desc="Soporte especializado para dudas sobre cuidados." 
-                    />
-                </div>
-            </div>
-
-            <div className="text-center max-w-3xl mx-auto px-2">
-                <h2 className="text-3xl md:text-5xl font-extrabold mb-4 md:mb-6">¿Listo para consentirlos?</h2>
-                <p className="mb-8 text-lg md:text-2xl text-blue-100 leading-relaxed">Únete a nuestra comunidad y recibe ofertas exclusivas.</p>
-                <Link to="/register" className="inline-block w-full md:w-auto bg-blue-600 text-white font-bold text-lg md:text-xl py-4 px-10 rounded-full hover:bg-blue-500 transition-all shadow-xl transform hover:-translate-y-1 hover:shadow-2xl border-2 border-blue-400/30">
-                    Crear Cuenta Gratis
-                </Link>
-            </div>
         </div>
       </section>
-      
-      <a 
-        href={homeWhatsappUrl} 
-        target="_blank" 
-        rel="noopener noreferrer" 
-        className="fixed bottom-6 right-6 p-4 rounded-full shadow-2xl bg-green-500 hover:bg-green-600 text-white transition-transform hover:scale-110 active:scale-95 z-50 flex items-center justify-center w-14 h-14 md:w-16 md:h-16"
-        aria-label="Contactar por WhatsApp"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-      </a>
+
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-6 rounded-md border border-line bg-sheet p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-ink">Sigue tus pedidos</h2>
+            <p className="mt-2 max-w-xl text-ink-soft">
+              Con una cuenta puedes consultar tus pedidos y en qué estado está cada uno.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Link
+              to="/register"
+              className="inline-flex h-11 items-center justify-center rounded-sm bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-hover"
+            >
+              Crear cuenta
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex h-11 items-center justify-center rounded-sm border border-line-strong px-5 text-sm font-semibold text-ink hover:bg-sunken"
+            >
+              Iniciar sesión
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

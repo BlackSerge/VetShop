@@ -1,10 +1,9 @@
-import  { useState } from 'react';
-import { Outlet, Navigate, Link } from 'react-router-dom';
-import { Menu, X, Sun, Moon, Store } from 'lucide-react';
-import { LoadingSpinner } from '@/shared';
+import { useState } from 'react';
+import { Outlet, Navigate } from 'react-router-dom';
+import { Menu, Sun, Moon } from 'lucide-react';
+import { LoadingSpinner, useThemeStore } from '@/shared';
 import AdminSidebar from './AdminSidebar';
 import { useAuthStore } from '../../auth';
-import { useThemeStore } from '@/shared';
 
 export default function AdminLayout() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -14,78 +13,52 @@ export default function AdminLayout() {
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const isDark = theme === 'dark';
-  const headerClass = isDark 
-    ? 'bg-gray-900/60 border-gray-700/50 text-white backdrop-blur-xl' 
-    : 'bg-white/60 border-gray-200/50 text-gray-900 backdrop-blur-xl';
+  const themeLabel = theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
 
-  if (loading) return <div className="min-h-screen flex justify-center items-center"><LoadingSpinner /></div>;
-  
+  if (loading) return <div className="flex min-h-screen items-center justify-center bg-paper"><LoadingSpinner /></div>;
   if (!isAuthenticated || !isStaff) return <Navigate to="/login" replace />;
 
   return (
-    <div className={`min-h-screen font-sans relative overflow-x-hidden ${isDark ? 'text-white' : 'text-gray-900'}`}>
-      
-      <div className="fixed inset-0 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 -z-50"></div>
-      <div className={`fixed inset-0 bg-gradient-to-br from-gray-900 via-indigo-950 to-black transition-opacity duration-700 ease-in-out -z-50 ${isDark ? 'opacity-100' : 'opacity-0'}`}></div>
-
+    <div className="min-h-screen bg-paper text-ink">
       {sidebarOpen && (
-        <div 
-            className="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-sm transition-opacity"
-            onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-[rgb(20_16_25/0.55)] lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
       )}
-      
-      <AdminSidebar 
-        isOpen={sidebarOpen} 
-        onClose={() => setSidebarOpen(false)} 
-      />
+      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className={`flex flex-col min-h-screen transition-all duration-300 lg:pl-64 relative z-10`}>
-        
-        <header className={`sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3 border-b shadow-sm transition-all ${headerClass}`}>
-          
-          <div className="flex items-center gap-4">
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-paper px-4 sm:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Abrir menú"
+            className="-ml-2 rounded-sm p-2 text-ink-soft hover:bg-sunken lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="ml-auto flex items-center gap-2">
             <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 rounded-xl lg:hidden hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              type="button"
+              onClick={toggleTheme}
+              aria-label={themeLabel}
+              title={themeLabel}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink-soft transition-colors hover:bg-sunken hover:text-ink"
             >
-              {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
+              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
-
-            <Link 
-              to="/" 
-              className="flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-sm transition-colors bg-purple-600 text-white hover:bg-purple-700 shadow-md shadow-purple-500/30 active:scale-95"
-            >
-              <Store size={18} /> 
-              <span className="hidden sm:inline">Ir a Tienda</span>
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-4">
-             <div className="flex items-center gap-2">
-                 <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-sm font-bold text-white shadow-inner ring-2 ring-white/20">
-                    {user?.username?.charAt(0).toUpperCase()}
-                 </div>
-                 <span className="text-sm font-medium opacity-90 hidden sm:block">{user?.username}</span>
-             </div>
-             
-             <button
-                onClick={toggleTheme}
-                className="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                title={isDark ? "Modo Claro" : "Modo Oscuro"}
-             >
-                {isDark ? <Moon size={20} /> : <Sun size={20} className="text-yellow-500" />}
-             </button>
+            <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
+            <span className="flex items-center gap-2 text-sm font-medium text-ink">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-wash text-sm font-bold text-brand-ink" aria-hidden="true">
+                {user?.username?.charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline">{user?.username}</span>
+            </span>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 overflow-x-hidden w-full pb-32 md:pb-10">
-           <Outlet />
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+          <Outlet />
         </main>
       </div>
     </div>
   );
 }
-
-

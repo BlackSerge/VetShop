@@ -1,6 +1,6 @@
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useThemeStore } from '@/shared/store/useThemeStore';
-import { AlertCircle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -8,81 +8,88 @@ interface ConfirmModalProps {
   onConfirm: () => void;
   message: string;
   title?: string;
+  confirmLabel?: string;
+  tone?: 'danger' | 'brand';
   children?: React.ReactNode;
 }
 
-export default function ConfirmModal({  isOpen, onClose, onConfirm, message, title = "Confirmar Acción", children }: ConfirmModalProps) {
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark';
+export default function ConfirmModal({
+  isOpen,
+  onClose,
+  onConfirm,
+  message,
+  title = 'Confirmar acción',
+  confirmLabel = 'Confirmar',
+  tone = 'danger',
+  children,
+}: ConfirmModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  const confirmClass =
+    tone === 'danger' ? 'bg-danger text-white hover:opacity-90' : 'bg-brand text-on-brand hover:bg-brand-hover';
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-md"
-          onClick={onClose}
-        />
-
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0, y: 20 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.9, opacity: 0, y: 20 }}
-          className={`relative w-full max-w-md overflow-hidden rounded-3xl shadow-2xl border ${
-            isDark 
-            ? 'bg-gray-900 border-gray-800 text-white shadow-black/50' 
-            : 'bg-white border-gray-100 text-gray-900 shadow-purple-500/10'
-          }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-  
-          <div className="h-2 bg-gradient-to-r from-red-500 via-purple-500 to-red-500 animate-gradient-x" />
-          
-          <div className="p-8">
-            <div className="flex items-center gap-4 mb-6">
-                <div className={`p-3 rounded-2xl ${isDark ? 'bg-red-500/10 text-red-400' : 'bg-red-50 text-red-500'}`}>
-                    <AlertCircle size={28} />
-                </div>
-                <div>
-                    <h3 className="text-xl font-black tracking-tight">{title}</h3>
-                    <p className={`text-sm font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Acción requerida</p>
-                </div>
-                <button onClick={onClose} className="ml-auto p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-gray-400">
-                    <X size={20} />
-                </button>
+      {isOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-[rgb(20_16_25/0.55)]"
+            onClick={onClose}
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-modal-title"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-full max-w-md rounded-lg border border-line bg-sheet p-6 text-ink shadow-float"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="confirm-modal-title" className="text-lg font-bold">
+                {title}
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="-m-1 rounded-sm p-1 text-ink-faint transition-colors hover:bg-sunken hover:text-ink"
+              >
+                <X size={18} />
+              </button>
             </div>
-
-            <p className={`text-base font-medium leading-relaxed mb-8 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-              {message}
-            </p>
-
+            <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{message}</p>
             {children}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button 
-                onClick={onClose} 
-                className={`flex-1 py-3 px-6 rounded-2xl font-bold transition-all active:scale-95 ${
-                    isDark 
-                    ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' 
-                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200'
-                }`}
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-10 rounded-sm border border-line-strong px-4 text-sm font-semibold text-ink transition-colors hover:bg-sunken"
               >
                 Cancelar
               </button>
-              <button 
-                onClick={onConfirm} 
-                className="flex-1 py-3 px-6 rounded-2xl font-bold bg-red-500 text-white shadow-lg shadow-red-500/30 hover:bg-red-600 active:scale-95 transition-all text-center"
+              <button
+                type="button"
+                onClick={onConfirm}
+                className={`h-10 rounded-sm px-4 text-sm font-semibold transition-colors ${confirmClass}`}
               >
-                Confirmar
+                {confirmLabel}
               </button>
             </div>
-          </div>
-        </motion.div>
-      </div>
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>
   );
 }

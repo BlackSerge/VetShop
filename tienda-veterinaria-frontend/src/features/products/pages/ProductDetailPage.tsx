@@ -1,51 +1,42 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, ArrowLeft, Check, AlertCircle, Truck, ShieldCheck } from 'lucide-react';
+import { ShoppingCart, ArrowLeft, Minus, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Helmet } from 'react-helmet-async';
 import { useProductDetail } from '../hooks/useProductQueries';
 import { LoadingSpinner } from '@/shared';
 import ProductReviews from '../components/ProductReviews';
+import StockLabel from '../components/StockLabel';
 import { useCartStore } from '../../cart';
-import { useThemeStore } from '@/shared';
 import { formatPrice } from '@/utils/format';
+import { isSampleImage, plateFor, productNumber } from '../plates';
 
 export default function ProductDetailPage() {
-  const { id } = useParams(); 
+  const { id } = useParams();
   const navigate = useNavigate();
   const addItem = useCartStore((state) => state.addItem);
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark';
 
   const [selectedImage, setSelectedImage] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
   // Se guarda qué imagen terminó de cargar (no un booleano): una imagen en caché dispara onLoad antes de que un
-  // efecto pudiera reiniciar el estado, y la foto se quedaba invisible.
+  // efecto pudiera reiniciar el estado, y la foto se quedaba invisible. Lo mismo vale para la imagen que falló.
   const [loadedImage, setLoadedImage] = useState<string | undefined>(undefined);
-  const imageLoaded = selectedImage !== undefined && loadedImage === selectedImage;
+  const [failedImage, setFailedImage] = useState<string | undefined>(undefined);
   const { data: product, isLoading, isError, refetch } = useProductDetail(id);
-  const bgPage = isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
-  const cardBg = isDark ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200";
-  const textMuted = isDark ? "text-gray-400" : "text-gray-500";
 
   useEffect(() => {
     if (product) {
-        const mainImg = (product.imagenes && product.imagenes.find(img => img.is_feature)) || 
-                        (product.imagenes && product.imagenes[0]);
-        
-        if (mainImg) {
-            setSelectedImage(mainImg.imagen);
-        } else {
-            setSelectedImage('/placeholder.jpg');
-        }
+      const mainImg = (product.imagenes && product.imagenes.find(img => img.is_feature)) ||
+                      (product.imagenes && product.imagenes[0]);
+      setSelectedImage(mainImg ? mainImg.imagen : undefined);
     }
   }, [product]);
 
   useEffect(() => {
-      if (isError) {
-          toast.error("Producto no encontrado.");
-          navigate('/products');
-      }
+    if (isError) {
+      toast.error("Producto no encontrado.");
+      navigate('/products');
+    }
   }, [isError, navigate]);
 
   const handleAddToCart = () => {
@@ -53,131 +44,130 @@ export default function ProductDetailPage() {
     addItem(product, quantity);
   };
 
-  if (isLoading) return <div className={`min-h-screen flex justify-center items-center ${bgPage}`}><LoadingSpinner /></div>;
+  if (isLoading) return <div className="flex min-h-[60vh] items-center justify-center"><LoadingSpinner /></div>;
   if (!product) return null;
 
   const stock = product.stock !== undefined ? product.stock : 50;
   const isOutOfStock = stock <= 0;
   const currentPrice = product.get_precio_actual || product.precio;
+  const onSale = Number(product.precio) > Number(currentPrice);
   const categoryName = product.categoria_info?.nombre || product.categoria || "General";
   const description = product.descripcion_larga || "Descripción detallada no disponible para este producto.";
 
+  const plate = plateFor(product.categoria_info?.slug);
+  const showImage = !!selectedImage && failedImage !== selectedImage;
+  const imageLoaded = selectedImage !== undefined && loadedImage === selectedImage;
+  const sample = isSampleImage(selectedImage);
+
   return (
-    <div className={`min-h-screen py-12 px-4 ${bgPage}`}>
-      
+    <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <Helmet>
         <title>{product.nombre} | VetShop</title>
         <meta name="description" content={product.descripcion_corta || `Compra ${product.nombre} al mejor precio.`} />
       </Helmet>
-      
-      <div className="max-w-7xl mx-auto">
-        
-        <div className="mb-6">
-            <Link to="/products" className={`inline-flex items-center gap-2 text-sm font-medium hover:underline ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                <ArrowLeft size={16} /> Volver a la tienda
-            </Link>
+
+      <Link
+        to="/products"
+        className="mb-6 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-ink-soft transition-colors duration-200 hover:text-ink"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a la tienda
+      </Link>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+        <div
+          className={`relative aspect-square overflow-hidden rounded-md border border-line ${showImage && !sample ? 'bg-sheet' : plate.bgClass}`}
+        >
+          {showImage ? (
+            <>
+              {!imageLoaded && <div className="absolute inset-0 animate-pulse bg-sunken motion-reduce:animate-none" aria-hidden="true" />}
+              <img
+                src={selectedImage}
+                alt={product.nombre}
+                className={`h-full w-full transition-opacity duration-300 ease-out-expo ${sample ? 'object-cover' : 'object-contain p-6'} ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                onLoad={() => setLoadedImage(selectedImage)}
+                onError={() => setFailedImage(selectedImage)}
+              />
+            </>
+          ) : (
+            <div className="flex h-full w-full flex-col justify-between p-6 text-white" role="img" aria-label={`${product.nombre}: sin imagen`}>
+              <span className="text-xs font-bold tracking-[0.12em] opacity-80">{plate.label.toUpperCase()}</span>
+              <span className="font-display text-3xl font-extrabold leading-tight">{categoryName}</span>
+            </div>
+          )}
         </div>
 
-        <div className={`grid grid-cols-1 lg:grid-cols-2 gap-12 p-6 md:p-10 rounded-3xl shadow-xl border ${cardBg}`}>
+        <div className="flex flex-col">
+          <div className="flex items-center gap-2 text-sm text-ink-soft">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${plate.bgClass}`} aria-hidden="true" />
+            <span className="font-medium">{categoryName}</span>
+            <span className="tabular text-ink-faint">{productNumber(product.id)}</span>
+          </div>
 
-            <div className="flex items-center justify-center">
-                <div className="w-full rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 relative min-h-[300px] bg-gray-100 dark:bg-gray-700/50 flex items-center justify-center shadow-inner">
-                    
-                    {!imageLoaded && (
-                        <div className="absolute inset-0 flex items-center justify-center animate-pulse">
-                             <div className="w-20 h-20 bg-gray-300 dark:bg-gray-600 rounded-full opacity-20"></div>
-                        </div>
-                    )}
+          <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{product.nombre}</h1>
 
-                    <img 
-                        src={selectedImage} 
-                        alt={product.nombre} 
-                        className={`w-full h-auto max-h-[600px] block object-contain transition-opacity duration-500 p-4 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                        onLoad={() => setLoadedImage(selectedImage)}
-                    />
-                </div>
+          <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-2 border-y border-line py-5">
+            <p className={`tabular font-display text-4xl font-extrabold ${onSale ? 'text-danger' : 'text-ink'}`}>
+              {formatPrice(currentPrice)}
+            </p>
+            {onSale && (
+              <p className="tabular mb-1 text-lg text-ink-faint line-through">{formatPrice(product.precio)}</p>
+            )}
+            <div className="mb-1.5 ml-auto">
+              <StockLabel stock={stock} showCount />
+            </div>
+          </div>
+
+          <p className="mt-6 text-lg leading-relaxed text-ink-soft">
+            {product.descripcion_corta || product.nombre}
+          </p>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="flex h-12 w-fit items-center rounded-sm border border-line-strong bg-sheet">
+              <button
+                type="button"
+                onClick={() => setQuantity(q => Math.max(1, q - 1))}
+                disabled={isOutOfStock || quantity <= 1}
+                aria-label="Reducir cantidad"
+                className="flex h-full w-11 items-center justify-center text-ink transition-colors duration-200 hover:bg-sunken disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent"
+              >
+                <Minus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="tabular w-10 text-center font-semibold text-ink" aria-live="polite" aria-label={`Cantidad: ${quantity}`}>{quantity}</span>
+              <button
+                type="button"
+                onClick={() => setQuantity(q => Math.min(stock, q + 1))}
+                disabled={isOutOfStock || quantity >= stock}
+                aria-label="Aumentar cantidad"
+                className="flex h-full w-11 items-center justify-center text-ink transition-colors duration-200 hover:bg-sunken disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
-            <div>
-                {categoryName && (
-                    <span className="text-purple-600 font-bold text-sm tracking-wider uppercase bg-purple-100 dark:bg-purple-900/30 px-3 py-1 rounded-full">
-                        {categoryName}
-                    </span>
-                )}
-                
-                <h1 className="text-3xl md:text-4xl font-extrabold mt-4 mb-2">{product.nombre}</h1>
-                
-                <div className="flex items-end gap-4 mb-6 border-b border-gray-200 dark:border-gray-700 pb-6">
-                    <p className="text-4xl font-bold text-purple-600">
-                        {formatPrice(currentPrice)}
-                    </p>
-                    
-                    {Number(product.precio) > Number(currentPrice) && (
-                        <p className="text-xl text-gray-400 line-through mb-1">
-                            {formatPrice(product.precio)}
-                        </p>
-                    )}
-                    
-                    <div className="ml-auto">
-                        {isOutOfStock ? (
-                            <span className="flex items-center gap-1 text-red-500 font-bold bg-red-100 px-3 py-1 rounded-full">
-                                <AlertCircle size={16}/> Agotado
-                            </span>
-                        ) : (
-                            <span className="flex items-center gap-1 text-green-600 font-bold bg-green-100 px-3 py-1 rounded-full">
-                                <Check size={16}/> En Stock ({stock})
-                            </span>
-                        )}
-                    </div>
-                </div>
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={isOutOfStock}
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-sm bg-brand px-6 text-sm font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-faint"
+            >
+              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+              {isOutOfStock ? 'Agotado' : 'Añadir al carrito'}
+            </button>
+          </div>
 
-                <p className={`text-lg leading-relaxed mb-8 ${textMuted}`}>
-                    {product.descripcion_corta || product.nombre}
-                </p>
-
-                <div className="flex flex-col sm:flex-row gap-4 mb-8">
-                    <div className="flex items-center border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden w-fit">
-                        <button onClick={() => setQuantity(q => Math.max(1, q - 1))} className="px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50" disabled={isOutOfStock}>-</button>
-                        <span className="px-4 font-bold w-12 text-center">{quantity}</span>
-                        <button onClick={() => setQuantity(q => Math.min(stock, q + 1))} className="px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50" disabled={isOutOfStock || quantity >= stock}>+</button>
-                    </div>
-
-                    <button
-                        onClick={handleAddToCart}
-                        disabled={isOutOfStock}
-                        className={`flex-1 py-3 px-8 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95 ${isOutOfStock ? 'bg-gray-400 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
-                    >
-                        <ShoppingCart size={20} /> Añadir al Carrito
-                    </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 mb-8">
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
-                        <Truck className="text-blue-500" />
-                        <span className="text-sm font-medium">Envío Rápido</span>
-                    </div>
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
-                        <ShieldCheck className="text-green-500" />
-                        <span className="text-sm font-medium">Garantía de Calidad</span>
-                    </div>
-                </div>
-
-                <div className="prose dark:prose-invert max-w-none mb-12">
-                    <h3 className="text-xl font-bold mb-2">Detalles del Producto</h3>
-                    <p className={`whitespace-pre-line ${textMuted}`}>
-                        {description}
-                    </p>
-                </div>
-
-                <ProductReviews 
-                   productId={product.id} 
-                   reviews={product.reviews} 
-                   onReviewAdded={refetch} 
-                /> 
-
-            </div>
+          <section className="mt-10" aria-labelledby="product-details-title">
+            <h2 id="product-details-title" className="font-display text-xl font-bold text-ink">Detalles del producto</h2>
+            <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-soft">{description}</p>
+          </section>
         </div>
+      </div>
 
+      <div className="mt-12 max-w-3xl">
+        <ProductReviews
+          productId={product.id}
+          reviews={product.reviews}
+          onReviewAdded={refetch}
+        />
       </div>
     </div>
   );

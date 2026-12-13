@@ -1,9 +1,11 @@
 import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { isAxiosError } from 'axios';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
-import { useThemeStore } from '@/shared';
+import { ArrowLeft } from 'lucide-react';
+import AdminPageHeader from '../components/AdminPageHeader';
+import { errorClass } from '../components/fieldStyles';
 import AdminFormInput from '../components/AdminFormInput';
 import AdminFormSelect from '../components/AdminFormSelect';
 import AdminFormCheckbox from '../components/AdminFormCheckbox';
@@ -23,8 +25,6 @@ const PET_TYPE_OPTIONS: SelectOption[] = [
 export default function AdminProductFormPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state) => state.theme) as string;
-  const isDark = theme === 'dark';
 
   const [productData, setProductData] = useState<ProductFormState>({
     nombre: '',
@@ -49,8 +49,10 @@ export default function AdminProductFormPage(): React.JSX.Element {
 
   const isEditing = !!slug;
 
-  const btnPrimary = isDark ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-purple-700 hover:bg-purple-800 text-white';
-  const btnSecondary = isDark ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800';
+  const btnPrimary =
+    'inline-flex h-10 items-center justify-center gap-2 rounded-sm bg-brand px-4 text-sm font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-faint';
+  const btnSecondary =
+    'inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-line-strong px-4 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-60';
 
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
@@ -163,134 +165,157 @@ export default function AdminProductFormPage(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div className="p-6 flex justify-center items-center min-h-[500px]">
+      <div className="flex min-h-[500px] items-center justify-center p-6">
         <LoadingSpinner />
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <h1 className="text-3xl font-bold mb-6">{isEditing ? `Editar Producto: ${productData.nombre}` : 'Crear Nuevo Producto'}</h1>
+    <div className="mx-auto w-full max-w-3xl">
+      <AdminPageHeader
+        title={isEditing ? `Editar producto: ${productData.nombre}` : 'Nuevo producto'}
+        back={
+          <Link to="/admin-panel/productos" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Volver a productos
+          </Link>
+        }
+      />
 
-      {error && <p className="text-red-500 mb-4">{error}</p>}
+      {error && (
+        <p role="alert" className={`${errorClass} mb-4 rounded-sm bg-danger-wash px-3 py-2`}>
+          {error}
+        </p>
+      )}
 
-      <form onSubmit={handleSubmit} className={`p-8 rounded-xl shadow-lg ${isDark ? 'bg-gray-800' : 'bg-white'} space-y-6`}>
-        <AdminFormInput
-          label="Nombre del Producto"
-          name="nombre"
-          value={productData.nombre}
-          onChange={handleChange}
-          placeholder="Ej: Alimento para cachorros"
-          required
-        />
-        <AdminFormInput
-          label="Descripción Corta"
-          name="descripcion_corta"
-          value={productData.descripcion_corta}
-          onChange={handleChange}
-          textarea
-          placeholder="Breve resumen del producto"
-        />
-        <AdminFormInput
-          label="Descripción Larga"
-          name="descripcion_larga"
-          value={productData.descripcion_larga}
-          onChange={handleChange}
-          textarea
-          placeholder="Descripción completa del producto"
-        />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <AdminFormInput
-            label="Precio"
-            name="precio"
-            type="number"
-            value={productData.precio}
-            onChange={handleChange}
-            placeholder="0.00"
-            step="0.01"
-            required
-          />
-          <AdminFormInput
-            label="Precio de Oferta (opcional)"
-            name="precio_oferta"
-            type="number"
-            value={productData.precio_oferta ?? ''}
-            onChange={handleChange}
-            placeholder="0.00"
-            step="0.01"
-          />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="rounded-md border border-line bg-sheet">
+        <section className="p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Información</h2>
+          <div className="space-y-5">
+            <AdminFormInput
+              label="Nombre del Producto"
+              name="nombre"
+              value={productData.nombre}
+              onChange={handleChange}
+              placeholder="Ej: Alimento para cachorros"
+              required
+            />
+            <AdminFormInput
+              label="Descripción Corta"
+              name="descripcion_corta"
+              value={productData.descripcion_corta}
+              onChange={handleChange}
+              textarea
+              placeholder="Breve resumen del producto"
+            />
+            <AdminFormInput
+              label="Descripción Larga"
+              name="descripcion_larga"
+              value={productData.descripcion_larga}
+              onChange={handleChange}
+              textarea
+              placeholder="Descripción completa del producto"
+            />
+          </div>
+        </section>
+
+        <section className="border-t border-line p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Precio y stock</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <AdminFormInput
+              label="Precio"
+              name="precio"
+              type="number"
+              value={productData.precio}
+              onChange={handleChange}
+              placeholder="0.00"
+              step="0.01"
+              required
+            />
+            <AdminFormInput
+              label="Precio de Oferta (opcional)"
+              name="precio_oferta"
+              type="number"
+              value={productData.precio_oferta ?? ''}
+              onChange={handleChange}
+              placeholder="0.00"
+              step="0.01"
+            />
+            <AdminFormInput
+              label="Stock"
+              name="stock"
+              type="number"
+              value={productData.stock}
+              onChange={handleChange}
+              placeholder="0"
+              required
+            />
+            <AdminFormInput
+              label="SKU (código de stock, opcional)"
+              name="sku"
+              value={productData.sku}
+              onChange={handleChange}
+              placeholder="SKU-12345"
+            />
+          </div>
+        </section>
+
+        <section className="border-t border-line p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Clasificación</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
             <AdminFormSelect
-                label="Categoría"
-                name="categoria"
-                options={categoriesOptions}
-                value={productData.categoria ?? ''}
-                onChange={handleChange}
+              label="Categoría"
+              name="categoria"
+              options={categoriesOptions}
+              value={productData.categoria ?? ''}
+              onChange={handleChange}
+            />
+            <AdminFormSelect
+              label="Tipo de Mascota"
+              name="tipo_mascota"
+              options={PET_TYPE_OPTIONS}
+              value={productData.tipo_mascota}
+              onChange={handleChange}
             />
             <AdminFormInput
-                label="SKU (código de stock, opcional)"
-                name="sku"
-                value={productData.sku}
-                onChange={handleChange}
-                placeholder="SKU-12345"
+              label="Marca (opcional)"
+              name="marca"
+              value={productData.marca}
+              onChange={handleChange}
+              placeholder="Ej: Purina, Royal Canin"
             />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormInput
-                label="Stock"
-                name="stock"
-                type="number"
-                value={productData.stock}
-                onChange={handleChange}
-                placeholder="0"
-                required
-            />
-            <AdminFormInput
-                label="Marca (opcional)"
-                name="marca"
-                value={productData.marca}
-                onChange={handleChange}
-                placeholder="Ej: Purina, Royal Canin"
-            />
-        </div>
-        <AdminFormSelect
-            label="Tipo de Mascota"
-            name="tipo_mascota"
-            options={PET_TYPE_OPTIONS}
-            value={productData.tipo_mascota}
-            onChange={handleChange}
-        />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormCheckbox
-                label="Producto Activo"
-                name="is_active"
-                checked={productData.is_active}
-                onChange={handleChange}
-            />
-            <AdminFormCheckbox
-                label="Producto Destacado"
-                name="is_featured"
-                checked={productData.is_featured}
-                onChange={handleChange}
-            />
-        </div>
+          </div>
+        </section>
 
-        <div className="flex justify-end space-x-4">
+        <section className="border-t border-line p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Visibilidad</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <AdminFormCheckbox
+              label="Producto Activo"
+              name="is_active"
+              checked={productData.is_active}
+              onChange={handleChange}
+            />
+            <AdminFormCheckbox
+              label="Producto Destacado"
+              name="is_featured"
+              checked={productData.is_featured}
+              onChange={handleChange}
+            />
+          </div>
+        </section>
+
+        <div className="flex justify-end gap-2 border-t border-line p-6">
           <button
             type="button"
             onClick={() => navigate('/admin-panel/productos')}
-            className={`py-2 px-4 rounded-md font-semibold ${btnSecondary} transition-colors`}
+            className={btnSecondary}
             disabled={saving}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={`py-2 px-4 rounded-md font-semibold ${btnPrimary} transition-colors`}
-            disabled={saving}
-          >
+          <button type="submit" className={btnPrimary} disabled={saving}>
             {saving ? <LoadingSpinner /> : (isEditing ? 'Guardar Cambios' : 'Crear Producto')}
           </button>
         </div>
@@ -298,5 +323,3 @@ export default function AdminProductFormPage(): React.JSX.Element {
     </div>
   );
 }
-
-

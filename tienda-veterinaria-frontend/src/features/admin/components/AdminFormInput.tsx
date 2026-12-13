@@ -1,5 +1,5 @@
 import { ChangeEvent, InputHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { useThemeStore } from '@/shared';
+import { errorClass, fieldClass, labelClass } from './fieldStyles';
 
 type InputType = 'text' | 'email' | 'password' | 'number' | 'date' | 'time';
 
@@ -28,54 +28,49 @@ export default function AdminFormInput({
   disabled = false,
   readOnly = false,
   textarea = false,
+  className = '',
   ...props
 }: AdminFormInputProps): React.JSX.Element {
-  const theme = useThemeStore((state) => state.theme) as string;
-  const isDark = theme === 'dark';
-
-  const inputBaseClasses = `mt-1 block w-full rounded-md shadow-sm px-3 py-2 focus:ring-purple-500 focus:border-purple-500`;
-  const inputThemeClasses = isDark ? 'bg-gray-700 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300';
-  const disabledClasses = disabled ? 'opacity-75 cursor-not-allowed' : '';
-  const readOnlyClasses = readOnly ? 'bg-gray-100 dark:bg-gray-600' : '';
-  const labelColor = isDark ? 'text-gray-200' : 'text-gray-700';
-  const errorColor = 'text-red-500';
+  const errorId = error ? `${name}-error` : undefined;
+  const shared = {
+    id: name,
+    name,
+    value,
+    placeholder,
+    disabled,
+    readOnly,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': errorId,
+  };
 
   return (
     <div>
       {label && (
-        <label htmlFor={name} className={`block text-sm font-medium ${labelColor}`}>
+        <label htmlFor={name} className={labelClass}>
           {label}
         </label>
       )}
       {textarea ? (
         <textarea
-          id={name}
-          name={name}
-          value={value}
+          {...shared}
           onChange={onChange}
-          placeholder={placeholder}
-          disabled={disabled}
-          readOnly={readOnly}
-          className={`${inputBaseClasses} ${inputThemeClasses} ${disabledClasses} ${readOnlyClasses} h-24`}
+          className={`${fieldClass} min-h-28 py-2.5 leading-relaxed ${className}`}
           {...(props as TextareaHTMLAttributes<HTMLTextAreaElement>)}
         />
       ) : (
         <input
-          id={name}
-          name={name}
+          {...shared}
           type={type}
-          value={value}
           onChange={onChange}
-          placeholder={placeholder}
-          disabled={disabled}
-          readOnly={readOnly}
-          className={`${inputBaseClasses} ${inputThemeClasses} ${disabledClasses} ${readOnlyClasses}`}
+          className={`${fieldClass} h-10 ${type === 'number' ? 'tabular' : ''} ${className}`}
           {...props}
         />
       )}
-      {error && <p className={`mt-1 text-sm ${errorColor}`}>{error}</p>}
+      {error && (
+        <p id={errorId} className={errorClass}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
-
-

@@ -1,77 +1,55 @@
-import { useThemeStore } from '@/shared';
+interface SkeletonLoaderProps {
+  type?: 'product' | 'table' | 'checkout' | 'admin-dashboard' | 'text';
+  count?: number;
+  className?: string;
+}
 
-export default function SkeletonLoader({ type = 'product', count = 1, className = "" }) {
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === "dark";
-  const shimmer = "animate-pulse";
-  const bgBase = isDark ? "bg-gray-700" : "bg-gray-200"; 
-  const bgCard = isDark ? "bg-gray-800/60 border-gray-700/50" : "bg-white border-gray-100";
-  
-  const renderProduct = (key: number) => (
-    <div key={key} className={`rounded-2xl border p-3 w-full h-full flex flex-col gap-3 ${bgCard} ${className}`}>
-      <div className={`aspect-square w-full rounded-xl ${bgBase} ${shimmer} opacity-70`}></div>
-      <div className="space-y-2 flex-1 pt-2">
-        <div className={`h-4 w-3/4 rounded-full ${bgBase} ${shimmer}`}></div>
-        <div className={`h-3 w-1/2 rounded-full ${bgBase} ${shimmer} opacity-60`}></div>
-      </div>
-      <div className="mt-auto flex justify-between items-center pt-2 border-t border-gray-200/10">
-        <div className={`h-6 w-16 rounded-full ${bgBase} ${shimmer}`}></div>
-        <div className={`h-9 w-9 rounded-full ${bgBase} ${shimmer}`}></div>
-      </div>
-    </div>
-  );
+const block = 'animate-pulse rounded-sm bg-sunken motion-reduce:animate-none';
 
-  const renderTable = (key: number) => (
-    <div key={key} className={`flex items-center gap-4 py-4 px-6 border-b ${isDark ? 'border-gray-700/50' : 'border-gray-100'} ${className}`}>
-        <div className={`h-4 w-4 rounded ${bgBase} ${shimmer}`}></div>
-        <div className={`h-10 w-10 rounded-lg ${bgBase} ${shimmer}`}></div>
-        <div className={`h-4 flex-1 rounded-full ${bgBase} ${shimmer} max-w-xs`}></div>
-        <div className={`h-4 w-20 rounded-full ${bgBase} ${shimmer} hidden sm:block`}></div>
-        <div className={`h-8 w-24 rounded-lg ${bgBase} ${shimmer}`}></div>
-    </div>
-  );
+export default function SkeletonLoader({ type = 'product', count = 1, className = '' }: SkeletonLoaderProps) {
+  const render = (key: number) => {
+    switch (type) {
+      case 'table':
+        return (
+          <div key={key} className={`flex items-center gap-4 border-b border-line px-6 py-4 ${className}`}>
+            <div className={`h-4 w-8 ${block}`} />
+            <div className={`h-4 max-w-xs flex-1 ${block}`} />
+            <div className={`hidden h-4 w-24 sm:block ${block}`} />
+            <div className={`h-8 w-24 ${block}`} />
+          </div>
+        );
+      case 'checkout':
+        return (
+          <div key={key} className={`space-y-4 ${className}`}>
+            <div className={`h-10 w-full ${block}`} />
+            <div className={`h-32 w-full ${block}`} />
+            <div className={`h-12 w-full ${block}`} />
+          </div>
+        );
+      case 'admin-dashboard':
+        return (
+          <div key={key} className={`flex h-32 flex-col justify-between rounded-md border border-line bg-sheet p-5 ${className}`}>
+            <div className={`h-3 w-1/3 ${block}`} />
+            <div className={`h-8 w-1/2 ${block}`} />
+          </div>
+        );
+      case 'text':
+        return <div key={key} className={`h-4 w-full ${block} ${className}`} />;
+      case 'product':
+      default:
+        return (
+          <div key={key} className={`flex h-full flex-col overflow-hidden rounded-md border border-line bg-sheet ${className}`}>
+            <div className={`aspect-square w-full rounded-none ${block}`} />
+            <div className="flex flex-1 flex-col gap-3 p-4">
+              <div className={`h-3 w-1/2 ${block}`} />
+              <div className={`h-4 w-4/5 ${block}`} />
+              <div className={`mt-auto h-6 w-1/3 ${block}`} />
+              <div className={`h-10 w-full ${block}`} />
+            </div>
+          </div>
+        );
+    }
+  };
 
-  const renderCheckout = (key: number) => (
-    <div key={key} className={`space-y-6 ${className}`}>
-        <div className="flex gap-4 mb-6">
-            <div className={`h-10 w-full rounded-xl ${bgBase} ${shimmer}`}></div>
-        </div>
-        <div className={`h-40 w-full rounded-2xl ${bgBase} ${shimmer} opacity-50`}></div>
-        <div className="flex justify-between mt-4">
-             <div className={`h-4 w-24 rounded ${bgBase} ${shimmer}`}></div>
-             <div className={`h-4 w-16 rounded ${bgBase} ${shimmer}`}></div>
-        </div>
-        <div className={`h-14 w-full mt-6 rounded-2xl ${bgBase} ${shimmer}`}></div>
-    </div>
-  );
-
-  const renderAdminDashboard = (key: number) => (
-    <div key={key} className={`p-6 rounded-3xl border h-44 flex flex-col justify-between ${bgCard} ${className}`}>
-        <div className={`h-10 w-10 rounded-xl ${bgBase} ${shimmer}`}></div>
-        <div className="space-y-2">
-            <div className={`h-8 w-1/2 rounded-lg ${bgBase} ${shimmer}`}></div>
-            <div className={`h-4 w-1/3 rounded-full ${bgBase} ${shimmer} opacity-60`}></div>
-        </div>
-    </div>
-  );
-
-  const renderText = (key: number) => (
-     <div key={key} className={`h-4 w-full rounded ${bgBase} ${shimmer} ${className}`}></div>
-  );
-
-  return (
-    <>
-      {Array(count).fill(0).map((_, index) => {
-        switch (type) {
-            case 'table': return renderTable(index);
-            case 'checkout': return renderCheckout(index);
-            case 'admin-dashboard': return renderAdminDashboard(index);
-            case 'text': return renderText(index);
-            case 'product':
-            default: 
-                return renderProduct(index);
-        }
-      })}
-    </>
-  );
+  return <>{Array.from({ length: count }, (_, i) => render(i))}</>;
 }

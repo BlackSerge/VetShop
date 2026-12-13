@@ -1,29 +1,38 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { 
-    ArrowLeft, User, Shield, Clock, MapPin, 
-    ShoppingBag, DollarSign, Calendar, Package 
-} from 'lucide-react'; 
+import { ArrowLeft } from 'lucide-react';
 import adminService from '../services/adminService';
-import { LoadingSpinner, useThemeStore } from '@/shared';
+import AdminPageHeader from '../components/AdminPageHeader';
+import { LoadingSpinner } from '@/shared';
+import { formatPrice } from '@/utils/format';
 import type { AdminUserDetail, Order } from '../types';
+
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  PAID: 'Pagado',
+  PENDING: 'Pendiente',
+  CANCELLED: 'Cancelado',
+  SHIPPED: 'Enviado',
+};
+
+const ORDER_STATUS_TONE: Record<string, string> = {
+  PAID: 'text-ok',
+  SHIPPED: 'text-ok',
+  PENDING: 'text-warn',
+  CANCELLED: 'text-danger',
+};
+
+const labelClass = 'text-xs font-medium text-ink-soft';
 
 export default function AdminUserDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state) => state.theme) as string;
-  const isDark = theme === 'dark';
 
   const [user, setUser] = useState<AdminUserDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'activity' | 'orders'>('activity');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-
-  const cardBg = isDark ? "bg-gray-800 border-gray-700 text-white" : "bg-white border-gray-200 text-gray-900";
-  const subText = isDark ? "text-gray-400" : "text-gray-500";
-  const statCardBg = isDark ? "bg-gray-700" : "bg-blue-50";
 
   const fetchUser = useCallback(async (): Promise<void> => {
     try {
@@ -61,195 +70,178 @@ export default function AdminUserDetailPage(): React.JSX.Element {
     fetchOrders();
   }, [fetchOrders]);
 
-  if (loading) return <div className="min-h-screen flex justify-center items-center"><LoadingSpinner /></div>;
-  if (!user) return <div className="p-6 text-center text-red-500">Error al cargar usuario</div>;
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><LoadingSpinner /></div>;
+  if (!user) return <div className="p-6 text-center text-danger">Error al cargar usuario</div>;
+
+  const tabClass = (tab: 'activity' | 'orders') =>
+    `-mb-px border-b-2 px-4 pb-2.5 text-sm font-semibold transition-colors duration-200 ${
+      activeTab === tab ? 'border-brand text-brand-ink' : 'border-transparent text-ink-soft hover:text-ink'
+    }`;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-center mb-8">
-        <Link to="/admin-panel/usuarios" className="mr-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-            <ArrowLeft size={24} />
-        </Link>
-        <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-                {user.username}
-                {user.is_vip && <span className="text-sm bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full border border-yellow-200">VIP</span>}
-            </h1>
-            <p className={`text-sm ${subText}`}>ID: {user.id} • {user.email}</p>
-        </div>
-      </div>
+    <div className="w-full">
+      <AdminPageHeader
+        back={
+          <Link to="/admin-panel/usuarios" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a usuarios
+          </Link>
+        }
+        title={user.username}
+        description={`ID: ${user.id} • ${user.email}`}
+        actions={user.is_vip ? <span className="text-sm font-semibold text-warn">VIP</span> : undefined}
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className={`p-6 rounded-xl border shadow-sm flex items-center gap-4 ${cardBg}`}>
-              <div className={`p-3 rounded-full ${statCardBg} text-blue-600`}>
-                  <ShoppingBag size={24} />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <section className="rounded-md border border-line bg-sheet lg:col-span-1" aria-labelledby="user-profile-title">
+          <div className="p-6">
+            <h2 id="user-profile-title" className="mb-5 text-base font-bold text-ink">Perfil</h2>
+            <dl className="grid gap-5">
+              <div>
+                <dt className={labelClass}>Nombre completo</dt>
+                <dd className="mt-1 font-medium text-ink">{user.first_name} {user.last_name || '—'}</dd>
               </div>
               <div>
-                  <p className={`text-xs uppercase font-bold ${subText}`}>Total Pedidos</p>
-                  <p className="text-2xl font-bold">{user.total_orders || 0}</p>
-              </div>
-          </div>
-          <div className={`p-6 rounded-xl border shadow-sm flex items-center gap-4 ${cardBg}`}>
-              <div className={`p-3 rounded-full ${statCardBg} text-green-600`}>
-                  <DollarSign size={24} />
+                <dt className={labelClass}>Rol</dt>
+                <dd className="mt-1 text-ink">{user.is_staff ? "Staff" : "Cliente"}</dd>
               </div>
               <div>
-                  <p className={`text-xs uppercase font-bold ${subText}`}>Gasto Total</p>
-                  <p className="text-2xl font-bold">${user.total_spent || '0.00'}</p>
-              </div>
-          </div>
-          <div className={`p-6 rounded-xl border shadow-sm flex items-center gap-4 ${cardBg}`}>
-              <div className={`p-3 rounded-full ${statCardBg} text-purple-600`}>
-                  <Clock size={24} />
+                <dt className={labelClass}>Estado</dt>
+                <dd className={`mt-1 inline-flex items-center gap-1.5 text-xs font-semibold ${user.is_active ? 'text-ok' : 'text-danger'}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                  {user.is_active ? "Activo" : "Bloqueado"}
+                </dd>
               </div>
               <div>
-                  <p className={`text-xs uppercase font-bold ${subText}`}>Última Conexión</p>
-                  <p className="text-sm font-medium">{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Nunca'}</p>
+                <dt className={labelClass}>Registrado</dt>
+                <dd className="tabular mt-1 text-ink">{new Date(user.date_joined).toLocaleDateString()}</dd>
               </div>
+              <div>
+                <dt className={labelClass}>Última conexión</dt>
+                <dd className="tabular mt-1 text-ink">{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Nunca'}</dd>
+              </div>
+            </dl>
           </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        <div className="lg:col-span-1 space-y-6">
-            <div className={`p-6 rounded-xl shadow-md border ${cardBg}`}>
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><User size={20}/> Perfil</h2>
-                
-                <div className="space-y-4">
-                    <div>
-                        <label className={`text-xs uppercase font-bold ${subText}`}>Nombre Completo</label>
-                        <p className="font-medium">{user.first_name} {user.last_name || '—'}</p>
-                    </div>
-                    <div>
-                        <label className={`text-xs uppercase font-bold ${subText}`}>Rol</label>
-                        <p className="flex items-center gap-2">
-                            <Shield size={14}/> 
-                            {user.is_staff ? "Staff" : "Cliente"}
-                        </p>
-                    </div>
-                    <div>
-                        <label className={`text-xs uppercase font-bold ${subText}`}>Estado</label>
-                        <p className={user.is_active ? "text-green-500 font-bold" : "text-red-500 font-bold"}>
-                            {user.is_active ? "Activo" : "Bloqueado"}
-                        </p>
-                    </div>
-                    <div>
-                        <label className={`text-xs uppercase font-bold ${subText}`}>Registrado</label>
-                        <p className="flex items-center gap-2"><Calendar size={14}/> {new Date(user.date_joined).toLocaleDateString()}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+          <div className="border-t border-line p-6">
+            <h2 className="mb-5 text-base font-bold text-ink">Compras</h2>
+            <dl className="grid grid-cols-2 gap-5">
+              <div>
+                <dt className={labelClass}>Total de pedidos</dt>
+                <dd className="tabular mt-1 text-2xl font-extrabold text-ink">{user.total_orders || 0}</dd>
+              </div>
+              <div>
+                <dt className={labelClass}>Gasto total</dt>
+                <dd className="tabular mt-1 text-2xl font-extrabold text-ink">{formatPrice(user.total_spent || '0.00')}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
 
         <div className="lg:col-span-2">
+          <div role="tablist" aria-label="Actividad del usuario" className="mb-4 flex border-b border-line">
+            <button
+              type="button"
+              role="tab"
+              id="tab-activity"
+              aria-selected={activeTab === 'activity'}
+              aria-controls="panel-activity"
+              onClick={() => setActiveTab('activity')}
+              className={tabClass('activity')}
+            >
+              Historial de actividad
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-orders"
+              aria-selected={activeTab === 'orders'}
+              aria-controls="panel-orders"
+              onClick={() => setActiveTab('orders')}
+              className={tabClass('orders')}
+            >
+              Pedidos
+            </button>
+          </div>
 
-            <div className="flex gap-4 mb-4 border-b border-gray-200 dark:border-gray-700">
-                <button 
-                    onClick={() => setActiveTab('activity')}
-                    className={`pb-2 px-4 font-medium transition-colors ${activeTab === 'activity' ? 'text-purple-600 border-b-2 border-purple-600' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                    Historial de Actividad
-                </button>
-                <button 
-                    onClick={() => setActiveTab('orders')}
-                    className={`pb-2 px-4 font-medium transition-colors ${activeTab === 'orders' ? 'text-purple-600 border-b-2 border-purple-600' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                    Pedidos
-                </button>
+          {activeTab === 'activity' && (
+            <div id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" className="overflow-hidden rounded-md border border-line bg-sheet">
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="border-b border-line bg-sunken/60">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-soft first:pl-6">Acción</th>
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-soft">Detalle</th>
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-soft">IP</th>
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-soft last:pr-6">Fecha</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {user.activity_logs && user.activity_logs.length > 0 ? (
+                      user.activity_logs.map((log) => (
+                        <tr key={log.id} className="transition-colors duration-150 hover:bg-sunken/60">
+                          <td className="px-4 py-3 font-medium text-ink first:pl-6">{log.action}</td>
+                          <td className="px-4 py-3 text-ink-soft">{log.details || '—'}</td>
+                          <td className="tabular whitespace-nowrap px-4 py-3 text-xs text-ink-faint">{log.ip_address || 'Unknown'}</td>
+                          <td className="tabular whitespace-nowrap px-4 py-3 text-xs text-ink-soft last:pr-6">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="px-6 py-12 text-center text-ink-soft">No hay actividad registrada.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
+          )}
 
-            <div className={`p-6 rounded-xl shadow-md border ${cardBg} min-h-[400px]`}>
-                
-                {activeTab === 'activity' && (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className={`border-b ${isDark ? 'border-gray-700 text-gray-400' : 'border-gray-200 text-gray-500'}`}>
-                                <tr>
-                                    <th className="pb-3 pl-2">Acción</th>
-                                    <th className="pb-3">Detalle</th>
-                                    <th className="pb-3">IP</th>
-                                    <th className="pb-3">Fecha</th>
-                                </tr>
-                            </thead>
-                            <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
-                                {user.activity_logs && user.activity_logs.length > 0 ? (
-                                    user.activity_logs.map((log) => (
-                                        <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                                            <td className="py-3 pl-2 font-bold text-xs uppercase tracking-wider text-gray-500">{log.action}</td>
-                                            <td className={`py-3 ${subText}`}>{log.details || '—'}</td>
-                                            <td className="py-3 flex items-center gap-1 text-xs font-mono text-gray-400">
-                                                <MapPin size={10}/> {log.ip_address || 'Unknown'}
-                                            </td>
-                                            <td className={`py-3 ${subText} text-xs`}>
-                                                {new Date(log.timestamp).toLocaleString()}
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan={4} className="py-12 text-center text-gray-500">No hay actividad registrada.</td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+          {activeTab === 'orders' && (
+            <div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders">
+              {loadingOrders ? (
+                <div className="flex justify-center py-8"><LoadingSpinner /></div>
+              ) : orders.length === 0 ? (
+                <div className="rounded-md border border-dashed border-line-strong px-6 py-14 text-center">
+                  <p className="text-ink-soft">Este usuario no ha realizado pedidos.</p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-sheet">
+                  {orders.map(order => (
+                    <li key={order.id} className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="tabular font-semibold text-ink">Pedido #{order.id}</p>
+                          <p className="tabular mt-1 text-xs text-ink-soft">{new Date(order.created_at).toLocaleString()}</p>
+                        </div>
+                        <div className="text-right">
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${ORDER_STATUS_TONE[order.status ?? ''] ?? 'text-ink-faint'}`}>
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                            {ORDER_STATUS_LABEL[order.status ?? ''] ?? order.status}
+                          </span>
+                          <p className="tabular mt-1 text-lg font-bold text-ink">{formatPrice(order.total)}</p>
+                        </div>
+                      </div>
 
-                {activeTab === 'orders' && (
-                    <div className="space-y-4">
-                        {loadingOrders ? (
-                            <div className="flex justify-center py-8"><LoadingSpinner /></div>
-                        ) : orders.length === 0 ? (
-                            <div className="text-center py-12 text-gray-500">
-                                <ShoppingBag size={48} className="mx-auto mb-2 opacity-50"/>
-                                <p>Este usuario no ha realizado pedidos.</p>
-                            </div>
-                        ) : (
-                            orders.map(order => (
-                                <div key={order.id} className={`p-4 rounded-lg border ${isDark ? 'border-gray-700 bg-gray-700/30' : 'border-gray-200 bg-gray-50'} hover:shadow-md transition-shadow`}>
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div>
-                                            <p className="font-bold flex items-center gap-2 text-purple-600">
-                                                <Package size={18}/> Pedido #{order.id}
-                                            </p>
-                                            <p className={`text-xs ${subText} flex items-center gap-1 mt-1`}>
-                                                <Calendar size={12}/> {new Date(order.created_at).toLocaleString()}
-                                            </p>
-                                        </div>
-                                        <div className="text-right">
-                                            <span className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${
-                                                order.status === 'PAID' ? 'bg-green-100 text-green-700' : 
-                                                order.status === 'PENDING' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'
-                                            }`}>
-                                                {order.status}
-                                            </span>
-                                            <p className="font-bold text-lg mt-1">${order.total}</p>
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600 text-sm">
-                                        <p className={`text-xs uppercase font-bold mb-2 ${subText}`}>Productos:</p>
-                                        <ul className="space-y-1">
-                                            {order.items && order.items.map(item => (
-                                                <li key={item.id} className="flex justify-between">
-                                                    <span>{item.quantity}x {item.product_name}</span>
-                                                    <span className={subText}>${item.price}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                )}
-
+                      <div className="mt-4 border-t border-line pt-4 text-sm">
+                        <p className={`${labelClass} mb-2`}>Productos</p>
+                        <ul className="space-y-1">
+                          {order.items && order.items.map(item => (
+                            <li key={item.id} className="flex justify-between gap-4 text-ink">
+                              <span><span className="tabular">{item.quantity}</span>× {item.product_name}</span>
+                              <span className="tabular text-ink-soft">{formatPrice(item.price)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
+          )}
         </div>
-
       </div>
     </div>
   );
 }
-
-

@@ -1,19 +1,19 @@
 import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { isAxiosError } from 'axios';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
 import AdminFormInput from '../components/AdminFormInput';
 import AdminFormCheckbox from '../components/AdminFormCheckbox';
+import { ArrowLeft } from 'lucide-react';
 import { LoadingSpinner } from '@/shared';
-import { useThemeStore } from '@/shared';
+import AdminPageHeader from '../components/AdminPageHeader';
+import { errorClass } from '../components/fieldStyles';
 import type { CategoryFormState, FormError } from '../types';
 
 export default function AdminCategoryFormPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
-  const theme = useThemeStore((state) => state.theme) as string;
-  const isDark = theme === 'dark';
 
   const [categoryData, setCategoryData] = useState<CategoryFormState>({
     nombre: '',
@@ -27,8 +27,10 @@ export default function AdminCategoryFormPage(): React.JSX.Element {
 
   const isEditing = !!slug;
 
-  const btnPrimary = isDark ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-purple-700 hover:bg-purple-800 text-white';
-  const btnSecondary = isDark ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800';
+  const btnPrimary =
+    'inline-flex h-10 items-center justify-center gap-2 rounded-sm bg-brand px-4 text-sm font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-faint';
+  const btnSecondary =
+    'inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-line-strong px-4 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-60';
 
   useEffect(() => {
     const fetchCategoryData = async (): Promise<void> => {
@@ -104,67 +106,85 @@ export default function AdminCategoryFormPage(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div className="p-6 flex justify-center items-center min-h-[500px]">
+      <div className="flex min-h-[500px] items-center justify-center p-6">
         <LoadingSpinner />
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <h1 className="text-3xl font-bold mb-6">{isEditing ? `Editar Categoría: ${categoryData.nombre}` : 'Crear Nueva Categoría'}</h1>
+    <div className="mx-auto w-full max-w-3xl">
+      <AdminPageHeader
+        title={isEditing ? `Editar categoría: ${categoryData.nombre}` : 'Nueva categoría'}
+        back={
+          <Link to="/admin-panel/categorias" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Volver a categorías
+          </Link>
+        }
+      />
 
-      {error && <p className="text-red-500 mb-4">{error}</p>}
+      {error && (
+        <p role="alert" className={`${errorClass} mb-4 rounded-sm bg-danger-wash px-3 py-2`}>
+          {error}
+        </p>
+      )}
 
-      <form onSubmit={handleSubmit} className={`p-8 rounded-xl shadow-lg ${isDark ? 'bg-gray-800' : 'bg-white'} space-y-6`}>
-        <AdminFormInput
-          label="Nombre de la Categoría"
-          name="nombre"
-          value={categoryData.nombre}
-          onChange={handleChange}
-          error={null} 
-          placeholder="Ej: Alimentos, Juguetes"
-          required
-        />
-        <AdminFormInput
-          label="Slug de la Categoría (URL amigable)"
-          name="slug"
-          value={categoryData.slug}
-          onChange={handleChange}
-          error={null}
-          placeholder="Ej: alimentos-perro"
-        />
-        <AdminFormInput
-          label="Descripción"
-          name="descripcion"
-          value={categoryData.descripcion}
-          onChange={handleChange}
-          textarea
-          error={null}
-          placeholder="Breve descripción de la categoría"
-        />
-      
-        <AdminFormCheckbox
-          label="Categoría Activa"
-          name="is_active"
-          checked={categoryData.is_active}
-          onChange={handleChange}
-        />
+      <form onSubmit={handleSubmit} className="rounded-md border border-line bg-sheet">
+        <section className="p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Información</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <AdminFormInput
+              label="Nombre de la Categoría"
+              name="nombre"
+              value={categoryData.nombre}
+              onChange={handleChange}
+              error={null}
+              placeholder="Ej: Alimentos, Juguetes"
+              required
+            />
+            <AdminFormInput
+              label="Slug de la Categoría (URL amigable)"
+              name="slug"
+              value={categoryData.slug}
+              onChange={handleChange}
+              error={null}
+              placeholder="Ej: alimentos-perro"
+            />
+            <div className="sm:col-span-2">
+              <AdminFormInput
+                label="Descripción"
+                name="descripcion"
+                value={categoryData.descripcion}
+                onChange={handleChange}
+                textarea
+                error={null}
+                placeholder="Breve descripción de la categoría"
+              />
+            </div>
+          </div>
+        </section>
 
-        <div className="flex justify-end space-x-4">
+        <section className="border-t border-line p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Visibilidad</h2>
+          <AdminFormCheckbox
+            label="Categoría Activa"
+            name="is_active"
+            checked={categoryData.is_active}
+            onChange={handleChange}
+          />
+        </section>
+
+        <div className="flex justify-end gap-2 border-t border-line p-6">
           <button
             type="button"
             onClick={() => navigate('/admin-panel/categorias')}
-            className={`py-2 px-4 rounded-md font-semibold ${btnSecondary} transition-colors`}
+            className={btnSecondary}
             disabled={saving}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={`py-2 px-4 rounded-md font-semibold ${btnPrimary} transition-colors`}
-            disabled={saving}
-          >
+          <button type="submit" className={btnPrimary} disabled={saving}>
             {saving ? <LoadingSpinner /> : (isEditing ? 'Guardar Cambios' : 'Crear Categoría')}
           </button>
         </div>
@@ -172,5 +192,3 @@ export default function AdminCategoryFormPage(): React.JSX.Element {
     </div>
   );
 }
-
-

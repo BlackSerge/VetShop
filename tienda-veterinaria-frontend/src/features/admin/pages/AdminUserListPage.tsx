@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import { Edit, Trash2, UserCheck, UserX, Shield, ShieldOff, Crown } from 'lucide-react';
+import { Eye, Trash2, UserCheck, UserX, Shield, ShieldOff, Crown, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import adminService from '../services/adminService';
 import AdminTable from '../components/AdminTable';
+import AdminPageHeader from '../components/AdminPageHeader';
+import AdminPagination from '../components/AdminPagination';
+import RowAction from '../components/RowAction';
+import { fieldClass } from '../components/fieldStyles';
 import { ConfirmModal } from '@/shared';
-import { useThemeStore } from '@/shared';
 import type { AdminUser } from '../types';
 
 type ModalType = 'delete' | 'vip' | 'staff' | 'status';
@@ -22,31 +25,31 @@ export default function AdminUserListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const PAGE_SIZE = 10;
 
-  const [modalConfig, setModalConfig] = useState<ModalConfig>({ 
-    isOpen: false, 
-    type: null, 
-    user: null 
+  const [modalConfig, setModalConfig] = useState<ModalConfig>({
+    isOpen: false,
+    type: null,
+    user: null
   });
-
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark';
-  
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const params = { page: currentPage, page_size: PAGE_SIZE, search: searchQuery };
       const data = await adminService.getUsers(params);
-      
+
       if (data.results) {
           setUsers(data.results);
           setTotalPages(Math.ceil(data.count / PAGE_SIZE));
+          setTotalCount(data.count);
       } else if (Array.isArray(data)) {
           setUsers(data);
+          setTotalCount(data.length);
       } else {
           setUsers([]);
+          setTotalCount(0);
       }
     } catch (err) {
       console.error(err);
@@ -90,97 +93,57 @@ export default function AdminUserListPage() {
       setModalConfig({ isOpen: true, type, user });
   };
 
-
   const headers = [
       { field: 'id', label: 'ID' },
       { field: 'username', label: 'Usuario' },
       { field: 'email', label: 'Email' },
       { field: 'role_display', label: 'Rol' },
-      { field: 'status_display', label: 'Estado' },
+      { field: 'is_active', label: 'Activo' },
       { field: 'date_joined', label: 'Registro' },
   ];
 
   const tableData = users.map(u => ({
       ...u,
       username: (
-        <Link 
-            to={`/admin-panel/usuarios/${u.id}`} 
-            className="text-purple-600 hover:text-purple-800 hover:underline font-medium cursor-pointer transition-colors"
+        <Link
+            to={`/admin-panel/usuarios/${u.id}`}
+            className="font-medium text-brand-ink hover:underline"
         >
             {u.username || u.email}
         </Link>
       ),
       role_display: (
-        <div className="flex flex-col gap-1">
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase text-center w-fit ${u.is_staff ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-gray-100 text-gray-600'}`}>
-                {u.is_staff ? '🛡️ Staff' : '👤 Cliente'}
-            </span>
-            {u.is_vip && <span className="text-[10px] bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full border border-yellow-200 w-fit font-black uppercase">👑 VIP</span>}
-        </div>
+        <span className="text-ink">
+            {u.is_staff ? 'Staff' : 'Cliente'}
+            {u.is_vip && <span className="ml-2 text-xs font-semibold text-warn">VIP</span>}
+        </span>
       ),
-      status_display: u.is_active 
-        ? <span className="text-green-600 font-bold text-xs uppercase tracking-wider">Activo</span> 
-        : <span className="text-red-500 font-bold text-xs uppercase tracking-wider">Bloqueado</span>,
-      date_joined: new Date(u.date_joined).toLocaleDateString()
+      date_joined: <span className="tabular">{new Date(u.date_joined).toLocaleDateString()}</span>
   }));
 
   const renderActions = (user: AdminUser) => (
-      <div className="flex gap-2 justify-end">
-          <button 
-            onClick={() => openModal('vip', user)} 
-            className={`p-2 rounded-xl transition-all border ${user.is_vip 
-               ? 'bg-yellow-500 text-white border-yellow-500 shadow-md hover:bg-yellow-600 hover:border-yellow-600 hover:scale-110' 
-               : (isDark 
-                    ? 'bg-gray-800 border-gray-700 text-gray-500 hover:bg-yellow-500/10 hover:text-yellow-500 hover:border-yellow-500/30' 
-                    : 'bg-white border-gray-100 text-gray-400 hover:bg-yellow-50 hover:text-yellow-500 hover:border-yellow-200 shadow-sm'
-                 )} active:scale-95`} 
-            title="Cambiar VIP"
-          >
-              <Crown size={18} />
-          </button>
-          
-          <button 
-            onClick={() => openModal('staff', user)} 
-            className={`p-2 rounded-xl transition-all border ${user.is_staff 
-              ? 'bg-purple-600 text-white border-purple-600 shadow-md hover:bg-purple-700 hover:border-purple-700 hover:scale-110' 
-              : (isDark 
-                   ? 'bg-gray-800 border-gray-700 text-gray-500 hover:bg-purple-600/10 hover:text-purple-600 hover:border-purple-600/30' 
-                   : 'bg-white border-gray-100 text-gray-400 hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200 shadow-sm'
-                )} active:scale-95`} 
-            title="Cambiar Staff"
-          >
-              {user.is_staff ? <Shield size={18} /> : <ShieldOff size={18} />}
-          </button>
-          
-          <button 
-            onClick={() => openModal('status', user)} 
-            className={`p-2 rounded-xl transition-all border ${user.is_active 
-              ? 'bg-green-500 text-white border-green-500 hover:bg-red-500 hover:border-red-500 shadow-md hover:scale-110' 
-              : 'bg-red-500 text-white border-red-500 hover:bg-green-500 hover:border-green-500 shadow-md hover:scale-110'
-            } active:scale-95`} 
-            title={user.is_active ? "Bloquear" : "Activar"}
-          >
-              {user.is_active ? <UserCheck size={18} /> : <UserX size={18} />}
-          </button>
-          
-          <button 
-            onClick={() => openModal('delete', user)} 
-            className={`p-2 rounded-xl transition-all border ${isDark 
-              ? 'bg-gray-800 border-gray-700 text-gray-500 hover:bg-red-500/20 hover:text-red-500 hover:border-red-500/40' 
-              : 'bg-white border-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500 hover:border-red-200 shadow-sm'
-            } active:scale-95 hover:scale-110`} 
-            title="Eliminar"
-          >
-              <Trash2 size={18} />
-          </button>
-      </div>
+      <>
+          <RowAction label="Ver usuario" icon={Eye} to={`/admin-panel/usuarios/${user.id}`} />
+          <RowAction label={user.is_vip ? 'Quitar VIP' : 'Otorgar VIP'} icon={Crown} onClick={() => openModal('vip', user)} />
+          <RowAction
+            label={user.is_staff ? 'Quitar permisos de Staff' : 'Otorgar permisos de Staff'}
+            icon={user.is_staff ? Shield : ShieldOff}
+            onClick={() => openModal('staff', user)}
+          />
+          <RowAction
+            label={user.is_active ? 'Bloquear' : 'Activar'}
+            icon={user.is_active ? UserCheck : UserX}
+            onClick={() => openModal('status', user)}
+          />
+          <RowAction label="Eliminar" icon={Trash2} tone="danger" onClick={() => openModal('delete', user)} />
+      </>
   );
 
   const getModalMessage = () => {
     const { type, user } = modalConfig;
     if (!user) return "";
     const name = user.username || user.email;
-    
+
     switch(type) {
         case 'delete': return `¿Estás seguro de que quieres eliminar al usuario "${name}"? Esta acción es irreversible.`;
         case 'vip': return `¿${user.is_vip ? 'Quitar' : 'Otorgar'} estatus VIP a "${name}"?`;
@@ -191,72 +154,50 @@ export default function AdminUserListPage() {
   };
 
   return (
-    <div className="w-full space-y-8 animate-fadeIn pb-24 min-h-screen">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-          <div>
-            <h1 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-gray-900'}`}>Usuarios</h1>
-            <p className={`text-sm sm:text-base mt-2 font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Control de accesos y perfiles de clientes</p>
-          </div>
-      </div>
-      
-      <div className="mb-8 w-full max-w-lg">
-          <div className={`p-2 rounded-3xl border flex items-center gap-3 shadow-sm ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'}`}>
-              <div className={`flex-1 flex items-center gap-3 p-2 rounded-2xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-50 shadow-inner'}`}>
-                  <Edit size={18} className="text-gray-400 flex-shrink-0" />
-                  <input 
-                    type="text" 
-                    placeholder="Buscar por nombre, email, apodo..." 
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-transparent w-full text-sm font-bold outline-none text-gray-900 dark:text-white placeholder-gray-400/60"
-                  />
-              </div>
+    <div className="w-full">
+      <AdminPageHeader title="Usuarios" description="Control de accesos y perfiles de clientes" />
+
+      <div className="mb-6 w-full max-w-lg">
+          <label htmlFor="user-search" className="sr-only">Buscar usuarios</label>
+          <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+              <input
+                id="user-search"
+                type="search"
+                placeholder="Buscar por nombre, email, apodo..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`${fieldClass} h-10 pl-10`}
+              />
           </div>
       </div>
 
-      <div className={`rounded-3xl border overflow-hidden ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200 shadow-xl shadow-purple-100/20'}`}>
-        <AdminTable 
-            headers={headers} 
-            data={tableData} 
-            renderRowActions={(row) => {
-              const user = users.find(u => u.id === row.id);
-              return user ? renderActions(user) : null;
-            }} 
-            isLoading={loading} 
+      <AdminTable
+          headers={headers}
+          data={tableData}
+          renderRowActions={(row) => {
+            const user = users.find(u => u.id === row.id);
+            return user ? renderActions(user) : null;
+          }}
+          isLoading={loading}
+      />
+
+      {!loading && totalCount > 0 && (
+        <AdminPagination
+            page={currentPage}
+            totalPages={totalPages}
+            onChange={setCurrentPage}
+            summary={`Página ${currentPage} de ${totalPages} · ${totalCount} usuarios`}
         />
-      </div>
-
-      {totalPages > 1 && (
-        <div className="flex justify-center mt-10 gap-2 items-center">
-            <button 
-                disabled={currentPage === 1} 
-                onClick={() => setCurrentPage(p => p - 1)} 
-                className={`w-10 h-10 rounded-xl font-bold flex items-center justify-center transition-all ${currentPage === 1 ? 'opacity-30' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 border border-gray-200 dark:border-gray-700'}`}
-            >
-                ←
-            </button>
-            <span className="px-6 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 text-xs font-black uppercase text-gray-500 tracking-widest">
-                Pág {currentPage} / {totalPages}
-            </span>
-            <button 
-                disabled={currentPage === totalPages} 
-                onClick={() => setCurrentPage(p => p + 1)} 
-                className={`w-10 h-10 rounded-xl font-bold flex items-center justify-center transition-all ${currentPage === totalPages ? 'opacity-30' : 'bg-purple-600 text-white shadow-lg shadow-purple-500/30'}`}
-            >
-                →
-            </button>
-        </div>
       )}
 
-      <ConfirmModal 
-        isOpen={modalConfig.isOpen} 
-        onClose={() => setModalConfig({ ...modalConfig, isOpen: false })} 
-        onConfirm={handleAction} 
-        message={getModalMessage()} 
+      <ConfirmModal
+        isOpen={modalConfig.isOpen}
+        onClose={() => setModalConfig({ ...modalConfig, isOpen: false })}
+        onConfirm={handleAction}
+        message={getModalMessage()}
         title={modalConfig.type === 'delete' ? "Eliminar Cuenta" : "Gestión de Estado"}
       />
     </div>
   );
 }
-
-

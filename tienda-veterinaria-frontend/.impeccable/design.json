@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T00:00:00Z",
+  "title": "Design System: VetShop",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Violeta de imprenta",
+        "canonical": "#5b21b6",
+        "tonalRamp": [
+          "#0d0422",
+          "#2a085c",
+          "#491993",
+          "#6736c4",
+          "#895def",
+          "#aa8aff",
+          "#cdbaff",
+          "#efe8ff"
+        ],
+        "oklch": "oklch(43.2% 0.211 293)",
+        "dark": "#7c4ddb"
+      },
+      "brand-hover": {
+        "role": "primary",
+        "displayName": "Violeta de imprenta hundido",
+        "canonical": "#4c1d95",
+        "tonalRamp": [
+          "#0d061e",
+          "#291153",
+          "#472586",
+          "#6640b4",
+          "#8865dd",
+          "#aa8ffc",
+          "#cebdff",
+          "#f0e9ff"
+        ],
+        "oklch": "oklch(38.0% 0.178 294)",
+        "dark": "#8f63e6"
+      },
+      "brand-ink": {
+        "role": "primary",
+        "displayName": "Tinta violeta",
+        "canonical": "#5b21b6",
+        "tonalRamp": [
+          "#0d0422",
+          "#2a085c",
+          "#491993",
+          "#6736c4",
+          "#895def",
+          "#aa8aff",
+          "#cdbaff",
+          "#efe8ff"
+        ],
+        "oklch": "oklch(43.2% 0.211 293)",
+        "dark": "#c4b0f5"
+      },
+      "brand-wash": {
+        "role": "primary",
+        "displayName": "Lavado violeta",
+        "canonical": "#ede7f8",
+        "tonalRamp": [
+          "#0c0a0e",
+          "#25222a",
+          "#423d49",
+          "#605b69",
+          "#837d8c",
+          "#a7a2b0",
+          "#ccc8d3",
+          "#efedf2"
+        ],
+        "oklch": "oklch(93.8% 0.024 302)",
+        "dark": "#2a2139"
+      },
+      "on-brand": {
+        "role": "primary",
+        "displayName": "Blanco sobre marca",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "oklch": "oklch(100.0% 0.000 90)",
+        "dark": "#ffffff"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel lila",
+        "canonical": "#f5f2fa",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252327",
+          "#413f44",
+          "#5f5c63",
+          "#817f86",
+          "#a6a3aa",
+          "#cbc9ce",
+          "#efeef0"
+        ],
+        "oklch": "oklch(96.6% 0.011 303)",
+        "dark": "#141019"
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Hoja",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "oklch": "oklch(100.0% 0.000 90)",
+        "dark": "#1d1824"
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Hundido",
+        "canonical": "#ece7f4",
+        "tonalRamp": [
+          "#0c0b0d",
+          "#252329",
+          "#413e47",
+          "#605b66",
+          "#827e89",
+          "#a6a2ad",
+          "#ccc9d1",
+          "#efeef1"
+        ],
+        "oklch": "oklch(93.6% 0.018 303)",
+        "dark": "#100c15"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1b1525",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#26222c",
+          "#423d4c",
+          "#605a6d",
+          "#837c91",
+          "#a7a1b4",
+          "#ccc8d6",
+          "#efedf4"
+        ],
+        "oklch": "oklch(21.1% 0.032 301)",
+        "dark": "#eee9f5"
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Tinta suave",
+        "canonical": "#5d5470",
+        "tonalRamp": [
+          "#0c0a10",
+          "#262130",
+          "#433b52",
+          "#615874",
+          "#847b98",
+          "#a89fbb",
+          "#cdc7db",
+          "#efedf6"
+        ],
+        "oklch": "oklch(46.5% 0.046 299)",
+        "dark": "#a79eb6"
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Tinta tenue",
+        "canonical": "#8a8199",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#26212e",
+          "#433c4e",
+          "#61596f",
+          "#847b93",
+          "#a8a0b6",
+          "#cdc7d7",
+          "#f0edf5"
+        ],
+        "oklch": "oklch(61.9% 0.037 302)",
+        "dark": "#7d748c"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Línea",
+        "canonical": "rgb(27 21 37 / 0.12)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#26222c",
+          "#423d4c",
+          "#605a6d",
+          "#837c91",
+          "#a7a1b4",
+          "#ccc8d6",
+          "#efedf4"
+        ],
+        "oklch": "oklch(21.1% 0.032 301)",
+        "dark": "rgb(238 233 245 / 0.12)"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Línea fuerte",
+        "canonical": "rgb(27 21 37 / 0.22)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#26222c",
+          "#423d4c",
+          "#605a6d",
+          "#837c91",
+          "#a7a1b4",
+          "#ccc8d6",
+          "#efedf4"
+        ],
+        "oklch": "oklch(21.1% 0.032 301)",
+        "dark": "rgb(238 233 245 / 0.24)"
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Verde de stock",
+        "canonical": "#2f6b3a",
+        "tonalRamp": [
+          "#040e05",
+          "#0a2c11",
+          "#194c24",
+          "#326c3c",
+          "#55905e",
+          "#7fb485",
+          "#b0d6b4",
+          "#e2f4e4"
+        ],
+        "oklch": "oklch(47.5% 0.100 148)",
+        "dark": "#86c995"
+      },
+      "ok-wash": {
+        "role": "status",
+        "displayName": "Lavado verde",
+        "canonical": "#e3efe4",
+        "tonalRamp": [
+          "#040e05",
+          "#0a2c11",
+          "#194c24",
+          "#326c3c",
+          "#55905e",
+          "#7fb485",
+          "#b0d6b4",
+          "#e2f4e4"
+        ],
+        "oklch": "oklch(47.5% 0.100 148)",
+        "dark": "#1d2e21"
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Ámbar de aviso",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "#130900",
+          "#371d00",
+          "#5c3600",
+          "#815200",
+          "#a6752d",
+          "#c89b60",
+          "#e6c49a",
+          "#fcecd8"
+        ],
+        "oklch": "oklch(50.8% 0.108 73)",
+        "dark": "#e3b25c"
+      },
+      "warn-wash": {
+        "role": "status",
+        "displayName": "Lavado ámbar",
+        "canonical": "#f6ecd6",
+        "tonalRamp": [
+          "#130900",
+          "#371d00",
+          "#5c3600",
+          "#815200",
+          "#a6752d",
+          "#c89b60",
+          "#e6c49a",
+          "#fcecd8"
+        ],
+        "oklch": "oklch(50.8% 0.108 73)",
+        "dark": "#33291a"
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Rojo de peligro",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#1c0201",
+          "#4e0000",
+          "#7e0000",
+          "#ab1d13",
+          "#d6493a",
+          "#f87968",
+          "#ffae9f",
+          "#ffe2da"
+        ],
+        "oklch": "oklch(50.0% 0.182 30)",
+        "dark": "#f97066"
+      },
+      "danger-wash": {
+        "role": "status",
+        "displayName": "Lavado rojo",
+        "canonical": "#f9e3e1",
+        "tonalRamp": [
+          "#1c0201",
+          "#4e0000",
+          "#7e0000",
+          "#ab1d13",
+          "#d6493a",
+          "#f87968",
+          "#ffae9f",
+          "#ffe2da"
+        ],
+        "oklch": "oklch(50.0% 0.182 30)",
+        "dark": "#3a1d1b"
+      },
+      "plate-1": {
+        "role": "secondary",
+        "displayName": "Lámina 01 · Musgo",
+        "canonical": "#4f6b42",
+        "tonalRamp": [
+          "#070d05",
+          "#1a2913",
+          "#314726",
+          "#4b673f",
+          "#6d8a60",
+          "#93ae88",
+          "#bed2b5",
+          "#e8f2e4"
+        ],
+        "oklch": "oklch(49.4% 0.071 136)",
+        "category": "Alimentos",
+        "dark": "#4f6b42"
+      },
+      "plate-2": {
+        "role": "secondary",
+        "displayName": "Lámina 02 · Ocre",
+        "canonical": "#9a6212",
+        "tonalRamp": [
+          "#140800",
+          "#391c00",
+          "#603400",
+          "#855000",
+          "#ab722b",
+          "#cd995e",
+          "#e9c399",
+          "#feebd8"
+        ],
+        "oklch": "oklch(54.5% 0.113 69)",
+        "category": "Medicamentos",
+        "dark": "#9a6212"
+      },
+      "plate-3": {
+        "role": "secondary",
+        "displayName": "Lámina 03 · Coral",
+        "canonical": "#b4472f",
+        "tonalRamp": [
+          "#1a0402",
+          "#470a01",
+          "#741b06",
+          "#9e351e",
+          "#c85a42",
+          "#e9856e",
+          "#ffb5a3",
+          "#ffe5dc"
+        ],
+        "oklch": "oklch(54.1% 0.147 34)",
+        "category": "Higiene y cuidado",
+        "dark": "#b4472f"
+      },
+      "plate-4": {
+        "role": "secondary",
+        "displayName": "Lámina 04 · Pizarra",
+        "canonical": "#35607e",
+        "tonalRamp": [
+          "#040c13",
+          "#0e2637",
+          "#20445c",
+          "#396280",
+          "#5a86a5",
+          "#83aac7",
+          "#b2cfe4",
+          "#e3f1fb"
+        ],
+        "oklch": "oklch(47.1% 0.068 241)",
+        "category": "Accesorios",
+        "dark": "#35607e"
+      },
+      "plate-5": {
+        "role": "secondary",
+        "displayName": "Lámina 05 · Ciruela",
+        "canonical": "#6b3f7e",
+        "tonalRamp": [
+          "#100714",
+          "#30183b",
+          "#522e62",
+          "#744987",
+          "#996bad",
+          "#bb92ce",
+          "#dcbeea",
+          "#f7e9fe"
+        ],
+        "oklch": "oklch(44.7% 0.110 315)",
+        "category": "Juguetes y enriquecimiento",
+        "dark": "#6b3f7e"
+      },
+      "plate-6": {
+        "role": "secondary",
+        "displayName": "Lámina 06 · Verde azulado",
+        "canonical": "#2a6b66",
+        "tonalRamp": [
+          "#030e0d",
+          "#042a28",
+          "#114945",
+          "#2a6965",
+          "#4f8d88",
+          "#7ab1ab",
+          "#add4d0",
+          "#e1f3f1"
+        ],
+        "oklch": "oklch(48.5% 0.066 188)",
+        "category": "Suplementos y vitaminas",
+        "dark": "#2a6b66"
+      },
+      "plate-7": {
+        "role": "secondary",
+        "displayName": "Lámina 07 · Teja",
+        "canonical": "#8a4126",
+        "tonalRamp": [
+          "#160703",
+          "#3e1607",
+          "#672b15",
+          "#8e462c",
+          "#b5694d",
+          "#d79177",
+          "#f2bdaa",
+          "#ffe8df"
+        ],
+        "oklch": "oklch(46.4% 0.107 40)",
+        "category": "Equipamiento clínico pequeño",
+        "dark": "#8a4126"
+      },
+      "plate-8": {
+        "role": "secondary",
+        "displayName": "Lámina 08 · Oliva",
+        "canonical": "#646424",
+        "tonalRamp": [
+          "#0c0c02",
+          "#262602",
+          "#43430b",
+          "#616123",
+          "#848446",
+          "#a8a972",
+          "#cdcea6",
+          "#eff0de"
+        ],
+        "oklch": "oklch(48.9% 0.085 109)",
+        "category": "Servicios",
+        "dark": "#646424"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Solo el titular de inicio."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos de sección y de página del panel."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Nombre de producto en tarjeta, máximo dos líneas."
+      },
+      "price": {
+        "displayName": "Precio",
+        "purpose": "Precio de ficha, tabular."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto corriente; 14px en controles, tablas y panel."
+      },
+      "label": {
+        "displayName": "Número de lámina",
+        "purpose": "Solo «LÁMINA 0N» sobre su campo de color, en mayúsculas."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raise",
+        "value": "0 1px 2px rgb(27 21 37 / 0.06), 0 10px 24px -14px rgb(27 21 37 / 0.28)",
+        "dark": "0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -14px rgb(0 0 0 / 0.7)",
+        "purpose": "Hover de la ficha de producto y etiqueta Destacado."
+      },
+      {
+        "name": "float",
+        "value": "0 2px 6px rgb(27 21 37 / 0.08), 0 24px 48px -20px rgb(27 21 37 / 0.35)",
+        "dark": "0 2px 6px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.8)",
+        "purpose": "Diálogo, tooltip de gráfica y hover del campo de lámina."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Curva única de elevación, desplazamiento, diálogos y fundido de tema."
+      },
+      {
+        "name": "duration-color",
+        "value": "200ms",
+        "purpose": "Cambios de color y fondo en hover."
+      },
+      {
+        "name": "duration-raise",
+        "value": "300ms",
+        "purpose": "Elevación y desplazamiento de tarjetas, láminas y barra lateral."
+      },
+      {
+        "name": "duration-dialog",
+        "value": "280ms",
+        "purpose": "Entrada del diálogo (sube 12px)."
+      },
+      {
+        "name": "theme-fade",
+        "value": "320ms",
+        "purpose": "View Transition única al cambiar de tema; las transiciones propias se desactivan durante el cambio."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal: Añadir, Buscar, Crear cuenta.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/></svg>Añadir</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border:0;border-radius:6px;background:var(--brand);color:var(--on-brand);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-primary:hover{background:var(--brand-hover)}.ds-btn-primary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-btn-primary:disabled{background:var(--sunken);color:var(--ink-faint);cursor:not-allowed}"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternativa junto a la principal: Iniciar sesión, Cancelar.",
+      "html": "<button class=\"ds-btn-secondary\">Cancelar</button>",
+      "css": ".ds-btn-secondary{height:40px;padding:0 16px;border:1px solid var(--line-strong);border-radius:6px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-secondary:hover{background:var(--sunken)}.ds-btn-secondary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de formulario de tienda y panel.",
+      "html": "<label class=\"ds-label\" for=\"ds-f\">Nombre</label><input id=\"ds-f\" class=\"ds-input\" placeholder=\"Pienso, antiparasitario, collar…\">",
+      "css": ".ds-label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--ink)}.ds-input{display:block;width:100%;height:40px;padding:0 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--sheet);color:var(--ink);font-size:14px;caret-color:var(--brand-ink);transition:border-color 200ms}.ds-input::placeholder{color:var(--ink-faint)}.ds-input:focus{outline:none;border-color:var(--brand)}.ds-input[aria-invalid=true]{border-color:var(--danger)}"
+    },
+    {
+      "name": "Navegación",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Enlaces de la cabecera de tienda; mismos estados en la barra del panel.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link is-active\" href=\"#\">Tienda</a><a class=\"ds-nav-link\" href=\"#\">Administración</a></nav>",
+      "css": ".ds-nav{display:flex;gap:4px;padding:12px;border-bottom:1px solid var(--line);background:var(--paper)}.ds-nav-link{padding:8px 12px;border-radius:6px;font-size:15px;font-weight:500;color:var(--ink-soft);text-decoration:none;transition:color 200ms,background-color 200ms}.ds-nav-link:hover{background:var(--sunken);color:var(--ink)}.ds-nav-link.is-active{background:var(--brand-wash);color:var(--brand-ink)}.ds-nav-link:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+    },
+    {
+      "name": "Campo de lámina",
+      "kind": "custom",
+      "refersTo": "plate-tile",
+      "description": "Enlace de categoría del índice de inicio: color de lámina plano y número.",
+      "html": "<a class=\"ds-plate\" href=\"#\"><span class=\"ds-plate-no\">LÁMINA 01</span><span class=\"ds-plate-name\">Alimentos</span></a>",
+      "css": ".ds-plate{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:4/3;width:220px;padding:20px;border-radius:10px;background:var(--plate-1,#4f6b42);color:#fff;text-decoration:none;transition:transform 300ms cubic-bezier(0.16,1,0.3,1),box-shadow 300ms cubic-bezier(0.16,1,0.3,1)}.ds-plate:hover{transform:translateY(-2px);box-shadow:var(--shadow-float)}.ds-plate:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-plate-no{font-size:11px;font-weight:700;letter-spacing:0.14em;color:rgb(255 255 255 / 0.8)}.ds-plate-name{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;line-height:1.25}"
+    },
+    {
+      "name": "Ficha de producto",
+      "kind": "card",
+      "refersTo": "product-card",
+      "description": "Tarjeta de catálogo con categoría, Nº, precio, stock y Añadir.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-img\"><span class=\"ds-plate-no\">LÁMINA 02</span><span class=\"ds-card-cat\">Medicamentos</span></div><div class=\"ds-card-body\"><div class=\"ds-card-meta\"><span><i class=\"ds-swatch\"></i>Medicamentos</span><span class=\"ds-tab\">Nº 007</span></div><h3 class=\"ds-card-title\">Antiparasitario en pipeta</h3><div class=\"ds-card-foot\"><span class=\"ds-price ds-tab\">12,90 €</span><span class=\"ds-stock\"><i></i>Quedan 3</span></div></div></article>",
+      "css": ".ds-card{width:240px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--sheet);transition:border-color 300ms,box-shadow 300ms}.ds-card:hover{border-color:var(--line-strong);box-shadow:var(--shadow-raise)}.ds-card-img{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1;padding:20px;background:var(--plate-2,#9a6212);color:#fff}.ds-card-img .ds-plate-no{font-size:12px;font-weight:700;letter-spacing:0.12em;opacity:0.8}.ds-card-cat{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.5rem;font-weight:800}.ds-card-body{display:flex;flex-direction:column;gap:12px;padding:16px}.ds-card-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft)}.ds-card-meta .ds-tab{color:var(--ink-faint)}.ds-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background:var(--plate-2,#9a6212)}.ds-tab{font-variant-numeric:tabular-nums}.ds-card-title{margin:0;font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:17px;font-weight:700;color:var(--ink)}.ds-card:hover .ds-card-title{color:var(--brand-ink)}.ds-card-foot{display:flex;justify-content:space-between;align-items:flex-end}.ds-price{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;color:var(--ink)}.ds-stock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--warn)}.ds-stock i{width:6px;height:6px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Etiqueta de stock",
+      "kind": "chip",
+      "refersTo": "stock-label",
+      "description": "Estado de stock como dato: punto y texto, nunca solo color.",
+      "html": "<span class=\"ds-stock-ok\"><i></i>En stock</span> <span class=\"ds-stock-low\"><i></i>Quedan 3</span> <span class=\"ds-stock-out\"><i></i>Agotado</span>",
+      "css": ".ds-stock-ok,.ds-stock-low,.ds-stock-out{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}.ds-stock-ok{color:var(--ok)}.ds-stock-low{color:var(--warn)}.ds-stock-out{color:var(--danger)}.ds-stock-ok i,.ds-stock-low i,.ds-stock-out i{width:6px;height:6px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Tabla del panel",
+      "kind": "custom",
+      "refersTo": "admin-table",
+      "description": "Listado del panel leído como índice, con acciones de fila.",
+      "html": "<div class=\"ds-table-wrap\"><table class=\"ds-table\"><thead><tr><th>Producto</th><th>Stock</th><th>Activo</th><th></th></tr></thead><tbody><tr><td>Pienso adulto 3 kg</td><td class=\"ds-tab\">24</td><td><span class=\"ds-stock-ok\"><i></i>Sí</span></td><td class=\"ds-act\"><button class=\"ds-row-action\" aria-label=\"Editar\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/></svg></button></td></tr></tbody></table></div>",
+      "css": ".ds-table-wrap{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--sheet)}.ds-table{width:100%;border-collapse:collapse;font-size:14px}.ds-table th{padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:var(--ink-soft);background:color-mix(in srgb,var(--sunken) 60%,transparent);border-bottom:1px solid var(--line)}.ds-table td{padding:12px 16px;color:var(--ink);border-top:1px solid var(--line)}.ds-table tbody tr:hover{background:color-mix(in srgb,var(--sunken) 60%,transparent)}.ds-tab{font-variant-numeric:tabular-nums}.ds-act{text-align:right}.ds-stock-ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok)}.ds-stock-ok i{width:6px;height:6px;border-radius:50%;background:currentColor}.ds-row-action{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color 200ms,color 200ms}.ds-row-action:hover{background:var(--sunken);color:var(--ink)}.ds-row-action:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La lámina de la consulta",
+    "overview": "**Creative North Star: \"La lámina de la consulta\"**\n\nLa tienda se ordena como la lámina educativa colgada en una consulta veterinaria: cada categoría es un campo de color plano con su número de lámina («Lámina 01»…) y cada producto es una pieza identificada con su ficha (número «Nº 007» con el id real, precio y stock como datos). La superficie es papel mate lila claro de día y violeta casi negro de noche; la tinta violeta de imprenta marca títulos destacados, enlaces y la acción principal.\n\nLa densidad es de tienda funcional: rejillas de 2 a 4 columnas, controles de 40–48px, bordes de 1px en tinta al 12 % en lugar de sombras. El panel `/admin-panel` usa el mismo mundo con más contención: superficies blancas, tablas que se leen como un índice y la marca solo en el estado activo de la navegación y en la acción principal.\n\nRechazos confirmados por el contrato de dirección y ausentes del código: degradados, sombras de color, huellas decorativas, cristal y brillos, y la rejilla de tarjetas idénticas con iconos.",
+    "keyCharacteristics": [
+      "Papel lila (`paper`) de fondo, hojas blancas (`sheet`) encima, hundidos (`sunken`) para hover y zonas inertes.",
+      "Ocho colores de lámina planos, asignados por slug de categoría, iguales en tienda, panel e imágenes de ejemplo.",
+      "Un único violeta de marca para acción, enlace y estado activo.",
+      "Cifras tabulares en precios, stock, recuentos y numeración.",
+      "Todos los colores son variables CSS que cambian con la clase `.dark` en `<html>`; los componentes nunca preguntan por el tema."
+    ],
+    "rules": [
+      {
+        "name": "The Plate Rule",
+        "body": "Un color de lámina identifica una categoría y nada más: se asigna por slug con número fijo, nunca por posición, y no se usa como estado ni como adorno.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Violet Rule",
+        "body": "El violeta es la única voz de acción: botón principal, enlace, estado activo y foco. Los estados usan `ok`, `warn` y `danger`, nunca el violeta.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Los componentes solo usan los tokens de `src/index.css` (`bg-paper`, `text-ink`…); la paleta cruda de Tailwind (`gray-*`, `purple-*`…) no aparece. La única copia literal de valores es la apariencia de Stripe en `CheckoutPage.tsx`, porque Stripe no lee variables CSS.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data Sheet Rule",
+        "body": "Toda cifra (precio, stock, recuento, Nº, KPI, paginación) lleva la utilidad `tabular`. La numeración de producto es `Nº` más el id real con tres dígitos, nunca un número inventado.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "Ninguna tarjeta ni campo lleva sombra en reposo; una sombra significa hover o capa flotante.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar solo los tokens de `src/index.css` mediante sus utilidades (`bg-paper`, `text-ink-soft`, `border-line`).",
+      "Do obtener el color y el número de una categoría con `plateFor(slug)`.",
+      "Do poner `tabular` en toda cifra y mostrar el stock con punto más texto.",
+      "Do usar 6px de radio en controles, 10px en tarjetas y 14px solo en diálogos.",
+      "Do dar profundidad con superficies y bordes de 1px; sombra solo en hover (`raise`) o en capas flotantes (`float`).",
+      "Do reservar el violeta para acción, enlace, estado activo y foco."
+    ],
+    "donts": [
+      "Don't usar degradados, sombras de color, brillos ni superficies de cristal.",
+      "Don't usar los colores de lámina para estados o adornos ni asignarlos por posición.",
+      "Don't usar la paleta cruda de Tailwind ni valores hexadecimales en los componentes (salvo la apariencia de Stripe).",
+      "Don't añadir huellas decorativas ni rejillas de tarjetas idénticas con iconos.",
+      "Don't añadir rótulos en mayúsculas espaciadas fuera del número de lámina."
+    ]
+  }
+}

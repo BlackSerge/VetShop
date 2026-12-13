@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Image as ImageIcon, Plus, ArrowLeft, UploadCloud, Trash2 } from 'lucide-react';
-import { useThemeStore } from '@/shared';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import adminService from '../services/adminService';
 import { getErrorMessage } from '@/utils/errorHandler';
 import { LoadingSpinner } from '@/shared';
 import ImageUploader from '../components/ImageUploader';
 import AdminFormInput from '../components/AdminFormInput';
+import AdminPageHeader from '../components/AdminPageHeader';
+import { plateFor, isSampleImage } from '@/features/products/plates';
 import { ConfirmModal } from '@/shared';
 import type { ProductoCreateUpdate, ImagenProductoAdmin } from '../types';
 
@@ -17,8 +18,6 @@ interface ProductWithImages extends ProductoCreateUpdate {
 
 export default function AdminProductImageManagerPage(): React.JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
-  const theme = useThemeStore((state) => state.theme) as string;
-  const isDark = theme === 'dark';
 
   const [product, setProduct] = useState<ProductWithImages | null>(null);
   const [featuredImage, setFeaturedImage] = useState<ImagenProductoAdmin | null>(null);
@@ -31,10 +30,10 @@ export default function AdminProductImageManagerPage(): React.JSX.Element {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [imageToDelete, setImageToDelete] = useState<ImagenProductoAdmin | null>(null);
 
-  const cardBgClass = isDark ? 'bg-gray-800' : 'bg-white';
-  const btnPrimary = isDark ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-purple-700 hover:bg-purple-800 text-white';
-  const borderClass = isDark ? 'border-gray-700' : 'border-gray-200'; 
-
+  const btnPrimary =
+    'inline-flex h-10 items-center justify-center gap-2 rounded-sm bg-brand px-4 text-sm font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-faint';
+  const btnDangerOutline =
+    'inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-line-strong px-3 text-sm font-semibold text-danger transition-colors duration-200 hover:bg-danger-wash';
 
   const fetchProductAndImage = useCallback(async (): Promise<void> => {
     if (!slug) return;
@@ -132,105 +131,90 @@ export default function AdminProductImageManagerPage(): React.JSX.Element {
     }
   };
 
-  if (loading) return <div className="p-12 flex justify-center"><LoadingSpinner /></div>;
-  if (error) return <div className="p-6 text-red-500">{error}</div>;
-  if (!product) return <div className="p-6">Producto no encontrado.</div>;
+  if (loading) return <div className="flex justify-center p-12"><LoadingSpinner /></div>;
+  if (error) return <p role="alert" className="p-6 text-danger">{error}</p>;
+  if (!product) return <p className="p-6 text-ink-soft">Producto no encontrado.</p>;
+
+  const currentUrl = featuredImage?.imagen || null;
+  const sample = isSampleImage(currentUrl);
+  const plate = plateFor(product.categoria_info?.slug ?? product.slug);
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="flex items-center mb-8 border-b pb-4 dark:border-gray-700">
-        <Link to="/admin-panel/productos" className="mr-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-            <ArrowLeft size={24} />
-        </Link>
-        <div>
-            <h1 className="text-2xl font-bold">Imagen del Producto</h1>
-            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Editando: <span className="font-semibold text-purple-500">{product.nombre}</span></p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-3xl">
+      <AdminPageHeader
+        title="Imagen del producto"
+        description={product.nombre}
+        back={
+          <Link to="/admin-panel/productos" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Volver a productos
+          </Link>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+      <div className="rounded-md border border-line bg-sheet">
+        <section className="p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Imagen principal actual</h2>
 
-        <div className={`p-6 rounded-xl shadow-lg ${cardBgClass} border ${borderClass} flex flex-col items-center text-center relative group`}>
-            <h2 className="text-lg font-semibold mb-4 text-gray-500 uppercase tracking-wider text-xs">Foto Actual</h2>
-            
-            <div className={`relative w-full aspect-square max-w-xs rounded-lg overflow-hidden border-2 border-dashed flex items-center justify-center mb-4 group-hover:border-purple-400 transition-colors ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
-                {featuredImage && featuredImage.imagen ? (
-                    <>
-                        <img 
-                            src={featuredImage.imagen} 
-                            alt={featuredImage.alt_text || "Imagen del producto"} 
-                            className="w-full h-full object-contain p-2"
-                        />
-                        
-                        <button
-                            onClick={() => handleDeleteClick(featuredImage)}
-                            className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-red-700 transform hover:scale-110"
-                            title="Eliminar imagen"
-                        >
-                            <Trash2 size={18} />
-                        </button>
-                    </>
-                ) : (
-                    <div className="flex flex-col items-center text-gray-400">
-                        <ImageIcon size={48} className="mb-2 opacity-50" />
-                        <span>Sin imagen</span>
-                    </div>
-                )}
-            </div>
-
-            {featuredImage && featuredImage.imagen && (
-                <div className="w-full flex justify-between items-center mt-2 p-3 bg-gray-50 dark:bg-gray-700/50 rounded text-sm">
-                    <div className="text-left overflow-hidden pr-2">
-                        <p className="truncate font-medium">{featuredImage.imagen.split('/').pop()}</p>
-                        <p className="text-xs text-gray-500 truncate">{featuredImage.alt_text || "Sin descripción"}</p>
-                    </div>
-                    
-                    <button 
-                        onClick={() => handleDeleteClick(featuredImage)}
-                        className="text-red-500 hover:text-red-700 text-xs font-bold uppercase flex items-center gap-1 px-2 py-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
-                    >
-                        <Trash2 size={14} /> Eliminar
-                    </button>
-                </div>
+          <div
+            className={`flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-sm border border-line ${
+              currentUrl ? (sample ? plate.bgClass : 'bg-sunken') : 'border-dashed bg-sunken'
+            }`}
+          >
+            {currentUrl ? (
+              <img
+                src={currentUrl}
+                alt={featuredImage?.alt_text || 'Imagen del producto'}
+                className={`h-full w-full ${sample ? 'object-cover' : 'object-contain'}`}
+              />
+            ) : (
+              <p className="px-6 text-center text-sm text-ink-soft">Este producto no tiene imagen. Sube una desde el formulario de abajo.</p>
             )}
-        </div>
+          </div>
 
-        <div className={`p-6 rounded-xl shadow-lg ${cardBgClass} border ${borderClass}`}>
-            <h2 className="text-lg font-bold mb-6 flex items-center gap-2">
-                <UploadCloud size={20} className="text-purple-500" /> Cambiar Imagen
-            </h2>
-            
-            <form onSubmit={handleUploadImage} className="space-y-6">
-                <ImageUploader
-                    onImageSelect={setNewImageFile}
-                    onImageRemove={() => setNewImageFile(null)}
-                    currentImageUrl={featuredImage?.imagen || null}
-                    label="Seleccionar nuevo archivo"
-                    error={null}
-                />
-                
-                <AdminFormInput
-                    label="Texto Alternativo (SEO)"
-                    name="alt_text"
-                    value={newImageAltText}
-                    onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setNewImageAltText(e.target.value)}
-                    placeholder="Descripción de la imagen..."
-                />
+          {currentUrl && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-ink">{currentUrl.split('/').pop()}</p>
+                <p className="truncate text-sm text-ink-soft">
+                  {sample ? 'Imagen de ejemplo del catálogo de demostración' : featuredImage?.alt_text || 'Sin descripción'}
+                </p>
+              </div>
+              <button type="button" onClick={() => handleDeleteClick(featuredImage)} className={btnDangerOutline}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Eliminar
+              </button>
+            </div>
+          )}
+        </section>
 
-                <button
-                    type="submit"
-                    className={`w-full py-3 px-4 rounded-lg font-bold shadow-md transform active:scale-95 transition-all flex justify-center items-center gap-2 ${btnPrimary}`}
-                    disabled={isUploading || !newImageFile}
-                >
-                    {isUploading ? <LoadingSpinner /> : <><Plus size={20} /> Actualizar Foto</>}
-                </button>
-            </form>
-            
-            <p className="text-xs text-center mt-4 text-gray-400">
-                Al subir una nueva imagen, esta reemplazará a la actual.
-            </p>
-        </div>
+        <form onSubmit={handleUploadImage} className="border-t border-line p-6">
+          <h2 className="mb-5 text-base font-bold text-ink">Cambiar imagen</h2>
+          <div className="space-y-5">
+            <ImageUploader
+              onImageSelect={setNewImageFile}
+              onImageRemove={() => setNewImageFile(null)}
+              currentImageUrl={currentUrl}
+              label="Seleccionar nuevo archivo"
+              error={null}
+            />
 
+            <AdminFormInput
+              label="Texto Alternativo (SEO)"
+              name="alt_text"
+              value={newImageAltText}
+              onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setNewImageAltText(e.target.value)}
+              placeholder="Descripción de la imagen..."
+            />
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-ink-soft">Al subir una nueva imagen, esta reemplazará a la actual.</p>
+            <button type="submit" className={btnPrimary} disabled={isUploading || !newImageFile}>
+              {isUploading ? <LoadingSpinner /> : 'Subir imagen'}
+            </button>
+          </div>
+        </form>
       </div>
 
       <ConfirmModal
@@ -242,5 +226,3 @@ export default function AdminProductImageManagerPage(): React.JSX.Element {
     </div>
   );
 }
-
-

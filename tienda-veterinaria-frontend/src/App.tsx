@@ -63,7 +63,7 @@ const App = () => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className={`min-h-screen flex flex-col w-full font-sans ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <div className="min-h-screen flex flex-col w-full bg-paper text-ink font-sans">
         <ScrollToTop />
         <ToastContainer 
           position="top-right" 

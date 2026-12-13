@@ -1,14 +1,20 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { 
-  Sun, Moon, ShoppingCart, User, LogOut,
-  Settings, Menu, X, ShoppingBag 
-} from "lucide-react";
+import { Sun, Moon, ShoppingCart, User, LogOut, Settings, Menu, X } from "lucide-react";
 
 import { useThemeStore } from "@/shared/store/useThemeStore";
 import { useAuthStore } from "@/features/auth";
-import { useCartStore} from "@/features/cart";
+import { useCartStore } from "@/features/cart";
 import ConfirmModal from "../ui/ConfirmModal";
+import BrandMark from "../ui/BrandMark";
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `px-3 py-2 rounded-sm text-[15px] font-medium transition-colors duration-200 ${
+    isActive ? "text-brand-ink bg-brand-wash" : "text-ink-soft hover:text-ink hover:bg-sunken"
+  }`;
+
+const iconButtonClass =
+  "relative inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink-soft transition-colors duration-200 hover:bg-sunken hover:text-ink";
 
 export default function Header() {
   const { theme, toggleTheme } = useThemeStore();
@@ -21,29 +27,14 @@ export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isDark = theme === "dark";
+  const themeLabel = isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
 
-  const headerBgClass = isDark
-    ? "bg-indigo-950 border-indigo-900"
-    : "bg-blue-600 border-blue-700";
-
-  const buttonThemeClass = "bg-black/20 hover:bg-black/30 text-white";
-
-  const mobileMenuBg = isDark
-    ? "bg-gray-900 border-gray-800 text-white"
-    : "bg-white border-gray-100 text-gray-900";
-
-  const mobileItemClass = isDark
-    ? "hover:bg-gray-800 text-gray-200"
-    : "hover:bg-blue-50 text-gray-700 hover:text-blue-700";
-
-  const handleOpenLogoutModal = () => {
+  const openLogout = () => {
     setIsMobileMenuOpen(false);
     setIsLogoutModalOpen(true);
   };
 
-  const handleCloseLogoutModal = () => setIsLogoutModalOpen(false);
-
-  const handleConfirmLogout = () => {
+  const confirmLogout = () => {
     logout();
     navigate("/");
     setIsLogoutModalOpen(false);
@@ -51,218 +42,151 @@ export default function Header() {
 
   const closeMenu = () => setIsMobileMenuOpen(false);
 
+  const cartLink = (
+    <Link to="/cart" className={iconButtonClass} aria-label={`Carrito, ${cartCount} productos`} onClick={closeMenu}>
+      <ShoppingCart className={`h-5 w-5 ${isAnimating ? "scale-110 text-brand-ink" : ""} transition-transform duration-300`} />
+      {cartCount > 0 && (
+        <span className="tabular absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-on-brand">
+          {cartCount}
+        </span>
+      )}
+    </Link>
+  );
+
   return (
-   
-    <header
-      className={`${headerBgClass} text-white shadow-2xl sticky top-0 z-50 border-b transition-colors duration-500`}
-    >
-      <div className="container mx-auto flex justify-between items-center py-4 px-3 md:py-4 md:px-6 relative">
-        
-        <Link
-          to="/"
-          className="text-3xl md:text-2xl font-black tracking-tighter hover:text-yellow-300 transition-all flex items-center gap-2 transform active:scale-95"
-          onClick={closeMenu}
-        >
-          <span className="text-3xl">🐾</span>
-          <span>VetShop</span>
+    <header className="sticky top-0 z-50 border-b border-line bg-paper">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center gap-2.5 rounded-sm" onClick={closeMenu}>
+          <BrandMark />
+          <span className="font-display text-xl font-extrabold tracking-tight text-ink">VetShop</span>
         </Link>
 
-        <nav className="hidden lg:flex items-center space-x-6">
-          <Link
-            to="/products"
-            className="hover:text-yellow-300 transition-colors font-medium"
-          >
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Principal">
+          <NavLink to="/products" className={navLinkClass}>
             Tienda
-          </Link>
-
+          </NavLink>
           {isStaff && (
-            <Link
-              to="/admin-panel"
-              className="hover:text-yellow-300 transition-colors flex items-center gap-1"
-            >
-              <Settings className="w-5 h-5" /> Admin
-            </Link>
+            <NavLink to="/admin-panel" className={navLinkClass}>
+              Administración
+            </NavLink>
           )}
+        </nav>
 
-          <div className="relative">
-            <Link
-              to="/cart"
-              className={`hover:text-yellow-300 transition-colors flex items-center ${
-                isAnimating ? "animate-bounce" : ""
-              }`}
-            >
-              <ShoppingCart className="w-5 h-5" />
-              {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center animate-bounce shadow-md">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
-          </div>
+        <div className="ml-auto hidden items-center gap-1 lg:flex">
+          {cartLink}
+          <button type="button" onClick={toggleTheme} className={iconButtonClass} aria-label={themeLabel} title={themeLabel}>
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+
+          <span className="mx-2 h-6 w-px bg-line" aria-hidden="true" />
 
           {isAuthenticated ? (
             <>
-              <Link
-                to="/profile"
-                className="hover:text-yellow-300 transition-colors flex items-center gap-1 font-medium"
-              >
-                <User className="w-5 h-5" /> {user?.username}
-              </Link>
-              <button
-                onClick={handleOpenLogoutModal}
-                className="hover:text-red-300 transition-colors"
-              >
-                <LogOut className="w-5 h-5" />
+              <NavLink to="/profile" className={navLinkClass}>
+                <span className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  {user?.username}
+                </span>
+              </NavLink>
+              <button type="button" onClick={openLogout} className={iconButtonClass} aria-label="Cerrar sesión" title="Cerrar sesión">
+                <LogOut className="h-5 w-5" />
               </button>
             </>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="hover:text-yellow-300 transition-colors font-medium"
-              >
-                Ingresar
-              </Link>
+              <NavLink to="/login" className={navLinkClass}>
+                Iniciar sesión
+              </NavLink>
               <Link
                 to="/register"
-                className="bg-yellow-400 text-blue-900 px-4 py-1.5 rounded-full font-bold hover:bg-yellow-300 transition-colors shadow-sm"
+                className="ml-1 inline-flex h-10 items-center rounded-sm bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors duration-200 hover:bg-brand-hover"
               >
-                Registro
+                Crear cuenta
               </Link>
             </>
           )}
-
-          <button
-            onClick={toggleTheme}
-            className={`p-2 rounded-full transition-colors ${buttonThemeClass}`}
-            title={isDark ? "Modo Claro" : "Modo Oscuro"}
-          >
-            {isDark ? (
-              <Moon className="w-5 h-5" />
-            ) : (
-              <Sun className="w-5 h-5 text-yellow-300" />
-            )}
-          </button>
-        </nav>
-
-        <div className="flex items-center gap-5 lg:hidden ml-auto">
-          
-          <button
-            onClick={toggleTheme}
-            className="text-white/90 hover:text-white transition-transform active:rotate-45"
-          >
-            {isDark ? <Moon className="w-7 h-7" /> : <Sun className="w-7 h-7" />}
-          </button>
-
-          <Link
-            to="/cart"
-            className={`relative ${isAnimating ? "animate-bounce" : ""}`}
-            onClick={closeMenu}
-          >
-            <ShoppingCart className="w-8 h-8" />
-            {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-md animate-bounce">
-                {cartCount}
-              </span>
-            )}
-          </Link>
-
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="focus:outline-none transition-transform active:scale-90"
-          >
-            {isMobileMenuOpen ? (
-              <X className="w-9 h-9" />
-            ) : (
-              <Menu className="w-9 h-9" />
-            )}
-          </button>
         </div>
 
-        {isMobileMenuOpen && (
-          <div
-            className={`absolute top-full left-0 w-full h-auto rounded-b-3xl shadow-2xl border-t-2 ${
-              isDark ? "border-indigo-900" : "border-blue-500"
-            } z-50 lg:hidden flex flex-col p-6 space-y-4 ${mobileMenuBg} animate-fadeIn`}
+        <div className="ml-auto flex items-center gap-1 lg:hidden">
+          <button type="button" onClick={toggleTheme} className={iconButtonClass} aria-label={themeLabel}>
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          {cartLink}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className={iconButtonClass}
+            aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={isMobileMenuOpen}
           >
-            <Link
-              to="/products"
-              className={`flex items-center gap-4 py-5 px-4 rounded-2xl font-black text-2xl transition-all active:scale-95 shadow-sm border border-transparent ${mobileItemClass} ${isDark ? 'bg-gray-800' : 'bg-gray-50'}`}
-              onClick={closeMenu}
-            >
-              <ShoppingBag
-                className={`w-8 h-8 ${
-                  isDark ? "text-indigo-400" : "text-blue-600"
-                }`}
-              />
+            {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
+      </div>
+
+      {isMobileMenuOpen && (
+        <div className="border-t border-line bg-sheet lg:hidden">
+          <nav className="mx-auto flex max-w-7xl flex-col px-4 py-3 sm:px-6" aria-label="Menú móvil">
+            <Link to="/products" onClick={closeMenu} className="rounded-sm px-3 py-3 text-base font-semibold text-ink hover:bg-sunken">
               Tienda
             </Link>
-
             {isStaff && (
               <Link
                 to="/admin-panel"
-                className={`flex items-center gap-4 py-5 px-4 font-bold text-xl rounded-2xl transition-colors ${
-                  isDark
-                    ? "bg-purple-900/30 text-purple-300"
-                    : "bg-purple-50 text-purple-700"
-                }`}
                 onClick={closeMenu}
+                className="flex items-center gap-3 rounded-sm px-3 py-3 text-base font-semibold text-ink hover:bg-sunken"
               >
-                <Settings className="w-8 h-8" /> Panel Admin
+                <Settings className="h-5 w-5 text-ink-soft" /> Administración
               </Link>
             )}
-
-            <div className="border-t border-gray-200 dark:border-gray-700 my-4 opacity-50"></div>
-
+            <div className="my-2 h-px bg-line" />
             {isAuthenticated ? (
               <>
                 <Link
                   to="/profile"
-                  className={`flex items-center gap-4 py-5 px-4 rounded-2xl font-bold text-xl transition-colors ${mobileItemClass}`}
                   onClick={closeMenu}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-base font-semibold text-ink hover:bg-sunken"
                 >
-                  <User className="w-8 h-8" /> Mi Perfil
+                  <User className="h-5 w-5 text-ink-soft" /> Mi cuenta
                 </Link>
-
                 <button
-                  onClick={handleOpenLogoutModal}
-                  className="flex items-center gap-4 py-5 px-4 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-2xl w-full text-left font-bold text-xl transition-colors"
+                  type="button"
+                  onClick={openLogout}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-base font-semibold text-danger hover:bg-danger-wash"
                 >
-                  <LogOut className="w-8 h-8" /> Cerrar Sesión
+                  <LogOut className="h-5 w-5" /> Cerrar sesión
                 </button>
               </>
             ) : (
-              <div className="flex flex-col gap-4 pt-4">
+              <div className="grid grid-cols-2 gap-3 py-2">
                 <Link
                   to="/login"
-                  className="py-5 text-center bg-yellow-400 text-blue-900 rounded-2xl font-black text-xl shadow-lg active:scale-95 transition-transform"
                   onClick={closeMenu}
+                  className="inline-flex h-11 items-center justify-center rounded-sm border border-line-strong text-base font-semibold text-ink hover:bg-sunken"
                 >
-                  Iniciar Sesión
+                  Iniciar sesión
                 </Link>
-
                 <Link
                   to="/register"
-                  className="py-5 text-center bg-blue-600 text-white rounded-2xl font-black text-xl shadow-lg active:scale-95 transition-transform"
                   onClick={closeMenu}
+                  className="inline-flex h-11 items-center justify-center rounded-sm bg-brand text-base font-semibold text-on-brand hover:bg-brand-hover"
                 >
-                  Registro Gratis
+                  Crear cuenta
                 </Link>
               </div>
             )}
-            
-            <div className="text-center text-sm opacity-50 pt-6 pb-6">
-                VetShop v1.0
-            </div>
-          </div>
-        )}
-      </div>
+          </nav>
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={isLogoutModalOpen}
-        onClose={handleCloseLogoutModal}
-        onConfirm={handleConfirmLogout}
-        message="¿Cerrar sesión?"
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={confirmLogout}
+        title="Cerrar sesión"
+        message="Para volver a ver tu carrito y tus pedidos tendrás que iniciar sesión de nuevo."
+        confirmLabel="Cerrar sesión"
+        tone="brand"
       />
     </header>
   );

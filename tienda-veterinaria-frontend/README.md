@@ -38,7 +38,7 @@ cp .env.example .env.local   # .env.local no se sube al repositorio
 |---|---|---|
 | `VITE_API_BASE_URL` | Sí en producción | URL del backend **terminada en `/api`**, p. ej. `https://<servicio>.onrender.com/api` |
 | `VITE_STRIPE_PUBLIC_KEY` | Sí | Clave publicable de Stripe (mismo modo test/live que `STRIPE_SECRET_KEY` del backend) |
-| `VITE_WHATSAPP_PHONE` | No | Número de contacto de WhatsApp |
+| `VITE_WHATSAPP_PHONE` | No | Número de WhatsApp (solo dígitos, con prefijo de país) para la ayuda con incidencias: error de pago, pedido confirmado y lista de pedidos. Sin la variable no se muestra ningún enlace |
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000/api

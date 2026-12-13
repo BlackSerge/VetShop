@@ -1,573 +1,475 @@
-import React, { useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, X, Search, Filter, ChevronLeft, ChevronRight, SlidersHorizontal, ArrowRightFromLine } from "lucide-react";
-import { Helmet } from 'react-helmet-async';
+import { X, Search, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 import { useCartStore } from "../../cart";
-import { useThemeStore } from "@/shared";
 import { productService } from "../services/productService";
-import { useProducts, useCategories, useBrands } from "../hooks/useProductQueries";
+import { useProducts, useCategories, useBrands, type ProductFilters } from "../hooks/useProductQueries";
 import ProductCard from "../components/ProductCard";
 import ProductCardSkeleton from "../components/ProductCardSkeleton";
-import AdminFormSelect from "@/features/admin/components/AdminFormSelect";
-import type { Product } from "../types";
+import { plateFor } from "../plates";
+
+const PAGE_SIZE = 12;
+
+const PET_TYPES = [
+  { value: "todos", label: "Todas" },
+  { value: "perro", label: "Perro" },
+  { value: "gato", label: "Gato" },
+  { value: "ave", label: "Ave" },
+  { value: "roedor", label: "Roedor" },
+  { value: "reptil", label: "Reptil" },
+  { value: "otros", label: "Otros" },
+];
+
+const SORT_OPTIONS = [
+  { value: "", label: "Relevancia" },
+  { value: "price-asc", label: "Precio: menor a mayor" },
+  { value: "price-desc", label: "Precio: mayor a menor" },
+  { value: "name-asc", label: "Nombre (A-Z)" },
+];
+
+type Filters = Required<ProductFilters>;
+
+const EMPTY_FILTERS: Filters = {
+  categorySlug: "todos",
+  search: "",
+  priceMin: "",
+  priceMax: "",
+  brand: "Todas",
+  petType: "todos",
+  sort: "",
+};
+
+const fieldClass =
+  "h-10 w-full rounded-sm border border-line-strong bg-sheet px-3 text-sm text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none";
+const labelClass = "mb-2 block text-xs font-bold tracking-[0.08em] text-ink-soft";
+
+const filtersFromParams = (params: URLSearchParams): Filters => ({
+  ...EMPTY_FILTERS,
+  categorySlug: params.get("categoria") || "todos",
+  search: params.get("q") || "",
+});
 
 export default function ProductsPage() {
-  const navigate = useNavigate();
   const addItem = useCartStore((state) => state.addItem);
-  const cartCount = useCartStore((state) => state.count);
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark';
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState<Filters>(() => filtersFromParams(searchParams));
+  const [draft, setDraft] = useState<Filters>(filters);
+  const [searchQuery, setSearchQuery] = useState(filters.search);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [animateCart, setAnimateCart] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 12;
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeFilters, setActiveFilters] = useState({
-    categorySlug: "todos",
-    search: "",
-    priceMin: "",
-    priceMax: "",
-    brand: "Todas",
-    petType: "todos",
-    sort: "",
-  });
-
-  const [priceMinInput, setPriceMinInput] = useState("");
-  const [priceMaxInput, setPriceMaxInput] = useState("");
-  const [selectedBrandInput, setSelectedBrandInput] = useState("Todas");
-  const [selectedCategorySlugSidebar, setSelectedCategorySlugSidebar] = useState("todos");
-  const [selectedPetTypeInput, setSelectedPetTypeInput] = useState("todos");
-  const [sortOptionInput, setSortOptionInput] = useState("");
-
-  const searchContainerRef = useRef(null);
-  const searchQueryTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Los enlaces de la portada (?categoria=…, ?q=…) también llegan cuando ya estás en el catálogo.
+  const paramsKey = searchParams.toString();
+  useEffect(() => {
+    const fromUrl = filtersFromParams(new URLSearchParams(paramsKey));
+    setFilters((prev) => ({ ...prev, categorySlug: fromUrl.categorySlug, search: fromUrl.search }));
+    setDraft((prev) => ({ ...prev, categorySlug: fromUrl.categorySlug }));
+    setSearchQuery(fromUrl.search);
+    setCurrentPage(1);
+  }, [paramsKey]);
 
   const { data: categoriesData } = useCategories();
-  const categories = [{ id: "all", nombre: "Todos", slug: "todos" }, ...(categoriesData || [])];
-
+  const categories = [...(categoriesData || [])].sort((a, b) => plateFor(a.slug).number - plateFor(b.slug).number);
   const { data: brandsData } = useBrands();
-  const availableBrands = ["Todas", ...(brandsData || []).filter(brand => brand && brand.trim() !== "")];
+  const brands = (brandsData || []).filter((b) => b && b.trim() !== "");
 
-  const { 
-    data: productsData, 
-    isLoading: loading, 
-    isPlaceholderData 
-  } = useProducts(activeFilters, currentPage, PAGE_SIZE);
-
-  const productos = productsData?.results || [];
+  const { data: productsData, isLoading, isPlaceholderData } = useProducts(filters, currentPage, PAGE_SIZE);
+  const products = productsData?.results || [];
   const productsCount = productsData?.count || 0;
   const totalPages = Math.ceil(productsCount / PAGE_SIZE);
 
-  const colors = {
-    bg: isDark ? "bg-gray-900" : "bg-gray-50",
-    cardBg: isDark ? "bg-gray-800" : "bg-white",
-    text: isDark ? "text-gray-100" : "text-gray-900",
-    textMuted: isDark ? "text-gray-400" : "text-gray-600",
-    border: isDark ? "border-gray-700" : "border-gray-200",
-    primary: "bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/30",
-    pill: isDark 
-        ? "bg-purple-900/40 text-purple-200 border-purple-700" 
-        : "bg-purple-200 text-purple-900 border-purple-300 font-semibold", 
-  };
-  
-  const textTitle = isDark ? "text-white" : "text-gray-900"; 
-
-  const petTypesOptions = [
-    { value: "todos", label: "Todos" },
-    { value: "perro", label: "Perro" },
-    { value: "gato", label: "Gato" },
-    { value: "ave", label: "Ave" },
-    { value: "roedor", label: "Roedor" },
-    { value: "reptil", label: "Reptil" },
-    { value: "otros", label: "Otros" },
-  ];
-
-  const handleMinPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value === "" || Number(value) >= 0) setPriceMinInput(value);
+  const syncUrl = (next: Filters) => {
+    const params = new URLSearchParams();
+    if (next.categorySlug !== "todos") params.set("categoria", next.categorySlug);
+    if (next.search) params.set("q", next.search);
+    setSearchParams(params, { replace: true });
   };
 
-  const handleMaxPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value === "" || Number(value) >= 0) setPriceMaxInput(value);
+  const applyFilters = (next: Filters) => {
+    setFilters(next);
+    setDraft(next);
+    setCurrentPage(1);
+    syncUrl(next);
   };
 
-  const handleAddToCart = (product: Product) => {
-    addItem(product);
-    setAnimateCart(true);
-    setTimeout(() => setAnimateCart(false), 1200);
+  const selectCategory = (slug: string) => {
+    applyFilters({ ...filters, categorySlug: slug });
+    setFiltersOpen(false);
   };
 
-  const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
     setSearchQuery(query);
-    if (searchQueryTimeout.current) clearTimeout(searchQueryTimeout.current);
-
-    searchQueryTimeout.current = setTimeout(async () => {
-      if (query.length >= 2) {
-        setActiveFilters(prev => ({ ...prev, search: query }));
-        setCurrentPage(1);
-      } else if (activeFilters.search !== "") {
-        setActiveFilters(prev => ({ ...prev, search: "" }));
-        setCurrentPage(1);
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    searchTimeout.current = setTimeout(async () => {
+      if (query.length >= 2 || (query === "" && filters.search !== "")) {
+        applyFilters({ ...filters, search: query.length >= 2 ? query : "" });
       }
-
       if (query.length >= 1) {
         try {
-            const data = await productService.getProducts(`search=${query}&page_size=5`);
-            const matches = data.results.map((p) => p.nombre);
-            setSuggestions([...new Set(matches)]);
-        } catch { setSuggestions([]); }
-      } else {
+          const data = await productService.getProducts(`search=${encodeURIComponent(query)}&page_size=5`);
+          setSuggestions([...new Set(data.results.map((p) => p.nombre))]);
+        } catch {
           setSuggestions([]);
+        }
+      } else {
+        setSuggestions([]);
       }
     }, 300);
   };
 
-  const handleSuggestionClick = (name: string) => {
+  const pickSuggestion = (name: string) => {
     setSearchQuery(name);
     setSuggestions([]);
-    setActiveFilters(prev => ({ ...prev, search: name }));
-    setCurrentPage(1);
+    applyFilters({ ...filters, search: name });
   };
 
-  const applySidebarFilters = () => {
-    setActiveFilters(prev => ({
-      ...prev,
-      categorySlug: selectedCategorySlugSidebar,
-      priceMin: priceMinInput,
-      priceMax: priceMaxInput,
-      brand: selectedBrandInput,
-      petType: selectedPetTypeInput,
-      sort: sortOptionInput,
-    }));
-    setCurrentPage(1);
-    if(window.innerWidth < 1024) setSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const clearAllFilters = () => {
-    const defaultFilters = {
-        categorySlug: "todos",
-        search: "",
-        priceMin: "",
-        priceMax: "",
-        brand: "Todas",
-        petType: "todos",
-        sort: "",
-    };
+  const clearSearch = () => {
     setSearchQuery("");
-    setPriceMinInput("");
-    setPriceMaxInput("");
-    setSelectedBrandInput("Todas");
-    setSelectedCategorySlugSidebar("todos");
-    setSelectedPetTypeInput("todos");
-    setSortOptionInput("");
     setSuggestions([]);
-    
-    setActiveFilters(defaultFilters);
-    setCurrentPage(1);
-    if(window.innerWidth < 1024) setSidebarOpen(false);
+    applyFilters({ ...filters, search: "" });
   };
 
-  const handleCategoryButtonClick = (categorySlug: string) => {
-    setSelectedCategorySlugSidebar(categorySlug);
-    setActiveFilters(prev => ({ ...prev, categorySlug: categorySlug }));
-    setCurrentPage(1);
+  const clearAll = () => {
+    setSearchQuery("");
+    setSuggestions([]);
+    applyFilters(EMPTY_FILTERS);
+    setFiltersOpen(false);
   };
 
-  const renderPagination = () => {
-    const delta = 2;
-    const range = [];
-    for (let i = Math.max(2, currentPage - delta); i <= Math.min(totalPages - 1, currentPage + delta); i++) {
-      range.push(i);
-    }
-    if (currentPage - delta > 2) range.unshift("...");
-    if (currentPage + delta < totalPages - 1) range.push("...");
-    range.unshift(1);
-    if (totalPages !== 1) range.push(totalPages);
+  const chips: { key: keyof Filters; label: string; reset: Partial<Filters> }[] = [];
+  if (filters.categorySlug !== "todos")
+    chips.push({
+      key: "categorySlug",
+      label: categories.find((c) => c.slug === filters.categorySlug)?.nombre || filters.categorySlug,
+      reset: { categorySlug: "todos" },
+    });
+  if (filters.petType !== "todos")
+    chips.push({ key: "petType", label: PET_TYPES.find((p) => p.value === filters.petType)?.label || filters.petType, reset: { petType: "todos" } });
+  if (filters.brand !== "Todas") chips.push({ key: "brand", label: filters.brand, reset: { brand: "Todas" } });
+  if (filters.priceMin || filters.priceMax)
+    chips.push({ key: "priceMin", label: `$${filters.priceMin || "0"} – $${filters.priceMax || "…"}`, reset: { priceMin: "", priceMax: "" } });
+  if (filters.search) chips.push({ key: "search", label: `«${filters.search}»`, reset: { search: "" } });
 
-    return range.map((x, i) => (
-      <button
-        key={i}
-        onClick={() => typeof x === "number" && setCurrentPage(x)}
-        disabled={x === "..."}
-        className={`w-10 h-10 rounded-full font-medium transition-all ${
-          x === currentPage
-            ? colors.primary
-            : x === "..."
-            ? "cursor-default opacity-50"
-            : `${isDark ? "hover:bg-gray-700" : "hover:bg-gray-200"} ${colors.text}`
-        }`}
-      >
-        {x}
-      </button>
-    ));
+  const removeChip = (reset: Partial<Filters>) => {
+    if ("search" in reset) setSearchQuery("");
+    applyFilters({ ...filters, ...reset });
   };
 
-  const hasActiveFilters = Object.entries(activeFilters).some(
-    ([key, value]) => {
-        if (key === 'sort') return false;
-        return (value !== "" && value !== "Todas" && value !== "todos");
-    }
+  const pageItems = (): (number | "…")[] => {
+    const items: (number | "…")[] = [1];
+    const from = Math.max(2, currentPage - 1);
+    const to = Math.min(totalPages - 1, currentPage + 1);
+    if (from > 2) items.push("…");
+    for (let i = from; i <= to; i++) items.push(i);
+    if (to < totalPages - 1) items.push("…");
+    if (totalPages > 1) items.push(totalPages);
+    return items;
+  };
+
+  const filterPanel = (
+    <div className="space-y-7">
+      <div>
+        <p className={labelClass}>CATEGORÍA</p>
+        <ul className="space-y-0.5">
+          {[{ id: 0, slug: "todos", nombre: "Todas" }, ...categories].map((cat) => {
+            const active = filters.categorySlug === cat.slug;
+            const plate = cat.slug === "todos" ? null : plateFor(cat.slug);
+            return (
+              <li key={cat.slug}>
+                <button
+                  type="button"
+                  onClick={() => selectCategory(cat.slug)}
+                  aria-pressed={active}
+                  className={`flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm transition-colors duration-200 ${
+                    active ? "bg-brand-wash font-semibold text-brand-ink" : "text-ink hover:bg-sunken"
+                  }`}
+                >
+                  <span
+                    className={`h-3 w-3 shrink-0 rounded-[3px] ${plate ? plate.bgClass : "border border-line-strong"}`}
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1">{cat.nombre}</span>
+                  {plate && <span className="tabular text-xs text-ink-faint">{String(plate.number).padStart(2, "0")}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div>
+        <p className={labelClass}>PRECIO</p>
+        <div className="flex items-center gap-2">
+          <label className="sr-only" htmlFor="price-min">Precio mínimo</label>
+          <input
+            id="price-min"
+            type="number"
+            min="0"
+            inputMode="decimal"
+            placeholder="Mín."
+            value={draft.priceMin}
+            onChange={(e) => (e.target.value === "" || Number(e.target.value) >= 0) && setDraft({ ...draft, priceMin: e.target.value })}
+            className={`${fieldClass} tabular`}
+          />
+          <span className="text-ink-faint" aria-hidden="true">–</span>
+          <label className="sr-only" htmlFor="price-max">Precio máximo</label>
+          <input
+            id="price-max"
+            type="number"
+            min="0"
+            inputMode="decimal"
+            placeholder="Máx."
+            value={draft.priceMax}
+            onChange={(e) => (e.target.value === "" || Number(e.target.value) >= 0) && setDraft({ ...draft, priceMax: e.target.value })}
+            className={`${fieldClass} tabular`}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="filter-brand" className={labelClass}>MARCA</label>
+        <select id="filter-brand" value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} className={fieldClass}>
+          <option value="Todas">Todas</option>
+          {brands.map((b) => (
+            <option key={b} value={b}>{b}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="filter-pet" className={labelClass}>MASCOTA</label>
+        <select id="filter-pet" value={draft.petType} onChange={(e) => setDraft({ ...draft, petType: e.target.value })} className={fieldClass}>
+          {PET_TYPES.map((p) => (
+            <option key={p.value} value={p.value}>{p.label}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-line pt-5">
+        <button
+          type="button"
+          onClick={() => {
+            applyFilters({ ...filters, priceMin: draft.priceMin, priceMax: draft.priceMax, brand: draft.brand, petType: draft.petType });
+            setFiltersOpen(false);
+          }}
+          className="h-10 rounded-sm bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover"
+        >
+          Aplicar filtros
+        </button>
+        <button type="button" onClick={clearAll} className="h-10 rounded-sm text-sm font-semibold text-ink-soft transition-colors hover:bg-sunken hover:text-ink">
+          Quitar todos
+        </button>
+      </div>
+    </div>
   );
 
   return (
-    <section className={`min-h-screen py-6 md:py-8 w-full ${colors.bg} transition-colors duration-300 pb-20 lg:pb-8`}>
+    <section className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
       <Helmet>
-        <title>Catálogo de Productos | VetShop</title>
+        <title>Catálogo | VetShop</title>
       </Helmet>
 
-      <div className="container mx-auto px-4 flex flex-col lg:flex-row gap-6 relative">
-        
-        <div className="lg:hidden flex items-center justify-between mb-4">
-             <div className="flex-1">
-                 <h1 className={`text-2xl font-bold ${colors.text}`}>Tienda</h1>
-             </div>
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-xl font-semibold shadow-sm transition-all active:scale-95 ${colors.cardBg} ${colors.text} border ${colors.border}`}
-            >
-              <SlidersHorizontal size={22} className="text-purple-600" />
-              <span className="text-base">Filtros</span>
-            </button>
+      <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight text-ink">Catálogo</h1>
+          <p className="tabular mt-1 text-sm text-ink-soft" aria-live="polite">
+            {isLoading ? "Cargando productos…" : `${productsCount} ${productsCount === 1 ? "producto" : "productos"}`}
+          </p>
         </div>
 
-        <AnimatePresence>
-            {sidebarOpen && (
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 0.5 }}
-                    exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-black z-40 lg:hidden"
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
-        </AnimatePresence>
+        <div className="relative w-full md:max-w-md">
+          <label htmlFor="catalog-search" className="sr-only">Buscar productos</label>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+          <input
+            id="catalog-search"
+            type="search"
+            autoComplete="off"
+            placeholder="Buscar por nombre…"
+            value={searchQuery}
+            onChange={onSearchChange}
+            onBlur={() => setTimeout(() => setSuggestions([]), 150)}
+            className="h-11 w-full rounded-sm border border-line-strong bg-sheet pl-10 pr-10 text-base text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Borrar búsqueda"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-ink-faint hover:bg-sunken hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          {suggestions.length > 0 && (
+            <ul className="absolute z-30 mt-1 w-full overflow-hidden rounded-sm border border-line bg-sheet shadow-float" role="listbox">
+              {suggestions.map((s) => (
+                <li key={s}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pickSuggestion(s)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink hover:bg-sunken"
+                  >
+                    <Search className="h-4 w-4 text-ink-faint" aria-hidden="true" /> {s}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
 
-        <motion.aside
-            className={`
-                fixed lg:sticky top-0 lg:top-24 left-0 h-full lg:h-[calc(100vh-8rem)]
-                z-50 lg:z-30 overflow-hidden flex-shrink-0
-                ${colors.cardBg} ${colors.text} lg:border ${colors.border} lg:rounded-xl
-                shadow-2xl lg:shadow-none
-            `}
-            initial={false}
-            animate={{ 
-                width: sidebarOpen ? (window.innerWidth >= 1024 ? "18rem" : "85%") : "0rem",
-                x: (window.innerWidth < 1024 && !sidebarOpen) ? "-100%" : "0%"
-            }}
-            transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-        >
-            <div className="w-full h-full overflow-y-auto p-5 sm:p-6 scrollbar-thin">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-xl font-bold flex items-center gap-2"><Filter size={22} className="text-purple-600"/> Filtros</h2>
-                    <button onClick={() => setSidebarOpen(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors">
-                        <X size={26} />
-                    </button>
-                </div>
+      <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
+        <aside className="hidden lg:block" aria-label="Filtros">
+          <div className="sticky top-24">{filterPanel}</div>
+        </aside>
 
-                <div className="space-y-6">
-                    
-                    <div>
-                        <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Categoría</label>
-                        <AdminFormSelect
-                            name="category"
-                            options={categories.map(c => ({ value: c.slug, label: c.nombre }))}
-                            value={selectedCategorySlugSidebar}
-                            onChange={(e) => setSelectedCategorySlugSidebar(e.target.value)}
-                            className="focus:ring-purple-600 w-full text-base py-3"
-                        />
-                    </div>
+        <div className="min-w-0">
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(true)}
+              className="inline-flex h-9 items-center gap-2 rounded-sm border border-line-strong px-3 text-sm font-semibold text-ink hover:bg-sunken lg:hidden"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filtros
+              {chips.length > 0 && <span className="tabular rounded-full bg-brand px-1.5 text-xs text-on-brand">{chips.length}</span>}
+            </button>
 
-                    <div className="space-y-2">
-                        <p className={`font-semibold text-xs uppercase tracking-wide mb-1 ${textTitle}`}>Precio</p>
-                        <div className="flex items-center gap-3">
-                            <div className="relative flex-1">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-base">$</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    placeholder="Min"
-                                    value={priceMinInput}
-                                    onChange={handleMinPriceChange}
-                                    className={`w-full pl-8 pr-3 py-3 rounded-lg border text-base focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors 
-                                    ${isDark ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'}`}
-                                />
-                            </div>
-                            <span className="text-gray-400 font-bold">-</span>
-                            <div className="relative flex-1">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-base">$</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    placeholder="Max"
-                                    value={priceMaxInput}
-                                    onChange={handleMaxPriceChange}
-                                    className={`w-full pl-8 pr-3 py-3 rounded-lg border text-base focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors
-                                    ${isDark ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'}`}
-                                />
-                            </div>
-                        </div>
-                    </div>
+            {chips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => removeChip(chip.reset)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-brand-wash px-3 text-sm font-medium text-brand-ink transition-colors hover:bg-sunken"
+                aria-label={`Quitar filtro ${chip.label}`}
+              >
+                {chip.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ))}
 
-                    <div>
-                        <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Marca</label>
-                        <AdminFormSelect
-                            name="brand"
-                            options={availableBrands.map(b => ({ value: b, label: b }))}
-                            value={selectedBrandInput}
-                            onChange={(e) => setSelectedBrandInput(e.target.value)}
-                            className="focus:ring-purple-600 w-full text-base py-3"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Tipo de Mascota</label>
-                        <AdminFormSelect
-                            name="petTypeFull"
-                            options={petTypesOptions}
-                            value={selectedPetTypeInput}
-                            onChange={(e) => setSelectedPetTypeInput(e.target.value)}
-                            className="focus:ring-purple-600 w-full text-base py-3"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-base font-semibold mb-2 text-gray-700 dark:text-gray-300">Ordenar por</label>
-                        <AdminFormSelect
-                            options={[
-                                { value: "", label: "Relevancia" },
-                                { value: "price-asc", label: "Precio: Bajo a Alto" },
-                                { value: "price-desc", label: "Precio: Alto a Bajo" },
-                                { value: "name-asc", label: "Nombre (A-Z)" },
-                            ]}
-                            value={sortOptionInput}
-                            onChange={(e) => setSortOptionInput(e.target.value)}
-                            className="focus:ring-purple-600 w-full text-base py-3"
-                        />
-                    </div>
-                </div>
-
-                <div className="pt-6 pb-2 mt-6 border-t border-gray-200 dark:border-gray-700 space-y-3">
-                    <button onClick={applySidebarFilters} className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg transition-transform active:scale-95 ${colors.primary}`}>
-                        Aplicar Filtros
-                    </button>
-                    <button onClick={clearAllFilters} className={`w-full py-3 text-sm font-medium opacity-70 hover:opacity-100 hover:text-red-500 transition-colors`}>
-                        Limpiar todos los filtros
-                    </button>
-                </div>
-            </div>
-        </motion.aside>
-
-        <div className="flex-1 min-w-0" ref={searchContainerRef}>
-          
-          <div className="mb-8 space-y-6">
-            <div className="relative flex items-center justify-center lg:h-14">
-                {!sidebarOpen && (
-                    <motion.button 
-                        initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
-                        onClick={() => setSidebarOpen(true)}
-                        className={`absolute left-0 hidden lg:flex p-3 rounded-xl border shadow-sm items-center gap-2 hover:bg-purple-50 dark:hover:bg-gray-700 transition-colors ${colors.cardBg} ${colors.border}`}
-                        title="Mostrar filtros"
-                    >
-                        <ArrowRightFromLine size={20} className="text-purple-600 dark:text-purple-400" />
-                        <span className="text-sm font-semibold">Filtros</span>
-                    </motion.button>
-                )}
-
-                <div className="relative w-full max-w-2xl mx-auto">
-                    <div className="relative group">
-                        
-                        <input
-                            type="text"
-                            placeholder="Buscar productos..."
-                            value={searchQuery}
-                            onChange={handleSearchInputChange}
-                            className={`w-full pl-12 pr-12 py-4 sm:py-3.5 rounded-2xl border transition-all shadow-sm outline-none text-lg ${
-                                isDark 
-                                ? "bg-gray-800 border-gray-700 focus:border-purple-500 text-white placeholder-gray-500" 
-                                : "bg-white border-gray-300 focus:border-purple-500 text-gray-900 placeholder-gray-400 focus:ring-4 focus:ring-purple-100"
-                            }`}
-                        />
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-500 transition-colors" size={24} />
-                        {searchQuery && (
-                            <button 
-                                onClick={() => { setSearchQuery(""); setSuggestions([]); setActiveFilters(prev => ({...prev, search: ""})) }}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 p-2"
-                            >
-                                <X size={22} />
-                            </button>
-                        )}
-                    </div>
-                    <AnimatePresence>
-                        {suggestions.length > 0 && (
-                            <motion.ul
-                                initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                                className={`absolute top-full mt-2 w-full rounded-xl shadow-xl z-30 overflow-hidden border ${colors.cardBg} ${colors.border}`}
-                            >
-                                {suggestions.map((s, i) => (
-                                    <li 
-                                        key={i} onClick={() => handleSuggestionClick(s)} 
-                                        className={`px-5 py-4 sm:py-3 cursor-pointer transition-colors flex items-center gap-3 hover:bg-purple-50 dark:hover:bg-purple-900/20 ${colors.text} border-b last:border-0 border-gray-100 dark:border-gray-800`}
-                                    >
-                                        <Search size={18} className="opacity-50" /> <span className="text-lg sm:text-base">{s}</span>
-                                    </li>
-                                ))}
-                            </motion.ul>
-                        )}
-                    </AnimatePresence>
-                </div>
-            </div>
-
-            <AnimatePresence>
-                {hasActiveFilters && (
-                    <motion.div 
-                        initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                        className="flex flex-wrap justify-center gap-2 items-center text-sm"
-                    >
-                        <span className={`text-xs font-bold uppercase tracking-wide mr-1 ${colors.textMuted}`}>Activos:</span>
-                        {activeFilters.categorySlug !== "todos" && (
-                            <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 ${colors.pill}`}>
-                                {categories.find(c => c.slug === activeFilters.categorySlug)?.nombre || activeFilters.categorySlug}
-                            </span>
-                        )}
-                        {activeFilters.petType !== "todos" && (
-                            <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${colors.pill}`}>
-                                {petTypesOptions.find(p => p.value === activeFilters.petType)?.label || activeFilters.petType}
-                            </span>
-                        )}
-                        {activeFilters.brand !== "Todas" && (
-                            <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${colors.pill}`}>
-                                {activeFilters.brand}
-                            </span>
-                        )}
-                        {(activeFilters.priceMin || activeFilters.priceMax) && (
-                            <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${colors.pill}`}>
-                                ${activeFilters.priceMin || "0"} - ${activeFilters.priceMax || "..."}
-                            </span>
-                        )}
-                        {activeFilters.search && (
-                             <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${colors.pill}`}>
-                                "{activeFilters.search}"
-                            </span>
-                        )}
-                        <button onClick={clearAllFilters} className="text-red-500 hover:text-red-600 font-semibold text-xs ml-2 underline decoration-red-300 py-2 px-2">
-                            Borrar todos
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            <div className="flex items-center gap-3 overflow-x-auto pb-4 pt-1 purple-scrollbar px-1 -mx-4 sm:mx-0 pl-4 sm:pl-0">
-
-                {categories.map((cat) => (
-                    <button
-                        key={cat.id}
-                        onClick={() => handleCategoryButtonClick(cat.slug)}
-                        className={`whitespace-nowrap px-7 py-3.5 sm:px-5 sm:py-2 rounded-full text-base font-semibold transition-all duration-200 border shadow-sm ${
-                            activeFilters.categorySlug === cat.slug
-                                ? "bg-purple-600 border-purple-600 text-white shadow-purple-200 dark:shadow-none transform scale-105"
-                                : `${colors.cardBg} ${colors.border} ${colors.text} hover:border-purple-400 hover:text-purple-600`
-                        }`}
-                    >
-                        {cat.nombre}
-                    </button>
+            <div className="ml-auto flex items-center gap-2">
+              <label htmlFor="sort" className="text-sm text-ink-soft">Ordenar</label>
+              <select
+                id="sort"
+                value={filters.sort}
+                onChange={(e) => applyFilters({ ...filters, sort: e.target.value })}
+                className="h-9 rounded-sm border border-line-strong bg-sheet px-2 text-sm text-ink focus:border-brand focus:outline-none"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
+              </select>
             </div>
           </div>
 
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {[...Array(4)].map((_, i) => <ProductCardSkeleton key={i} />)}
+          {isLoading ? (
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              <ProductCardSkeleton count={6} />
+            </div>
+          ) : products.length > 0 ? (
+            <div className={`grid grid-cols-2 gap-4 transition-opacity duration-200 md:grid-cols-3 ${isPlaceholderData ? "opacity-60" : ""}`}>
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} onAdd={(p) => addItem(p)} />
+              ))}
             </div>
           ) : (
-            <>
-                {productos.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                        <AnimatePresence mode="popLayout">
-                            {productos.map((product) => (
-                                <motion.div
-                                    key={product.id}
-                                    layout
-                                    initial={{ opacity: 0, scale: 0.95 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.95 }}
-                                    transition={{ duration: 0.2 }}
-                                    className={isPlaceholderData ? 'opacity-50 transition-opacity' : 'opacity-100 transition-opacity'}
-                                >
-                                    <ProductCard product={product} onAdd={handleAddToCart} />
-                                </motion.div>
-                            ))}
-                        </AnimatePresence>
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center py-24 text-center">
-                        <div className="text-6xl mb-4 grayscale opacity-50">😿</div>
-                        <h3 className={`text-xl font-bold mb-2 ${colors.text}`}>Sin resultados</h3>
-                        <p className={colors.textMuted}>No encontramos productos con los filtros seleccionados.</p>
-                        <button onClick={clearAllFilters} className="mt-6 px-6 py-3 bg-purple-100 text-purple-700 rounded-full font-bold hover:bg-purple-200 transition-colors">
-                            Limpiar todos los filtros
-                        </button>
-                    </div>
-                )}
-            </>
+            <div className="rounded-md border border-dashed border-line-strong px-6 py-16 text-center">
+              <h2 className="font-display text-xl font-bold text-ink">No hay productos con estos filtros</h2>
+              <p className="mt-2 text-ink-soft">Prueba con otra categoría o quita algún filtro.</p>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="mt-6 h-10 rounded-sm bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-hover"
+              >
+                Ver todo el catálogo
+              </button>
+            </div>
           )}
 
           {totalPages > 1 && (
-            <div className="flex justify-center items-center mt-12 gap-3 mb-10">
-                <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1 || isPlaceholderData}
-                    className={`p-3 rounded-full border shadow-sm ${currentPage === 1 ? `opacity-30 cursor-not-allowed ${colors.border}` : `hover:bg-purple-50 dark:hover:bg-gray-700 ${colors.border}`} ${colors.text}`}
-                >
-                    <ChevronLeft size={24} />
-                </button>
-                
-                <div className="flex gap-2">
-                    {renderPagination()}
-                </div>
-
-                <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages || isPlaceholderData}
-                    className={`p-3 rounded-full border shadow-sm ${currentPage === totalPages ? `opacity-30 cursor-not-allowed ${colors.border}` : `hover:bg-purple-50 dark:hover:bg-gray-700 ${colors.border}`} ${colors.text}`}
-                >
-                    <ChevronRight size={24} />
-                </button>
-            </div>
+            <nav className="mt-10 flex items-center justify-center gap-1" aria-label="Paginación">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1 || isPlaceholderData}
+                aria-label="Página anterior"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-sunken disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              {pageItems().map((item, i) =>
+                item === "…" ? (
+                  <span key={`gap-${i}`} className="w-8 text-center text-ink-faint">…</span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setCurrentPage(item)}
+                    aria-current={item === currentPage ? "page" : undefined}
+                    className={`tabular h-10 min-w-10 rounded-sm px-2 text-sm font-semibold transition-colors ${
+                      item === currentPage ? "bg-brand text-on-brand" : "text-ink hover:bg-sunken"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages || isPlaceholderData}
+                aria-label="Página siguiente"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-sunken disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </nav>
           )}
-          
-          <div className={`text-center mt-6 text-sm ${colors.textMuted} pb-20 lg:pb-0`}>
-             Mostrando {productos.length} de {productsCount} productos
-          </div>
-
         </div>
-
-        <motion.div 
-            animate={animateCart ? { scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] } : {}} 
-            className="fixed bottom-6 right-6 lg:top-24 lg:right-8 z-50 flex flex-col gap-2"
-        >
-          <button 
-            onClick={() => navigate("/cart")} 
-            className={`relative p-4 lg:p-4 rounded-full shadow-2xl transition-transform hover:-translate-y-1 ${colors.primary} shadow-purple-900/40`}
-            aria-label="Ver carrito"
-          >
-            <ShoppingCart className="w-7 h-7 lg:w-6 lg:h-6" />
-            {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center border-2 border-white dark:border-gray-800 animate-bounce">
-                {cartCount}
-              </span>
-            )}
-          </button>
-        </motion.div>
-        
       </div>
+
+      <AnimatePresence>
+        {filtersOpen && (
+          <div className="fixed inset-0 z-[60] lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-[rgb(20_16_25/0.55)]"
+              onClick={() => setFiltersOpen(false)}
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtros"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute inset-y-0 left-0 w-[min(22rem,88vw)] overflow-y-auto border-r border-line bg-paper p-5"
+            >
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold text-ink">Filtros</h2>
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  aria-label="Cerrar filtros"
+                  className="rounded-sm p-2 text-ink-soft hover:bg-sunken hover:text-ink"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {filterPanel}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

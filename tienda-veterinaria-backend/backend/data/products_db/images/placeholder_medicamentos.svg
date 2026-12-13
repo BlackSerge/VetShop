@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Medicamentos">
-  <rect width="600" height="600" fill="#0ea5e9"/>
-  <circle cx="300" cy="260" r="110" fill="#ffffff" fill-opacity="0.25"/>
-  <path d="M300 200c-18 0-30 14-30 32s12 32 30 32 30-14 30-32-12-32-30-32zm-80 40c-14 0-24 12-24 28s10 28 24 28 24-12 24-28-10-28-24-28zm160 0c-14 0-24 12-24 28s10 28 24 28 24-12 24-28-10-28-24-28zM300 290c-40 0-76 30-76 62 0 22 20 30 44 24 22-6 40-6 64 0 24 6 44-2 44-24 0-32-36-62-76-62z" fill="#ffffff"/>
-  <text x="300" y="470" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#ffffff">Medicamentos</text>
-  <text x="300" y="515" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#ffffff" fill-opacity="0.85">Imagen de ejemplo</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Medicamentos (imagen de ejemplo)">
+  <rect width="600" height="600" fill="#9a6212"/>
+  <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 02</text>
+  <g transform="translate(300 290)">
+    <rect x="-150" y="-96" width="200" height="176" rx="18" fill="#f5f2fa"/>
+    <g fill="#ffffff" stroke="#9a6212" stroke-opacity="0.35" stroke-width="4">
+      <circle cx="-104" cy="-46" r="24"/><circle cx="-50" cy="-46" r="24"/><circle cx="4" cy="-46" r="24"/>
+      <circle cx="-104" cy="22" r="24"/><circle cx="-50" cy="22" r="24"/>
+    </g>
+    <circle cx="4" cy="22" r="24" fill="none" stroke="#9a6212" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="8 8"/>
+    <g transform="translate(108 -6) rotate(-35)">
+      <rect x="-30" y="-78" width="60" height="156" rx="30" fill="#ffffff"/>
+      <path d="M-30 0 V-48 A30 30 0 0 1 30 -48 V0 Z" fill="#f2c27a"/>
+    </g>
+  </g>
+  <text x="56" y="508" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="800" fill="#ffffff">Medicamentos</text>
+  <text x="56" y="546" font-family="Archivo, Arial, sans-serif" font-size="20" fill="#ffffff" fill-opacity="0.75">Imagen de ejemplo</text>
 </svg>
