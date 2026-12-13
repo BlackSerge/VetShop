@@ -113,7 +113,9 @@ class StripeWebhookView(APIView):
             event = PaymentService.verify_webhook_signature(
                 request.body, request.META.get("HTTP_STRIPE_SIGNATURE")
             )
-        except StripeWebhookError:
+        except StripeWebhookError as exc:
+            # Solo el motivo y el tipo de error: ni el cuerpo ni la cabecera de firma.
+            logger.warning("Webhook rechazado: %s (%s: %s)", exc, type(exc.__cause__).__name__, exc.__cause__)
             return HttpResponse(status=400)
 
         if event["type"] != "payment_intent.succeeded":

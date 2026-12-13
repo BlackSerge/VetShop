@@ -42,9 +42,9 @@ class PaymentService:
             )
             return event
         except ValueError as e:
-            raise StripeWebhookError("Payload inválido")
+            raise StripeWebhookError("Payload inválido") from e
         except stripe.error.SignatureVerificationError as e:
-            raise StripeWebhookError("Firma de seguridad inválida")
+            raise StripeWebhookError("Firma de seguridad inválida") from e
 
 
 class OrderService:
