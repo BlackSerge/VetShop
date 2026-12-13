@@ -11,11 +11,13 @@ import { useNavigate } from "react-router-dom";
 import SkeletonLoader from "../../products/components/ProductCardSkeleton";
 import { toast } from "react-toastify";
 import { WhatsAppHelp } from '@/shared';
+import { useAuthStore } from '@/features/auth';
 
 export default function CheckoutForm() {
   const stripe = useStripe();
   const elements = useElements();
   const navigate = useNavigate(); 
+  const accountEmail = useAuthStore((state) => state.user?.email);
   const [message, setMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [readyStates, setReadyStates] = useState({
@@ -93,7 +95,7 @@ export default function CheckoutForm() {
                 <LinkAuthenticationElement
                     id="link-authentication-element"
                     onReady={() => handleElementReady('auth')}
-                    options={{}}
+                    options={accountEmail ? { defaultValues: { email: accountEmail } } : {}}
                 />
             </div>
 

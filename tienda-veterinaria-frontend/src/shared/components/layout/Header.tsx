@@ -43,7 +43,7 @@ export default function Header() {
   const closeMenu = () => setIsMobileMenuOpen(false);
 
   const cartLink = (
-    <Link to="/cart" className={iconButtonClass} aria-label={`Carrito, ${cartCount} productos`} onClick={closeMenu}>
+    <Link to="/cart" className={iconButtonClass} aria-label={`Carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`} onClick={closeMenu}>
       <ShoppingCart className={`h-5 w-5 ${isAnimating ? "scale-110 text-brand-ink" : ""} transition-transform duration-300`} />
       {cartCount > 0 && (
         <span className="tabular absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-on-brand">

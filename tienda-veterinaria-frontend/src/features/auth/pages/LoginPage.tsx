@@ -52,8 +52,9 @@ export default function LoginPage() {
       } else if (isAxiosError(err) && err.request) {
         msg = ' No se pudo conectar con el servidor.';
       }
-      sessionStorage.setItem('pendingToastMessage', msg);
-      window.location.reload();
+      // Sin recargar la página: se conserva el usuario escrito y solo se vacía la contraseña.
+      toast.error(msg.trim());
+      setPassword('');
     } finally {
       setLoading(false);
     }
