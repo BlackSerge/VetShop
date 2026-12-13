@@ -1,15 +1,16 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, LayoutGrid, Search } from "lucide-react";
+import { ArrowRight, LayoutGrid, Pause, Play, Search } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { useCartStore } from "../features/cart";
-import { useFeaturedProducts, useCategories, ProductCard, ProductCardSkeleton, type Product } from "../features/products";
+import { useFeaturedProducts, useCategories, FeaturedCarousel, ProductCardSkeleton } from "../features/products";
 import { plateFor } from "../features/products/plates";
 
 export default function Home() {
   const navigate = useNavigate();
   const addItem = useCartStore((state) => state.addItem);
   const [query, setQuery] = useState("");
+  const [carouselPaused, setCarouselPaused] = useState(false);
 
   const { featuredProducts, loading, error, fetchFeatured } = useFeaturedProducts();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
@@ -114,12 +115,25 @@ export default function Home() {
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 flex items-end justify-between gap-4">
             <h2 className="font-display text-3xl font-extrabold text-ink">Destacados</h2>
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-brand-ink hover:underline"
-            >
-              Ver todo el catálogo <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            <div className="flex items-center gap-3">
+              {featuredProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCarouselPaused((p) => !p)}
+                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-line-strong text-ink-soft transition-colors duration-200 hover:bg-sunken hover:text-ink motion-safe:inline-flex"
+                  aria-label={carouselPaused ? "Reanudar el carrusel" : "Pausar el carrusel"}
+                  title={carouselPaused ? "Reanudar" : "Pausar"}
+                >
+                  {carouselPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              )}
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-brand-ink hover:underline"
+              >
+                Ver todo el catálogo <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
 
           {loading ? (
@@ -138,11 +152,7 @@ export default function Home() {
               </button>
             </div>
           ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {featuredProducts.slice(0, 4).map((product: Product) => (
-                <ProductCard key={product.id} product={product} onAdd={(p) => addItem(p)} />
-              ))}
-            </div>
+            <FeaturedCarousel products={featuredProducts} onAdd={(p) => addItem(p)} paused={carouselPaused} />
           ) : (
             <p className="text-ink-soft">Todavía no hay productos destacados.</p>
           )}

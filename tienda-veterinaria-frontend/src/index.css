@@ -229,6 +229,23 @@
   }
 }
 
+/* Carrusel de destacados: avanza solo y se detiene con el ratón, el foco o el botón de pausa. Sin animación si el
+   sistema pide reducir el movimiento. */
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marquee-track {
+    animation: marquee var(--marquee-duration, 40s) linear infinite;
+  }
+  .marquee-track:hover,
+  .marquee-track:focus-within,
+  .marquee-track.marquee-paused {
+    animation-play-state: paused;
+  }
+}
+
 /* Cambio de tema: un único fundido de toda la página (View Transitions). Mientras dura, las transiciones propias de
    cada elemento se desactivan para que nada cambie a destiempo. */
 html.theme-switching *,
