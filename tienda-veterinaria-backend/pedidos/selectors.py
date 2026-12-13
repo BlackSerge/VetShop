@@ -1,13 +1,16 @@
 
 from __future__ import annotations
 from typing import Optional, List
-from django.db.models import QuerySet, Sum, Count, DecimalField, Avg
+from django.db.models import QuerySet, Sum, Count, DecimalField, Avg, ExpressionWrapper, F
 from django.db.models.functions import TruncDay, TruncWeek, TruncMonth
 from django.utils import timezone
 from datetime import timedelta
 
 from .models import Order, OrderItem
 from .exceptions import OrderNotFoundError
+
+# Importe de una línea de pedido: precio unitario × cantidad.
+LINE_TOTAL = ExpressionWrapper(F("price") * F("quantity"), output_field=DecimalField(max_digits=12, decimal_places=2))
 
 
 
@@ -122,7 +125,7 @@ def get_top_products_sold(limit: int = 5) -> QuerySet:
     return (
         OrderItem.objects.filter(order__status="PAID")
         .values("product__nombre", "product__id")
-        .annotate(total_quantity=Sum("quantity"), total_revenue=Sum("price"))
+        .annotate(total_quantity=Sum("quantity"), total_revenue=Sum(LINE_TOTAL))
         .order_by("-total_quantity")[:limit]
     )
 
@@ -174,7 +177,7 @@ def get_period_metrics(days: int) -> dict:
     
     return {
         "sales": float(paid_qs.aggregate(total=Sum("total"))["total"] or 0.0),
-        "orders": qs.count(),
+        "orders": paid_qs.count(),
         "customers": qs.values("user").distinct().count(),
         "items": int(items_count),
     }
@@ -193,16 +196,16 @@ def get_previous_period_metrics(days: int) -> dict:
     
     return {
         "sales": float(paid_qs.aggregate(total=Sum("total"))["total"] or 0.0),
-        "orders": qs.count(),
+        "orders": paid_qs.count(),
         "customers": qs.values("user").distinct().count(),
         "items": int(items_count),
     }
 
 
-def calculate_growth_percentage(current: float, previous: float) -> float:
-   
+def calculate_growth_percentage(current: float, previous: float) -> Optional[float]:
+    # Sin datos en el periodo anterior no hay crecimiento que medir: None, no un 100 % que parece real.
     if previous == 0:
-        return 100.0 if current > 0 else 0.0
+        return None
     return round(((current - previous) / previous) * 100, 1)
 
 
@@ -293,7 +296,7 @@ def get_top_products_sold_period(days: int = 30, limit: int = 5) -> QuerySet:
     return (
         OrderItem.objects.filter(order__status="PAID", order__created_at__gte=date_threshold)
         .values("product__nombre", "product__id")
-        .annotate(total_quantity=Sum("quantity"), total_revenue=Sum("price"))
+        .annotate(total_quantity=Sum("quantity"), total_revenue=Sum(LINE_TOTAL))
         .order_by("-total_quantity")[:limit]
     )
 
@@ -304,7 +307,7 @@ def get_sales_by_category_period(days: int = 30) -> List[dict]:
     return list(
         OrderItem.objects.filter(order__status="PAID", order__created_at__gte=date_threshold)
         .values("product__categoria__nombre")
-        .annotate(total_sales=Sum("price"), count=Count("id"))
+        .annotate(total_sales=Sum(LINE_TOTAL), count=Count("id"))
         .order_by("-total_sales")
     )
 
