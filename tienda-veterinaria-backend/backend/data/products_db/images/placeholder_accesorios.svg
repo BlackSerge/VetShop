@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Accesorios (imagen de ejemplo)">
-  <rect width="600" height="600" fill="#35607e"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#2f6fe8"/><stop offset="1" stop-color="#1e4fc2"/></linearGradient>
+    <radialGradient id="h" cx="1" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <rect width="600" height="600" fill="url(#h)"/>
   <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 04</text>
   <g transform="translate(300 286)">
     <ellipse cx="0" cy="-20" rx="150" ry="96" fill="none" stroke="#f5f2fa" stroke-width="34"/>
-    <ellipse cx="0" cy="-20" rx="150" ry="96" fill="none" stroke="#35607e" stroke-opacity="0.35" stroke-width="4" stroke-dasharray="2 14"/>
+    <ellipse cx="0" cy="-20" rx="150" ry="96" fill="none" stroke="#1e4fc2" stroke-opacity="0.35" stroke-width="4" stroke-dasharray="2 14"/>
     <rect x="96" y="-60" width="58" height="44" rx="8" fill="#d6dde4"/>
     <circle cx="0" cy="84" r="16" fill="none" stroke="#d6dde4" stroke-width="8"/>
     <circle cx="0" cy="138" r="44" fill="#ffffff"/>
-    <circle cx="0" cy="138" r="30" fill="none" stroke="#35607e" stroke-opacity="0.3" stroke-width="4"/>
+    <circle cx="0" cy="138" r="30" fill="none" stroke="#1e4fc2" stroke-opacity="0.3" stroke-width="4"/>
   </g>
   <text x="56" y="508" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="800" fill="#ffffff">Accesorios</text>
   <text x="56" y="546" font-family="Archivo, Arial, sans-serif" font-size="20" fill="#ffffff" fill-opacity="0.75">Imagen de ejemplo</text>

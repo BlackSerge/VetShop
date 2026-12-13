@@ -92,18 +92,18 @@
       "paper": {
         "role": "neutral",
         "displayName": "Papel lila",
-        "canonical": "#f5f2fa",
+        "canonical": "#f7f3ff",
         "tonalRamp": [
           "#0b0b0c",
-          "#252327",
-          "#413f44",
-          "#5f5c63",
-          "#817f86",
-          "#a6a3aa",
-          "#cbc9ce",
+          "#252428",
+          "#434147",
+          "#625f68",
+          "#84808a",
+          "#a6a4aa",
+          "#cac8cc",
           "#efeef0"
         ],
-        "oklch": "oklch(96.6% 0.011 303)",
+        "oklch": "oklch(97.1% 0.016 301)",
         "dark": "#141019"
       },
       "sheet": {
@@ -126,18 +126,18 @@
       "sunken": {
         "role": "neutral",
         "displayName": "Hundido",
-        "canonical": "#ece7f4",
+        "canonical": "#efe9fa",
         "tonalRamp": [
-          "#0c0b0d",
-          "#252329",
-          "#413e47",
-          "#605b66",
-          "#827e89",
-          "#a6a2ad",
-          "#ccc9d1",
-          "#efeef1"
+          "#0b0b0c",
+          "#262429",
+          "#434049",
+          "#635f6b",
+          "#84808d",
+          "#a6a3ad",
+          "#cac8ce",
+          "#efeef0"
         ],
-        "oklch": "oklch(93.6% 0.018 303)",
+        "oklch": "oklch(94.4% 0.024 302)",
         "dark": "#100c15"
       },
       "ink": {
@@ -327,155 +327,385 @@
         "oklch": "oklch(50.0% 0.182 30)",
         "dark": "#3a1d1b"
       },
+      "highlight": {
+        "role": "tertiary",
+        "displayName": "Rotulador",
+        "canonical": "#ffd23f",
+        "tonalRamp": [
+          "#0f0b02",
+          "#2f2401",
+          "#514007",
+          "#755f14",
+          "#9c7f1e",
+          "#bca357",
+          "#d7c89e",
+          "#f4eedd"
+        ],
+        "oklch": "oklch(87.9% 0.162 91)",
+        "dark": "rgb(232 185 35 / 0.4)",
+        "purpose": "Banda del subrayado .marker bajo la palabra clave del titular."
+      },
+      "badge": {
+        "role": "tertiary",
+        "displayName": "Amarillo Destacado",
+        "canonical": "#ffd23f",
+        "tonalRamp": [
+          "#0f0b02",
+          "#2f2401",
+          "#514007",
+          "#755f14",
+          "#9c7f1e",
+          "#bca357",
+          "#d7c89e",
+          "#f4eedd"
+        ],
+        "oklch": "oklch(87.9% 0.162 91)",
+        "dark": "#ffd23f",
+        "purpose": "Fondo de la etiqueta «Destacado»."
+      },
+      "on-badge": {
+        "role": "tertiary",
+        "displayName": "Tinta sobre Destacado",
+        "canonical": "#3a2a00",
+        "tonalRamp": [
+          "#0d0b07",
+          "#2a2419",
+          "#4b412b",
+          "#6f5f3e",
+          "#90815e",
+          "#afa48b",
+          "#cfc8b9",
+          "#f1eee8"
+        ],
+        "oklch": "oklch(29.6% 0.061 86)",
+        "dark": "#3a2a00",
+        "purpose": "Texto de la etiqueta «Destacado» (contraste ≈9.7:1)."
+      },
       "plate-1": {
         "role": "secondary",
-        "displayName": "Lámina 01 · Musgo",
-        "canonical": "#4f6b42",
+        "displayName": "Naranja (inicio)",
+        "canonical": "#f2662a",
         "tonalRamp": [
-          "#070d05",
-          "#1a2913",
-          "#314726",
-          "#4b673f",
-          "#6d8a60",
-          "#93ae88",
-          "#bed2b5",
-          "#e8f2e4"
+          "#150703",
+          "#3f1707",
+          "#722601",
+          "#a23c09",
+          "#cf5927",
+          "#e28b6b",
+          "#f1bba7",
+          "#fee9e2"
         ],
-        "oklch": "oklch(49.4% 0.071 136)",
+        "oklch": "oklch(67.8% 0.186 41)",
         "category": "Alimentos",
-        "dark": "#4f6b42"
+        "icon": "Bone",
+        "fill": "plate-fill-1",
+        "contrastWhite": 3.13,
+        "dark": "#f2662a"
+      },
+      "plate-1-end": {
+        "role": "secondary",
+        "displayName": "Naranja (fin)",
+        "canonical": "#c2410c",
+        "tonalRamp": [
+          "#140704",
+          "#3e180c",
+          "#6f280f",
+          "#a5380d",
+          "#cc5c37",
+          "#df8d73",
+          "#efbcab",
+          "#feeae3"
+        ],
+        "oklch": "oklch(55.3% 0.174 38)",
+        "category": "Alimentos",
+        "contrastWhite": 5.18,
+        "dark": "#c2410c"
       },
       "plate-2": {
         "role": "secondary",
-        "displayName": "Lámina 02 · Ocre",
-        "canonical": "#9a6212",
+        "displayName": "Verde azulado (inicio)",
+        "canonical": "#0f9488",
         "tonalRamp": [
-          "#140800",
-          "#391c00",
-          "#603400",
-          "#855000",
-          "#ab722b",
-          "#cd995e",
-          "#e9c399",
-          "#feebd8"
+          "#040d0c",
+          "#0b2b27",
+          "#074d46",
+          "#157067",
+          "#339489",
+          "#76b3aa",
+          "#afd2cc",
+          "#e4f2f0"
         ],
-        "oklch": "oklch(54.5% 0.113 69)",
+        "oklch": "oklch(60.0% 0.103 185)",
         "category": "Medicamentos",
-        "dark": "#9a6212"
+        "icon": "Pill",
+        "fill": "plate-fill-2",
+        "contrastWhite": 3.74,
+        "dark": "#0f9488"
+      },
+      "plate-2-end": {
+        "role": "secondary",
+        "displayName": "Verde azulado (fin)",
+        "canonical": "#0b6e68",
+        "tonalRamp": [
+          "#060d0c",
+          "#122a28",
+          "#1c4b47",
+          "#256e69",
+          "#4a908a",
+          "#81b0ab",
+          "#b4d0cd",
+          "#e6f1f0"
+        ],
+        "oklch": "oklch(48.6% 0.082 188)",
+        "category": "Medicamentos",
+        "contrastWhite": 6.1,
+        "dark": "#0b6e68"
       },
       "plate-3": {
         "role": "secondary",
-        "displayName": "Lámina 03 · Coral",
-        "canonical": "#b4472f",
+        "displayName": "Fucsia (inicio)",
+        "canonical": "#e0337a",
         "tonalRamp": [
-          "#1a0402",
-          "#470a01",
-          "#741b06",
-          "#9e351e",
-          "#c85a42",
-          "#e9856e",
-          "#ffb5a3",
-          "#ffe5dc"
+          "#16060a",
+          "#411022",
+          "#75163d",
+          "#ad175a",
+          "#d5447b",
+          "#e8809f",
+          "#f5b4c5",
+          "#ffe8ed"
         ],
-        "oklch": "oklch(54.1% 0.147 34)",
+        "oklch": "oklch(60.9% 0.213 2)",
         "category": "Higiene y cuidado",
-        "dark": "#b4472f"
+        "icon": "Bath",
+        "fill": "plate-fill-3",
+        "contrastWhite": 4.26,
+        "dark": "#e0337a"
+      },
+      "plate-3-end": {
+        "role": "secondary",
+        "displayName": "Fucsia (fin)",
+        "canonical": "#b0215c",
+        "tonalRamp": [
+          "#14060a",
+          "#3e1522",
+          "#6f213d",
+          "#a42d5a",
+          "#cb527b",
+          "#df869f",
+          "#efb8c6",
+          "#fee8ed"
+        ],
+        "oklch": "oklch(50.4% 0.181 2)",
+        "category": "Higiene y cuidado",
+        "contrastWhite": 6.53,
+        "dark": "#b0215c"
       },
       "plate-4": {
         "role": "secondary",
-        "displayName": "Lámina 04 · Pizarra",
-        "canonical": "#35607e",
+        "displayName": "Azul (inicio)",
+        "canonical": "#2f6fe8",
         "tonalRamp": [
-          "#040c13",
-          "#0e2637",
-          "#20445c",
-          "#396280",
-          "#5a86a5",
-          "#83aac7",
-          "#b2cfe4",
-          "#e3f1fb"
+          "#050b17",
+          "#102447",
+          "#1a3e81",
+          "#245ac0",
+          "#457de7",
+          "#7aa5f1",
+          "#b0caf8",
+          "#e6efff"
         ],
-        "oklch": "oklch(47.1% 0.068 241)",
+        "oklch": "oklch(57.0% 0.195 262)",
         "category": "Accesorios",
-        "dark": "#35607e"
+        "icon": "Tag",
+        "fill": "plate-fill-4",
+        "contrastWhite": 4.61,
+        "dark": "#2f6fe8"
+      },
+      "plate-4-end": {
+        "role": "secondary",
+        "displayName": "Azul (fin)",
+        "canonical": "#1e4fc2",
+        "tonalRamp": [
+          "#060b17",
+          "#132346",
+          "#203e7f",
+          "#2d5abd",
+          "#4d7de3",
+          "#7fa4ee",
+          "#b2caf7",
+          "#e7effe"
+        ],
+        "oklch": "oklch(47.1% 0.188 263)",
+        "category": "Accesorios",
+        "contrastWhite": 7.11,
+        "dark": "#1e4fc2"
       },
       "plate-5": {
         "role": "secondary",
-        "displayName": "Lámina 05 · Ciruela",
-        "canonical": "#6b3f7e",
+        "displayName": "Violeta lúdico (inicio)",
+        "canonical": "#8545ec",
         "tonalRamp": [
-          "#100714",
-          "#30183b",
-          "#522e62",
-          "#744987",
-          "#996bad",
-          "#bb92ce",
-          "#dcbeea",
-          "#f7e9fe"
+          "#0c0818",
+          "#291949",
+          "#4b2985",
+          "#6f39c6",
+          "#8f5fed",
+          "#ad91f6",
+          "#cdbefc",
+          "#efebfe"
         ],
-        "oklch": "oklch(44.7% 0.110 315)",
+        "oklch": "oklch(56.2% 0.235 295)",
         "category": "Juguetes y enriquecimiento",
-        "dark": "#6b3f7e"
+        "icon": "Volleyball",
+        "fill": "plate-fill-5",
+        "contrastWhite": 5.17,
+        "dark": "#8545ec"
+      },
+      "plate-5-end": {
+        "role": "secondary",
+        "displayName": "Violeta lúdico (fin)",
+        "canonical": "#6427c9",
+        "tonalRamp": [
+          "#0c0818",
+          "#271b49",
+          "#472c84",
+          "#693ec5",
+          "#8963ec",
+          "#a893f5",
+          "#cac0fb",
+          "#eeecfe"
+        ],
+        "oklch": "oklch(46.5% 0.226 292)",
+        "category": "Juguetes y enriquecimiento",
+        "contrastWhite": 7.85,
+        "dark": "#6427c9"
       },
       "plate-6": {
         "role": "secondary",
-        "displayName": "Lámina 06 · Verde azulado",
-        "canonical": "#2a6b66",
+        "displayName": "Verde (inicio)",
+        "canonical": "#17a34a",
         "tonalRamp": [
-          "#030e0d",
-          "#042a28",
-          "#114945",
-          "#2a6965",
-          "#4f8d88",
-          "#7ab1ab",
-          "#add4d0",
-          "#e1f3f1"
+          "#040e06",
+          "#0a2d13",
+          "#025020",
+          "#0d7533",
+          "#2e9a4e",
+          "#74b881",
+          "#aed5b4",
+          "#e3f4e5"
         ],
-        "oklch": "oklch(48.5% 0.066 188)",
+        "oklch": "oklch(62.7% 0.170 149)",
         "category": "Suplementos y vitaminas",
-        "dark": "#2a6b66"
+        "icon": "Leaf",
+        "fill": "plate-fill-6",
+        "contrastWhite": 3.29,
+        "dark": "#17a34a"
+      },
+      "plate-6-end": {
+        "role": "secondary",
+        "displayName": "Verde (fin)",
+        "canonical": "#127a39",
+        "tonalRamp": [
+          "#060e07",
+          "#122c18",
+          "#1b4e29",
+          "#22733b",
+          "#48965c",
+          "#7fb48a",
+          "#b4d3b9",
+          "#e6f3e7"
+        ],
+        "oklch": "oklch(50.9% 0.134 150)",
+        "category": "Suplementos y vitaminas",
+        "contrastWhite": 5.43,
+        "dark": "#127a39"
       },
       "plate-7": {
         "role": "secondary",
-        "displayName": "Lámina 07 · Teja",
-        "canonical": "#8a4126",
+        "displayName": "Azul cielo (inicio)",
+        "canonical": "#0a86c8",
         "tonalRamp": [
-          "#160703",
-          "#3e1607",
-          "#672b15",
-          "#8e462c",
-          "#b5694d",
-          "#d79177",
-          "#f2bdaa",
-          "#ffe8df"
+          "#040c13",
+          "#0a283b",
+          "#07466b",
+          "#146799",
+          "#328ac3",
+          "#74acd6",
+          "#adcee7",
+          "#e3f1fb"
         ],
-        "oklch": "oklch(46.4% 0.107 40)",
+        "oklch": "oklch(59.4% 0.137 242)",
         "category": "Equipamiento clínico pequeño",
-        "dark": "#8a4126"
+        "icon": "Stethoscope",
+        "fill": "plate-fill-7",
+        "contrastWhite": 3.99,
+        "dark": "#0a86c8"
+      },
+      "plate-7-end": {
+        "role": "secondary",
+        "displayName": "Azul cielo (fin)",
+        "canonical": "#06679c",
+        "tonalRamp": [
+          "#050c12",
+          "#112738",
+          "#194664",
+          "#216795",
+          "#4689b9",
+          "#7dabce",
+          "#b2cde3",
+          "#e5f0f9"
+        ],
+        "oklch": "oklch(49.2% 0.115 242)",
+        "category": "Equipamiento clínico pequeño",
+        "contrastWhite": 6.13,
+        "dark": "#06679c"
       },
       "plate-8": {
         "role": "secondary",
-        "displayName": "Lámina 08 · Oliva",
-        "canonical": "#646424",
+        "displayName": "Ámbar (inicio)",
+        "canonical": "#d97706",
         "tonalRamp": [
-          "#0c0c02",
-          "#262602",
-          "#43430b",
-          "#616123",
-          "#848446",
-          "#a8a972",
-          "#cdcea6",
-          "#eff0de"
+          "#130903",
+          "#391d04",
+          "#633404",
+          "#8f4f0e",
+          "#bd6a16",
+          "#d39666",
+          "#e7c1a5",
+          "#fbebdf"
         ],
-        "oklch": "oklch(48.9% 0.085 109)",
+        "oklch": "oklch(66.6% 0.157 58)",
         "category": "Servicios",
-        "dark": "#646424"
+        "icon": "HeartPulse",
+        "fill": "plate-fill-8",
+        "contrastWhite": 3.19,
+        "dark": "#d97706"
+      },
+      "plate-8-end": {
+        "role": "secondary",
+        "displayName": "Ámbar (fin)",
+        "canonical": "#a85a04",
+        "tonalRamp": [
+          "#110904",
+          "#361f0b",
+          "#61350e",
+          "#904e0a",
+          "#b56f36",
+          "#cc9972",
+          "#e2c2ab",
+          "#f9ece2"
+        ],
+        "oklch": "oklch(54.9% 0.130 58)",
+        "category": "Servicios",
+        "contrastWhite": 5.09,
+        "dark": "#a85a04"
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Solo el titular de inicio."
+        "purpose": "Solo el titular de inicio, con la palabra clave subrayada con .marker."
       },
       "headline": {
         "displayName": "Headline",
@@ -494,8 +724,8 @@
         "purpose": "Texto corriente; 14px en controles, tablas y panel."
       },
       "label": {
-        "displayName": "Número de lámina",
-        "purpose": "Solo «LÁMINA 0N» sobre su campo de color, en mayúsculas."
+        "displayName": "Etiqueta",
+        "purpose": "Etiqueta «Destacado»: 11px 700, sin mayúsculas ni tracking."
       }
     },
     "shadows": [
@@ -509,7 +739,7 @@
         "name": "float",
         "value": "0 2px 6px rgb(27 21 37 / 0.08), 0 24px 48px -20px rgb(27 21 37 / 0.35)",
         "dark": "0 2px 6px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.8)",
-        "purpose": "Diálogo, tooltip de gráfica y hover del campo de lámina."
+        "purpose": "Diálogo, tooltip de gráfica y hover del campo de categoría."
       }
     ],
     "motion": [
@@ -526,7 +756,7 @@
       {
         "name": "duration-raise",
         "value": "300ms",
-        "purpose": "Elevación y desplazamiento de tarjetas, láminas y barra lateral."
+        "purpose": "Elevación y desplazamiento de tarjetas, campos de categoría y barra lateral; giro del icono de categoría."
       },
       {
         "name": "duration-dialog",
@@ -556,7 +786,22 @@
         "name": "xl",
         "value": "1280px"
       }
-    ]
+    ],
+    "gradients": [
+      {
+        "name": "plate-fill",
+        "value": "radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.22), transparent 55%), linear-gradient(150deg, var(--plate-N), var(--plate-N-end))",
+        "purpose": "Único degradado permitido: relleno de categoría (.plate-fill-1..8). Igual en ambos temas."
+      },
+      {
+        "name": "marker",
+        "value": "linear-gradient(transparent 62%, var(--highlight) 62%, var(--highlight) 92%, transparent 92%)",
+        "purpose": "Banda de corte seco (sin transición visible) del subrayado de rotulador; no es un degradado visual."
+      }
+    ],
+    "radii": {
+      "note": "sm 8px controles, md 14px tarjetas y campos de categoría, lg 18px diálogos."
+    }
   },
   "components": [
     {
@@ -565,7 +810,7 @@
       "refersTo": "button-primary",
       "description": "Acción principal: Añadir, Buscar, Crear cuenta.",
       "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/></svg>Añadir</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border:0;border-radius:6px;background:var(--brand);color:var(--on-brand);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-primary:hover{background:var(--brand-hover)}.ds-btn-primary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-btn-primary:disabled{background:var(--sunken);color:var(--ink-faint);cursor:not-allowed}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border:0;border-radius:8px;background:var(--brand);color:var(--on-brand);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-primary:hover{background:var(--brand-hover)}.ds-btn-primary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-btn-primary:disabled{background:var(--sunken);color:var(--ink-faint);cursor:not-allowed}"
     },
     {
       "name": "Botón secundario",
@@ -573,7 +818,7 @@
       "refersTo": "button-secondary",
       "description": "Alternativa junto a la principal: Iniciar sesión, Cancelar.",
       "html": "<button class=\"ds-btn-secondary\">Cancelar</button>",
-      "css": ".ds-btn-secondary{height:40px;padding:0 16px;border:1px solid var(--line-strong);border-radius:6px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-secondary:hover{background:var(--sunken)}.ds-btn-secondary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+      "css": ".ds-btn-secondary{height:40px;padding:0 16px;border:1px solid var(--line-strong);border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;transition:background-color 200ms}.ds-btn-secondary:hover{background:var(--sunken)}.ds-btn-secondary:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
     },
     {
       "name": "Campo de texto",
@@ -581,7 +826,7 @@
       "refersTo": "input",
       "description": "Campo de formulario de tienda y panel.",
       "html": "<label class=\"ds-label\" for=\"ds-f\">Nombre</label><input id=\"ds-f\" class=\"ds-input\" placeholder=\"Pienso, antiparasitario, collar…\">",
-      "css": ".ds-label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--ink)}.ds-input{display:block;width:100%;height:40px;padding:0 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--sheet);color:var(--ink);font-size:14px;caret-color:var(--brand-ink);transition:border-color 200ms}.ds-input::placeholder{color:var(--ink-faint)}.ds-input:focus{outline:none;border-color:var(--brand)}.ds-input[aria-invalid=true]{border-color:var(--danger)}"
+      "css": ".ds-label{display:block;margin-bottom:6px;font-size:14px;font-weight:500;color:var(--ink)}.ds-input{display:block;width:100%;height:40px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--sheet);color:var(--ink);font-size:14px;caret-color:var(--brand-ink);transition:border-color 200ms}.ds-input::placeholder{color:var(--ink-faint)}.ds-input:focus{outline:none;border-color:var(--brand)}.ds-input[aria-invalid=true]{border-color:var(--danger)}"
     },
     {
       "name": "Navegación",
@@ -589,23 +834,23 @@
       "refersTo": "nav-link",
       "description": "Enlaces de la cabecera de tienda; mismos estados en la barra del panel.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link is-active\" href=\"#\">Tienda</a><a class=\"ds-nav-link\" href=\"#\">Administración</a></nav>",
-      "css": ".ds-nav{display:flex;gap:4px;padding:12px;border-bottom:1px solid var(--line);background:var(--paper)}.ds-nav-link{padding:8px 12px;border-radius:6px;font-size:15px;font-weight:500;color:var(--ink-soft);text-decoration:none;transition:color 200ms,background-color 200ms}.ds-nav-link:hover{background:var(--sunken);color:var(--ink)}.ds-nav-link.is-active{background:var(--brand-wash);color:var(--brand-ink)}.ds-nav-link:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+      "css": ".ds-nav{display:flex;gap:4px;padding:12px;border-bottom:1px solid var(--line);background:var(--paper)}.ds-nav-link{padding:8px 12px;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink-soft);text-decoration:none;transition:color 200ms,background-color 200ms}.ds-nav-link:hover{background:var(--sunken);color:var(--ink)}.ds-nav-link.is-active{background:var(--brand-wash);color:var(--brand-ink)}.ds-nav-link:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
     },
     {
-      "name": "Campo de lámina",
+      "name": "Campo de categoría",
       "kind": "custom",
       "refersTo": "plate-tile",
-      "description": "Enlace de categoría del índice de inicio: color de lámina plano y número.",
-      "html": "<a class=\"ds-plate\" href=\"#\"><span class=\"ds-plate-no\">LÁMINA 01</span><span class=\"ds-plate-name\">Alimentos</span></a>",
-      "css": ".ds-plate{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:4/3;width:220px;padding:20px;border-radius:10px;background:var(--plate-1,#4f6b42);color:#fff;text-decoration:none;transition:transform 300ms cubic-bezier(0.16,1,0.3,1),box-shadow 300ms cubic-bezier(0.16,1,0.3,1)}.ds-plate:hover{transform:translateY(-2px);box-shadow:var(--shadow-float)}.ds-plate:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-plate-no{font-size:11px;font-weight:700;letter-spacing:0.14em;color:rgb(255 255 255 / 0.8)}.ds-plate-name{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;line-height:1.25}"
+      "description": "Enlace de categoría del índice de inicio: relleno en degradado de su color, icono y nombre.",
+      "html": "<a class=\"ds-plate\" href=\"#\"><svg class=\"ds-ico\" width=\"40\" height=\"40\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z\"/></svg><span class=\"ds-plate-foot\"><span class=\"ds-plate-name\">Alimentos</span><span class=\"ds-plate-arrow\" aria-hidden=\"true\">→</span></span></a>",
+      "css": ".ds-plate{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:4/3;width:220px;padding:20px;border-radius:14px;background-image:radial-gradient(120% 90% at 100% 0%,rgb(255 255 255 / 0.22),transparent 55%),linear-gradient(150deg,var(--plate-1,#f2662a),var(--plate-1-end,#c2410c));color:#fff;text-decoration:none;transition:transform 300ms cubic-bezier(0.16,1,0.3,1),box-shadow 300ms cubic-bezier(0.16,1,0.3,1)}.ds-plate:hover{transform:translateY(-2px);box-shadow:var(--shadow-float)}.ds-plate:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}.ds-plate .ds-ico{align-self:flex-end;opacity:0.9;transition:transform 300ms cubic-bezier(0.16,1,0.3,1)}.ds-plate:hover .ds-ico{transform:rotate(-6deg) scale(1.1)}.ds-plate-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.ds-plate-name{font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;line-height:1.25}.ds-plate-arrow{opacity:0;transform:translateX(-4px);transition:opacity 300ms,transform 300ms cubic-bezier(0.16,1,0.3,1)}.ds-plate:hover .ds-plate-arrow{opacity:1;transform:none}"
     },
     {
       "name": "Ficha de producto",
       "kind": "card",
       "refersTo": "product-card",
-      "description": "Tarjeta de catálogo con categoría, Nº, precio, stock y Añadir.",
-      "html": "<article class=\"ds-card\"><div class=\"ds-card-img\"><span class=\"ds-plate-no\">LÁMINA 02</span><span class=\"ds-card-cat\">Medicamentos</span></div><div class=\"ds-card-body\"><div class=\"ds-card-meta\"><span><i class=\"ds-swatch\"></i>Medicamentos</span><span class=\"ds-tab\">Nº 007</span></div><h3 class=\"ds-card-title\">Antiparasitario en pipeta</h3><div class=\"ds-card-foot\"><span class=\"ds-price ds-tab\">12,90 €</span><span class=\"ds-stock\"><i></i>Quedan 3</span></div></div></article>",
-      "css": ".ds-card{width:240px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--sheet);transition:border-color 300ms,box-shadow 300ms}.ds-card:hover{border-color:var(--line-strong);box-shadow:var(--shadow-raise)}.ds-card-img{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1;padding:20px;background:var(--plate-2,#9a6212);color:#fff}.ds-card-img .ds-plate-no{font-size:12px;font-weight:700;letter-spacing:0.12em;opacity:0.8}.ds-card-cat{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.5rem;font-weight:800}.ds-card-body{display:flex;flex-direction:column;gap:12px;padding:16px}.ds-card-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft)}.ds-card-meta .ds-tab{color:var(--ink-faint)}.ds-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background:var(--plate-2,#9a6212)}.ds-tab{font-variant-numeric:tabular-nums}.ds-card-title{margin:0;font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:17px;font-weight:700;color:var(--ink)}.ds-card:hover .ds-card-title{color:var(--brand-ink)}.ds-card-foot{display:flex;justify-content:space-between;align-items:flex-end}.ds-price{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;color:var(--ink)}.ds-stock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--warn)}.ds-stock i{width:6px;height:6px;border-radius:50%;background:currentColor}"
+      "description": "Tarjeta de catálogo: relleno e icono de categoría sin imagen, Destacado, Nº, precio, stock.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-img\"><svg class=\"ds-ico\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z\"/><path d=\"m8.5 8.5 7 7\"/></svg><span class=\"ds-card-cat\">Medicamentos</span><span class=\"ds-badge\">Destacado</span></div><div class=\"ds-card-body\"><div class=\"ds-card-meta\"><span><i class=\"ds-swatch\"></i>Medicamentos</span><span class=\"ds-tab\">Nº 007</span></div><h3 class=\"ds-card-title\">Antiparasitario en pipeta</h3><div class=\"ds-card-foot\"><span class=\"ds-price ds-tab\">12,90 €</span><span class=\"ds-stock\"><i></i>Quedan 3</span></div></div></article>",
+      "css": ".ds-card{width:240px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--sheet);transition:border-color 300ms,box-shadow 300ms}.ds-card:hover{border-color:var(--line-strong);box-shadow:var(--shadow-raise)}.ds-card-img{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1;padding:20px;background-image:radial-gradient(120% 90% at 100% 0%,rgb(255 255 255 / 0.22),transparent 55%),linear-gradient(150deg,var(--plate-2,#0f9488),var(--plate-2-end,#0b6e68));color:#fff}.ds-card-img .ds-ico{align-self:flex-end;opacity:0.9}.ds-badge{position:absolute;top:12px;right:12px;padding:4px 8px;border-radius:8px;background:var(--badge,#ffd23f);color:var(--on-badge,#3a2a00);font-size:11px;font-weight:700;box-shadow:var(--shadow-raise)}.ds-card-cat{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.5rem;font-weight:800}.ds-card-body{display:flex;flex-direction:column;gap:12px;padding:16px}.ds-card-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft)}.ds-card-meta .ds-tab{color:var(--ink-faint)}.ds-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background-image:radial-gradient(120% 90% at 100% 0%,rgb(255 255 255 / 0.22),transparent 55%),linear-gradient(150deg,var(--plate-2,#0f9488),var(--plate-2-end,#0b6e68))}.ds-tab{font-variant-numeric:tabular-nums}.ds-card-title{margin:0;font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:17px;font-weight:700;color:var(--ink)}.ds-card:hover .ds-card-title{color:var(--brand-ink)}.ds-card-foot{display:flex;justify-content:space-between;align-items:flex-end}.ds-price{font-family: Archivo, ui-sans-serif, system-ui, sans-serif;font-size:1.25rem;font-weight:800;color:var(--ink)}.ds-stock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--warn)}.ds-stock i{width:6px;height:6px;border-radius:50%;background:currentColor}"
     },
     {
       "name": "Etiqueta de stock",
@@ -621,23 +866,31 @@
       "refersTo": "admin-table",
       "description": "Listado del panel leído como índice, con acciones de fila.",
       "html": "<div class=\"ds-table-wrap\"><table class=\"ds-table\"><thead><tr><th>Producto</th><th>Stock</th><th>Activo</th><th></th></tr></thead><tbody><tr><td>Pienso adulto 3 kg</td><td class=\"ds-tab\">24</td><td><span class=\"ds-stock-ok\"><i></i>Sí</span></td><td class=\"ds-act\"><button class=\"ds-row-action\" aria-label=\"Editar\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/></svg></button></td></tr></tbody></table></div>",
-      "css": ".ds-table-wrap{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--sheet)}.ds-table{width:100%;border-collapse:collapse;font-size:14px}.ds-table th{padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:var(--ink-soft);background:color-mix(in srgb,var(--sunken) 60%,transparent);border-bottom:1px solid var(--line)}.ds-table td{padding:12px 16px;color:var(--ink);border-top:1px solid var(--line)}.ds-table tbody tr:hover{background:color-mix(in srgb,var(--sunken) 60%,transparent)}.ds-tab{font-variant-numeric:tabular-nums}.ds-act{text-align:right}.ds-stock-ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok)}.ds-stock-ok i{width:6px;height:6px;border-radius:50%;background:currentColor}.ds-row-action{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color 200ms,color 200ms}.ds-row-action:hover{background:var(--sunken);color:var(--ink)}.ds-row-action:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+      "css": ".ds-table-wrap{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--sheet)}.ds-table{width:100%;border-collapse:collapse;font-size:14px}.ds-table th{padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:var(--ink-soft);background:color-mix(in srgb,var(--sunken) 60%,transparent);border-bottom:1px solid var(--line)}.ds-table td{padding:12px 16px;color:var(--ink);border-top:1px solid var(--line)}.ds-table tbody tr:hover{background:color-mix(in srgb,var(--sunken) 60%,transparent)}.ds-tab{font-variant-numeric:tabular-nums}.ds-act{text-align:right}.ds-stock-ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok)}.ds-stock-ok i{width:6px;height:6px;border-radius:50%;background:currentColor}.ds-row-action{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color 200ms,color 200ms}.ds-row-action:hover{background:var(--sunken);color:var(--ink)}.ds-row-action:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
+    },
+    {
+      "name": "Ayuda por WhatsApp",
+      "kind": "custom",
+      "refersTo": "whatsapp-help",
+      "description": "Línea de ayuda solo en superficies de problema (error de pago, pago completado, pedidos del perfil).",
+      "html": "<p class=\"ds-help\">¿Algún problema con tu pedido? <a class=\"ds-help-link\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg>Escríbenos por WhatsApp</a></p>",
+      "css": ".ds-help{font-size:14px;color:var(--ink-soft)}.ds-help-link{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--brand-ink);text-decoration:none}.ds-help-link:hover{text-decoration:underline}.ds-help-link:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "La lámina de la consulta",
-    "overview": "**Creative North Star: \"La lámina de la consulta\"**\n\nLa tienda se ordena como la lámina educativa colgada en una consulta veterinaria: cada categoría es un campo de color plano con su número de lámina («Lámina 01»…) y cada producto es una pieza identificada con su ficha (número «Nº 007» con el id real, precio y stock como datos). La superficie es papel mate lila claro de día y violeta casi negro de noche; la tinta violeta de imprenta marca títulos destacados, enlaces y la acción principal.\n\nLa densidad es de tienda funcional: rejillas de 2 a 4 columnas, controles de 40–48px, bordes de 1px en tinta al 12 % en lugar de sombras. El panel `/admin-panel` usa el mismo mundo con más contención: superficies blancas, tablas que se leen como un índice y la marca solo en el estado activo de la navegación y en la acción principal.\n\nRechazos confirmados por el contrato de dirección y ausentes del código: degradados, sombras de color, huellas decorativas, cristal y brillos, y la rejilla de tarjetas idénticas con iconos.",
+    "northStar": "La lámina viva",
+    "overview": "**Creative North Star: \"La lámina viva\"**\n\nLa tienda conserva el orden de la lámina educativa de la consulta veterinaria, pero con vida: cada categoría tiene su propio color saturado, pintado como un degradado corto con un brillo suave, y su propio icono (hueso, pastilla, bañera…), de modo que se reconoce de un vistazo sin leer. El color es alegre; el orden no cambia: categorías asignadas por slug, cada producto identificado con su ficha (número «Nº 007» con el id real, precio y stock como datos). La superficie es papel lila muy claro de día y violeta casi negro de noche; la tinta violeta de imprenta marca enlaces, foco y la acción principal, y un rotulador amarillo subraya la palabra clave del titular.\n\nLa densidad es de tienda funcional: rejillas de 2 a 4 columnas, controles de 40–48px, bordes de 1px en tinta al 12 % en lugar de sombras. El panel `/admin-panel` usa el mismo mundo con más contención: superficies blancas, tablas que se leen como un índice y la marca solo en el estado activo de la navegación y en la acción principal; el color de categoría aparece allí solo como muestra pequeña.\n\nRechazos confirmados y ausentes del código: degradados fuera de los rellenos de categoría (ni en texto, ni en botones, ni en fondos de página), sombras de color, huellas decorativas, cristal y desenfoque de fondo, y la rejilla genérica de tarjetas icono-título-texto.",
     "keyCharacteristics": [
       "Papel lila (`paper`) de fondo, hojas blancas (`sheet`) encima, hundidos (`sunken`) para hover y zonas inertes.",
-      "Ocho colores de lámina planos, asignados por slug de categoría, iguales en tienda, panel e imágenes de ejemplo.",
-      "Un único violeta de marca para acción, enlace y estado activo.",
+      "Ocho colores de categoría saturados, cada uno un par inicio/fin con icono propio, asignados por slug e iguales en tienda, panel e imágenes de ejemplo.",
+      "Un único violeta de marca para acción, enlace y estado activo; el amarillo solo para el subrayado del titular y la etiqueta «Destacado».",
       "Cifras tabulares en precios, stock, recuentos y numeración.",
       "Todos los colores son variables CSS que cambian con la clase `.dark` en `<html>`; los componentes nunca preguntan por el tema."
     ],
     "rules": [
       {
         "name": "The Plate Rule",
-        "body": "Un color de lámina identifica una categoría y nada más: se asigna por slug con número fijo, nunca por posición, y no se usa como estado ni como adorno.",
+        "body": "Cada categoría tiene un color y un icono fijos, asignados por slug con `plateFor` y nunca por posición; juntos la identifican y no se usan para nada más (ni estado ni adorno). El número 1–8 solo ordena y nunca se muestra. Es el único sitio donde se admite un degradado.",
         "section": "colors"
       },
       {
@@ -656,6 +909,11 @@
         "section": "typography"
       },
       {
+        "name": "The Marker Rule",
+        "body": "El énfasis del titular es el subrayado de rotulador `.marker` (una banda amarilla de corte seco del 62 % al 92 % de la línea), nunca texto en color ni en degradado.",
+        "section": "typography"
+      },
+      {
         "name": "The Flat-At-Rest Rule",
         "body": "Ninguna tarjeta ni campo lleva sombra en reposo; una sombra significa hover o capa flotante.",
         "section": "elevation"
@@ -663,18 +921,19 @@
     ],
     "dos": [
       "Do usar solo los tokens de `src/index.css` mediante sus utilidades (`bg-paper`, `text-ink-soft`, `border-line`).",
-      "Do obtener el color y el número de una categoría con `plateFor(slug)`.",
+      "Do obtener el relleno y el icono de una categoría con `plateFor(slug)` (`bgClass`, `Icon`), y mostrar siempre el nombre de la categoría junto al color.",
       "Do poner `tabular` en toda cifra y mostrar el stock con punto más texto.",
-      "Do usar 6px de radio en controles, 10px en tarjetas y 14px solo en diálogos.",
+      "Do usar 8px de radio en controles, 14px en tarjetas y 18px solo en diálogos.",
       "Do dar profundidad con superficies y bordes de 1px; sombra solo en hover (`raise`) o en capas flotantes (`float`).",
-      "Do reservar el violeta para acción, enlace, estado activo y foco."
+      "Do reservar el violeta para acción, enlace, estado activo y foco, y el amarillo para el subrayado del titular y «Destacado»."
     ],
     "donts": [
-      "Don't usar degradados, sombras de color, brillos ni superficies de cristal.",
-      "Don't usar los colores de lámina para estados o adornos ni asignarlos por posición.",
+      "Don't usar degradados fuera de los rellenos de categoría: ni texto en degradado, ni botones, ni fondos de página; tampoco sombras de color, brillos fuera del relleno de categoría ni superficies de cristal o desenfoque de fondo.",
+      "Don't usar los colores o iconos de categoría para estados o adornos ni asignarlos por posición.",
+      "Don't mostrar el número de orden de la categoría ni rótulos «Lámina NN».",
       "Don't usar la paleta cruda de Tailwind ni valores hexadecimales en los componentes (salvo la apariencia de Stripe).",
-      "Don't añadir huellas decorativas ni rejillas de tarjetas idénticas con iconos.",
-      "Don't añadir rótulos en mayúsculas espaciadas fuera del número de lámina."
+      "Don't añadir huellas decorativas ni rejillas genéricas de tarjetas icono-título-texto; un icono de categoría va siempre con su color y su nombre.",
+      "Don't añadir rótulos en mayúsculas espaciadas."
     ]
   }
 }

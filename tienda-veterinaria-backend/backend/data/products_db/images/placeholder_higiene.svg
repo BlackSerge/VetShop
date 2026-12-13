@@ -1,13 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Higiene (imagen de ejemplo)">
-  <rect width="600" height="600" fill="#b4472f"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#e0337a"/><stop offset="1" stop-color="#b0215c"/></linearGradient>
+    <radialGradient id="h" cx="1" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <rect width="600" height="600" fill="url(#h)"/>
   <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 03</text>
   <g transform="translate(300 300)">
     <rect x="-26" y="-150" width="52" height="22" rx="6" fill="#ffffff"/>
     <rect x="-8" y="-170" width="74" height="20" rx="6" fill="#ffffff"/>
     <rect x="-16" y="-128" width="32" height="30" fill="#f5f2fa"/>
     <path d="M-80 -96 H80 Q100 -96 100 -76 V84 Q100 104 80 104 H-80 Q-100 104 -100 84 V-76 Q-100 -96 -80 -96 Z" fill="#f5f2fa"/>
-    <rect x="-64" y="-36" width="128" height="88" rx="10" fill="#b4472f" fill-opacity="0.18"/>
+    <rect x="-64" y="-36" width="128" height="88" rx="10" fill="#b0215c" fill-opacity="0.18"/>
     <circle cx="140" cy="-90" r="22" fill="#ffffff" fill-opacity="0.85"/><circle cx="168" cy="-136" r="14" fill="#ffffff" fill-opacity="0.65"/><circle cx="132" cy="-150" r="9" fill="#ffffff" fill-opacity="0.5"/>
   </g>
   <text x="56" y="508" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="800" fill="#ffffff">Higiene</text>

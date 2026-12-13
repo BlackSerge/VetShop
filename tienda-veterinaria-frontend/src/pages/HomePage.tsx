@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, LayoutGrid, Search } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { useCartStore } from "../features/cart";
 import { useFeaturedProducts, useCategories, ProductCard, ProductCardSkeleton, type Product } from "../features/products";
@@ -36,7 +36,7 @@ export default function Home() {
       <section className="mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-10 sm:px-6 md:pt-16 lg:grid-cols-12 lg:gap-12 lg:px-8">
         <div className="flex flex-col justify-center lg:col-span-5">
           <h1 className="font-display text-[clamp(2.4rem,4.6vw,3.9rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
-            Lo que tu mascota necesita, <span className="text-brand-ink">bien ordenado.</span>
+            Lo que tu mascota necesita, <span className="marker">bien ordenado.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-soft">
             Alimentos, medicamentos, higiene, accesorios y juguetes, con el precio y el stock de cada producto a la vista.
@@ -80,9 +80,9 @@ export default function Home() {
                     to={`/products?categoria=${encodeURIComponent(category.slug)}`}
                     className={`group relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-md p-4 text-white transition-[transform,box-shadow] duration-300 ease-out-expo hover:-translate-y-0.5 hover:shadow-float sm:p-5 ${plate.bgClass}`}
                   >
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-white/80">{plate.label.toUpperCase()}</span>
+                    <plate.Icon className="h-8 w-8 self-end text-white/90 transition-transform duration-300 ease-out-expo group-hover:-rotate-6 group-hover:scale-110 sm:h-10 sm:w-10" aria-hidden="true" />
                     <span className="flex items-end justify-between gap-2">
-                      <span className="hyphens-auto font-display text-lg font-extrabold leading-tight sm:text-xl xl:text-[1.375rem]">{category.nombre}</span>
+                      <span className="hyphens-auto font-display text-lg font-extrabold leading-tight xl:text-xl">{category.nombre}</span>
                       <ArrowRight
                         className="h-5 w-5 shrink-0 -translate-x-1 opacity-0 transition-all duration-300 ease-out-expo group-hover:translate-x-0 group-hover:opacity-100"
                         aria-hidden="true"
@@ -98,9 +98,9 @@ export default function Home() {
                   to="/products"
                   className="flex aspect-[4/3] flex-col justify-between rounded-md border border-line-strong bg-sheet p-4 text-ink transition-colors duration-200 hover:bg-sunken sm:p-5"
                 >
-                  <span className="h-3 w-3 rounded-[3px] border border-line-strong" aria-hidden="true" />
+                  <LayoutGrid className="h-8 w-8 self-end text-brand-ink sm:h-10 sm:w-10" aria-hidden="true" />
                   <span className="flex items-end justify-between gap-2">
-                    <span className="font-display text-lg font-extrabold leading-tight sm:text-xl xl:text-[1.375rem]">Todo el catálogo</span>
+                    <span className="font-display text-lg font-extrabold leading-tight xl:text-xl">Todo el catálogo</span>
                     <ArrowRight className="h-5 w-5 shrink-0 text-brand-ink" aria-hidden="true" />
                   </span>
                 </Link>

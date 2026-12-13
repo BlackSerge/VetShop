@@ -20,9 +20,9 @@
  * así que un componente usa bg-paper o text-ink y nunca necesita saber qué tema está activo.
  */
 :root {
-  --paper: #f5f2fa;
+  --paper: #f7f3ff;
   --sheet: #ffffff;
-  --sunken: #ece7f4;
+  --sunken: #efe9fa;
   --ink: #1b1525;
   --ink-soft: #5d5470;
   --ink-faint: #8a8199;
@@ -42,15 +42,20 @@
   --danger: #b42318;
   --danger-wash: #f9e3e1;
 
-  /* Colores de lámina: uno por categoría, planos y con contraste AA para texto blanco. */
-  --plate-1: #4f6b42;
-  --plate-2: #9a6212;
-  --plate-3: #b4472f;
-  --plate-4: #35607e;
-  --plate-5: #6b3f7e;
-  --plate-6: #2a6b66;
-  --plate-7: #8a4126;
-  --plate-8: #646424;
+  /* Colores de categoría: degradado saturado (inicio → fin), con contraste ≥ 3:1 para títulos blancos en negrita. */
+  --plate-1: #f2662a; --plate-1-end: #c2410c;
+  --plate-2: #0f9488; --plate-2-end: #0b6e68;
+  --plate-3: #e0337a; --plate-3-end: #b0215c;
+  --plate-4: #2f6fe8; --plate-4-end: #1e4fc2;
+  --plate-5: #8545ec; --plate-5-end: #6427c9;
+  --plate-6: #17a34a; --plate-6-end: #127a39;
+  --plate-7: #0a86c8; --plate-7-end: #06679c;
+  --plate-8: #d97706; --plate-8-end: #a85a04;
+
+  /* Acento alegre: subrayado del titular y etiqueta «Destacado». */
+  --highlight: #ffd23f;
+  --badge: #ffd23f;
+  --on-badge: #3a2a00;
 
   --shadow-raise: 0 1px 2px rgb(27 21 37 / 0.06), 0 10px 24px -14px rgb(27 21 37 / 0.28);
   --shadow-float: 0 2px 6px rgb(27 21 37 / 0.08), 0 24px 48px -20px rgb(27 21 37 / 0.35);
@@ -80,6 +85,8 @@
   --warn-wash: #33291a;
   --danger: #f97066;
   --danger-wash: #3a1d1b;
+
+  --highlight: rgb(232 185 35 / 0.4);
 
   --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -14px rgb(0 0 0 / 0.7);
   --shadow-float: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.8);
@@ -118,10 +125,12 @@
   --color-plate-6: var(--plate-6);
   --color-plate-7: var(--plate-7);
   --color-plate-8: var(--plate-8);
+  --color-badge: var(--badge);
+  --color-on-badge: var(--on-badge);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
 
   --shadow-raise: var(--shadow-raise);
   --shadow-float: var(--shadow-float);
@@ -186,6 +195,30 @@
 @layer utilities {
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Relleno de categoría: degradado de su color con un brillo suave arriba a la derecha (donde va el icono). */
+  .plate-fill-1, .plate-fill-2, .plate-fill-3, .plate-fill-4,
+  .plate-fill-5, .plate-fill-6, .plate-fill-7, .plate-fill-8 {
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.22), transparent 55%),
+      linear-gradient(150deg, var(--plate-from), var(--plate-to));
+  }
+  .plate-fill-1 { --plate-from: var(--plate-1); --plate-to: var(--plate-1-end); }
+  .plate-fill-2 { --plate-from: var(--plate-2); --plate-to: var(--plate-2-end); }
+  .plate-fill-3 { --plate-from: var(--plate-3); --plate-to: var(--plate-3-end); }
+  .plate-fill-4 { --plate-from: var(--plate-4); --plate-to: var(--plate-4-end); }
+  .plate-fill-5 { --plate-from: var(--plate-5); --plate-to: var(--plate-5-end); }
+  .plate-fill-6 { --plate-from: var(--plate-6); --plate-to: var(--plate-6-end); }
+  .plate-fill-7 { --plate-from: var(--plate-7); --plate-to: var(--plate-7-end); }
+  .plate-fill-8 { --plate-from: var(--plate-8); --plate-to: var(--plate-8-end); }
+
+  /* Subrayado de rotulador amarillo para la palabra clave del titular. */
+  .marker {
+    background-image: linear-gradient(transparent 62%, var(--highlight) 62%, var(--highlight) 92%, transparent 92%);
+    padding-inline: 0.06em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 }
 

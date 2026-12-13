@@ -16,24 +16,16 @@ intactos, sin dependencias nuevas sin justificar, morado como color de marca, si
 
 ## Direction contract
 
-THESIS: La tienda ordenada como la lámina educativa de la consulta veterinaria: cada categoría es un campo de color
-plano con su número de lámina y cada producto una pieza identificada con su ficha. Rechaza el degradado azul-morado,
-las huellas decorativas, las sombras de color y la rejilla de tarjetas idénticas con iconos.
+THESIS: Una tienda ordenada y alegre («Lámina viva»): cada categoría es un campo de color saturado con su icono y su nombre, y cada producto una pieza identificada con su ficha. Rechaza el degradado azul-morado genérico, las huellas decorativas, el cristal y la rejilla de tarjetas idénticas con iconos sueltos.
 
-OWN-WORLD: Papel mate lila claro (de día) y violeta casi negro bajo la lámpara de la consulta (de noche); tinta violeta
-de imprenta para títulos, enlaces y acción principal; cuatro colores de lámina planos y apagados (musgo, ocre, coral,
-pizarra) que identifican categorías; texto en tinta casi negra; esquinas moderadas, bordes de 1px en tinta al 12 %;
-cifras tabulares; numeración «Nº» con el id real del producto; nada de cristal, brillos ni degradados.
+OWN-WORLD: Papel lila luminoso (de día) y violeta casi negro (de noche); tinta violeta para acción y enlaces; ocho colores de categoría saturados con degradado suave y brillo, cada uno con su icono; subrayado de rotulador amarillo en la palabra clave del titular y etiqueta «Destacado» amarilla; esquinas redondeadas (8/14/18 px); cifras tabulares y «Nº» con el id real; degradados solo dentro de los campos de categoría, sin cristal ni texto degradado.
 
 STORY: El visitante entiende en un vistazo qué vende la tienda y cómo está ordenada, cree en precios y stock porque se
 muestran como datos de ficha, y añade al carrito sin salir del listado. El staff lee el panel como un índice.
 
-FIRST VIEWPORT: Izquierda (5/12): titular corto en tinta violeta, una línea de apoyo y el buscador funcional con su
-botón. Derecha (7/12): el índice de categorías como lámina de campos de color numerados (Lámina 01…) con el nombre y el
-recuento de productos, cada campo enlaza al catálogo filtrado. Debajo, sin corte de sección, la primera fila de
-productos con «Añadir» real.
+FIRST VIEWPORT: Izquierda (5/12): titular corto con la palabra clave subrayada en amarillo, una línea de apoyo y el buscador funcional con su botón. Derecha (7/12): las categorías como campos de color con icono y nombre, más el acceso a todo el catálogo; cada campo enlaza al catálogo filtrado. Debajo, la primera fila de productos destacados con «Añadir» real.
 
-FORM: Lámina educativa de consulta, candidata 7 de 7 de la lista fundamentada; seed:9a8c0cb485858ac3
+FORM: Lámina educativa de consulta (candidata 7 de 7 de la lista fundamentada), avivada a petición del propietario como «Lámina viva» (opción B de la ronda de estilos del 2026-12-13); seed:9a8c0cb485858ac3
 
 Signature interaction: el cambio de tema es un único fundido con View Transitions (toda la lámina cambia a la vez);
 los campos de lámina responden al hover elevando su tinta, sin rebotes.

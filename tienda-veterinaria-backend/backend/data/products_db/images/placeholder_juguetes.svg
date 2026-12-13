@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Juguetes (imagen de ejemplo)">
-  <rect width="600" height="600" fill="#6b3f7e"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#8545ec"/><stop offset="1" stop-color="#6427c9"/></linearGradient>
+    <radialGradient id="h" cx="1" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <rect width="600" height="600" fill="url(#h)"/>
   <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 05</text>
   <g transform="translate(300 290)">
     <circle cx="0" cy="0" r="132" fill="#f5f2fa"/>
-    <path d="M-124 -44 Q0 30 124 -44" fill="none" stroke="#6b3f7e" stroke-opacity="0.4" stroke-width="10" stroke-linecap="round"/>
-    <path d="M-124 44 Q0 -30 124 44" fill="none" stroke="#6b3f7e" stroke-opacity="0.4" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-124 -44 Q0 30 124 -44" fill="none" stroke="#6427c9" stroke-opacity="0.4" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-124 44 Q0 -30 124 44" fill="none" stroke="#6427c9" stroke-opacity="0.4" stroke-width="10" stroke-linecap="round"/>
     <circle cx="-48" cy="-70" r="18" fill="#ffffff"/>
   </g>
   <text x="56" y="508" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="800" fill="#ffffff">Juguetes</text>

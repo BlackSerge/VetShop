@@ -41,12 +41,12 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
           />
         ) : (
           <div className="flex h-full w-full flex-col justify-between p-5 text-white">
-            <span className="text-xs font-bold tracking-[0.12em] opacity-80">{plate.label.toUpperCase()}</span>
+            <plate.Icon className="h-9 w-9 self-end opacity-90" aria-hidden="true" />
             <span className="font-display text-2xl font-extrabold leading-tight">{product.categoria_info?.nombre ?? 'VetShop'}</span>
           </div>
         )}
         {product.is_featured && (
-          <span className="absolute right-3 top-3 rounded-sm bg-sheet px-2 py-1 text-[11px] font-bold text-brand-ink shadow-raise">
+          <span className="absolute right-3 top-3 rounded-sm bg-badge px-2 py-1 text-[11px] font-bold text-on-badge shadow-raise">
             Destacado
           </span>
         )}

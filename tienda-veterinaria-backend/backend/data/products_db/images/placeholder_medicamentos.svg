@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Medicamentos (imagen de ejemplo)">
-  <rect width="600" height="600" fill="#9a6212"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#0f9488"/><stop offset="1" stop-color="#0b6e68"/></linearGradient>
+    <radialGradient id="h" cx="1" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <rect width="600" height="600" fill="url(#h)"/>
   <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 02</text>
   <g transform="translate(300 290)">
     <rect x="-150" y="-96" width="200" height="176" rx="18" fill="#f5f2fa"/>
-    <g fill="#ffffff" stroke="#9a6212" stroke-opacity="0.35" stroke-width="4">
+    <g fill="#ffffff" stroke="#0b6e68" stroke-opacity="0.35" stroke-width="4">
       <circle cx="-104" cy="-46" r="24"/><circle cx="-50" cy="-46" r="24"/><circle cx="4" cy="-46" r="24"/>
       <circle cx="-104" cy="22" r="24"/><circle cx="-50" cy="22" r="24"/>
     </g>
-    <circle cx="4" cy="22" r="24" fill="none" stroke="#9a6212" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="8 8"/>
+    <circle cx="4" cy="22" r="24" fill="none" stroke="#0b6e68" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="8 8"/>
     <g transform="translate(108 -6) rotate(-35)">
       <rect x="-30" y="-78" width="60" height="156" rx="30" fill="#ffffff"/>
       <path d="M-30 0 V-48 A30 30 0 0 1 30 -48 V0 Z" fill="#f2c27a"/>

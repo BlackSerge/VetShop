@@ -90,7 +90,7 @@ export default function ProductDetailPage() {
             </>
           ) : (
             <div className="flex h-full w-full flex-col justify-between p-6 text-white" role="img" aria-label={`${product.nombre}: sin imagen`}>
-              <span className="text-xs font-bold tracking-[0.12em] opacity-80">{plate.label.toUpperCase()}</span>
+              <plate.Icon className="h-14 w-14 self-end opacity-90" aria-hidden="true" />
               <span className="font-display text-3xl font-extrabold leading-tight">{categoryName}</span>
             </div>
           )}

@@ -67,7 +67,6 @@ export default function AdminCategoriesPage(): React.JSX.Element {
       nombre: (
         <span className="inline-flex items-center gap-3">
           <span className={`h-3 w-3 shrink-0 rounded-[3px] ${plate.bgClass}`} aria-hidden="true" />
-          <span className="tabular text-xs text-ink-faint">{String(plate.number).padStart(2, '0')}</span>
           <span className="font-medium">{category.nombre}</span>
         </span>
       ),

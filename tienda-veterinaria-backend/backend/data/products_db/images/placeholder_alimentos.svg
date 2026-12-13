@@ -1,13 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Alimentos (imagen de ejemplo)">
-  <rect width="600" height="600" fill="#4f6b42"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#f2662a"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+    <radialGradient id="h" cx="1" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <rect width="600" height="600" fill="url(#h)"/>
   <rect x="24" y="24" width="552" height="552" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-  <text x="56" y="84" font-family="Archivo, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#ffffff" fill-opacity="0.8">LÁMINA 01</text>
   <g transform="translate(300 300)">
     <ellipse cx="0" cy="-34" rx="132" ry="34" fill="#000000" fill-opacity="0.18"/>
     <circle cx="-62" cy="-58" r="20" fill="#e8d9b8"/><circle cx="-24" cy="-72" r="22" fill="#d9c49a"/><circle cx="18" cy="-66" r="21" fill="#e8d9b8"/><circle cx="58" cy="-56" r="19" fill="#d9c49a"/><circle cx="-36" cy="-44" r="19" fill="#d9c49a"/><circle cx="6" cy="-42" r="20" fill="#e8d9b8"/><circle cx="44" cy="-38" r="18" fill="#e8d9b8"/><circle cx="-80" cy="-36" r="16" fill="#e8d9b8"/><circle cx="84" cy="-34" r="15" fill="#d9c49a"/>
     <path d="M-150 -34 H150 L118 70 Q114 84 99 84 H-99 Q-114 84 -118 70 Z" fill="#f5f2fa"/>
     <path d="M-150 -34 H150 L146 -20 H-146 Z" fill="#ffffff"/>
-    <path d="M-112 30 H112" stroke="#4f6b42" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-112 30 H112" stroke="#c2410c" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
   </g>
   <text x="56" y="508" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="800" fill="#ffffff">Alimentos</text>
   <text x="56" y="546" font-family="Archivo, Arial, sans-serif" font-size="20" fill="#ffffff" fill-opacity="0.75">Imagen de ejemplo</text>

@@ -195,7 +195,6 @@ export default function ProductsPage() {
                     aria-hidden="true"
                   />
                   <span className="flex-1">{cat.nombre}</span>
-                  {plate && <span className="tabular text-xs text-ink-faint">{String(plate.number).padStart(2, "0")}</span>}
                 </button>
               </li>
             );

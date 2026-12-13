@@ -1,8 +1,11 @@
+import type { LucideIcon } from 'lucide-react';
+import { Bone, Pill, Bath, Tag, Volleyball, Leaf, Stethoscope, HeartPulse } from 'lucide-react';
+
 /**
- * Sistema de láminas: cada categoría tiene un número y un color fijos, iguales en la tienda, el panel y las
- * imágenes de ejemplo. Se asignan por slug (no por posición) para que no cambien según qué categorías existan.
+ * Color e icono de cada categoría, iguales en la tienda, el panel y las imágenes de ejemplo. Se asignan por slug
+ * (no por posición) para que no cambien según qué categorías existan.
  */
-const KNOWN_PLATES: Record<string, number> = {
+const KNOWN: Record<string, number> = {
   alimentos: 1,
   medicamentos: 2,
   'higiene-y-cuidado': 3,
@@ -14,27 +17,21 @@ const KNOWN_PLATES: Record<string, number> = {
 };
 
 // Clases literales: Tailwind solo genera las que aparecen escritas en el código.
-const PLATE_BG = ['bg-plate-1', 'bg-plate-2', 'bg-plate-3', 'bg-plate-4', 'bg-plate-5', 'bg-plate-6', 'bg-plate-7', 'bg-plate-8'];
-const PLATE_TEXT = ['text-plate-1', 'text-plate-2', 'text-plate-3', 'text-plate-4', 'text-plate-5', 'text-plate-6', 'text-plate-7', 'text-plate-8'];
+const FILL = ['plate-fill-1', 'plate-fill-2', 'plate-fill-3', 'plate-fill-4', 'plate-fill-5', 'plate-fill-6', 'plate-fill-7', 'plate-fill-8'];
+const ICONS: LucideIcon[] = [Bone, Pill, Bath, Tag, Volleyball, Leaf, Stethoscope, HeartPulse];
 
 export interface Plate {
+  /** Orden fijo de la categoría (1–8): sirve para ordenar, no se muestra. */
   number: number;
-  label: string;
   bgClass: string;
-  textClass: string;
+  Icon: LucideIcon;
 }
 
 const hashSlug = (slug: string) => [...slug].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 export const plateFor = (slug?: string | null): Plate => {
-  const number = (slug && KNOWN_PLATES[slug]) || (slug ? (hashSlug(slug) % 8) + 1 : 1);
-  const index = number - 1;
-  return {
-    number,
-    label: `Lámina ${String(number).padStart(2, '0')}`,
-    bgClass: PLATE_BG[index],
-    textClass: PLATE_TEXT[index],
-  };
+  const number = (slug && KNOWN[slug]) || (slug ? (hashSlug(slug) % 8) + 1 : 1);
+  return { number, bgClass: FILL[number - 1], Icon: ICONS[number - 1] };
 };
 
 /** Las imágenes de ejemplo del catálogo de demostración (no son fotos del producto). */
