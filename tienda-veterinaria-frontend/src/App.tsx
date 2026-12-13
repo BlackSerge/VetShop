@@ -115,7 +115,7 @@ const App = () => {
                   <Route path="usuarios/:id" element={<AdminUserDetailPage />} />
 
                   {/* Fallback Admin */}
-                  <Route path="*" element={<AdminPanelPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
               </Route>
           </Route>
           

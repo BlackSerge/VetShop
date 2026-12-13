@@ -133,7 +133,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-  const roleLabel = user.is_staff ? 'Staff' : user.is_vip ? 'Cliente VIP' : 'Cliente';
+  const roleLabel = user.is_superuser ? 'Superusuario' : user.is_staff ? 'Staff' : user.is_vip ? 'Cliente VIP' : 'Cliente';
   const tabClass = (selected: boolean) =>
     `-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors duration-200 ${
       selected ? 'border-brand text-brand-ink' : 'border-transparent text-ink-soft hover:text-ink'

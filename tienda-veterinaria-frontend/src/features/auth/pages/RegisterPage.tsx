@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuthStore } from '../store/useAuthStore';
 import { getErrorMessage } from '@/utils/errorHandler';
@@ -16,6 +16,7 @@ export default function RegisterPage() {
   const [password2, setPassword2] = useState('');
   const [loading, setLoading] = useState(false);
   const { register } = useAuthStore();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -39,6 +40,8 @@ export default function RegisterPage() {
           setLoading(false);
       }
   };
+
+  if (isAuthenticated) return <Navigate to="/" replace />;
 
   return (
     <div className="mx-auto w-full max-w-md px-4 py-12 sm:py-16">

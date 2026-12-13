@@ -180,6 +180,13 @@
     text-underline-offset: 0.2em;
   }
 
+  /* Los buscadores tienen su propio botón de borrar: fuera el nativo de Chrome y Safari. */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   * {
     scrollbar-color: var(--line-strong) transparent;
     scrollbar-width: thin;

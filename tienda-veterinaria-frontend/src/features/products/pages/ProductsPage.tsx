@@ -79,6 +79,11 @@ export default function ProductsPage() {
   const brands = (brandsData || []).filter((b) => b && b.trim() !== "");
 
   const { data: productsData, isLoading, isPlaceholderData } = useProducts(filters, currentPage, PAGE_SIZE);
+
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const products = productsData?.results || [];
   const productsCount = productsData?.count || 0;
   const totalPages = Math.ceil(productsCount / PAGE_SIZE);
@@ -395,7 +400,7 @@ export default function ProductsPage() {
             <nav className="mt-10 flex items-center justify-center gap-1" aria-label="Paginación">
               <button
                 type="button"
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                onClick={() => goToPage(Math.max(currentPage - 1, 1))}
                 disabled={currentPage === 1 || isPlaceholderData}
                 aria-label="Página anterior"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-sunken disabled:pointer-events-none disabled:opacity-35"
@@ -409,7 +414,7 @@ export default function ProductsPage() {
                   <button
                     key={item}
                     type="button"
-                    onClick={() => setCurrentPage(item)}
+                    onClick={() => goToPage(item)}
                     aria-current={item === currentPage ? "page" : undefined}
                     className={`tabular h-10 min-w-10 rounded-sm px-2 text-sm font-semibold transition-colors ${
                       item === currentPage ? "bg-brand text-on-brand" : "text-ink hover:bg-sunken"
@@ -421,7 +426,7 @@ export default function ProductsPage() {
               )}
               <button
                 type="button"
-                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                onClick={() => goToPage(Math.min(currentPage + 1, totalPages))}
                 disabled={currentPage === totalPages || isPlaceholderData}
                 aria-label="Página siguiente"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-sunken disabled:pointer-events-none disabled:opacity-35"

@@ -28,6 +28,7 @@ export default function CartPage() {
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
   const sortedItems = [...cartItems].sort((a, b) => a.id - b.id);
+  const units = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleUpdateQuantity = async (itemId: number, currentQuantity: number, change: number) => {
     const newQuantity = currentQuantity + change;
@@ -93,6 +94,7 @@ export default function CartPage() {
         <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Tu carrito</h1>
         <p className="tabular text-ink-soft">
           {cartItems.length} {cartItems.length === 1 ? 'producto' : 'productos'}
+          {units !== cartItems.length && ` · ${units} unidades`}
         </p>
       </div>
 
@@ -196,14 +198,18 @@ export default function CartPage() {
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={confirmRemoveItem}
-        message="¿Eliminar este producto del carrito?"
+        title="Quitar del carrito"
+        message="¿Quitar este producto del carrito?"
+        confirmLabel="Quitar"
       />
 
       <ConfirmModal
         isOpen={isClearModalOpen}
         onClose={() => setIsClearModalOpen(false)}
         onConfirm={confirmClearCart}
-        message="¿Estás seguro de que deseas vaciar todo el carrito?"
+        title="Vaciar carrito"
+        message="Se quitarán todos los productos del carrito."
+        confirmLabel="Vaciar"
       />
     </div>
   );

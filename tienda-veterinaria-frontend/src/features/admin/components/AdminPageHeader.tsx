@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Helmet } from 'react-helmet-async';
 
 interface AdminPageHeaderProps {
   title: string;
@@ -10,6 +11,9 @@ interface AdminPageHeaderProps {
 export default function AdminPageHeader({ title, description, actions, back }: AdminPageHeaderProps) {
   return (
     <div className="mb-8">
+      <Helmet>
+        <title>{`${title} · Admin VetShop`}</title>
+      </Helmet>
       {back && <div className="mb-4">{back}</div>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
