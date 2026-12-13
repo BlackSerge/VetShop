@@ -1,11 +1,11 @@
 # VetShop — Auditoría de seguridad y plan de remediación
 
-Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-11**.
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-13**.
 Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
 
 ## Dónde estamos
 
-**Fase actual: 8 (frontend: verificación en el navegador y rediseño), en curso.** La Fase 7 (calidad) se cerró el 2026-12-11. Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 9 (publicación y limpieza del repositorio remoto), pendiente de empezar.** La Fase 8 (frontend) se cerró el 2026-12-13. Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -18,8 +18,8 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 5 | Stripe: `charges`, reembolsos, mantenimiento periódico (la reserva de stock, descartada) | Completada (2026-12-11) |
 | 6 | Recuperación del historial de Git | Completada (2026-12-11) |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend, logging, carga diferida del admin) | Completada (2026-12-11) |
-| 8 | Frontend: verificación en el navegador (tienda y admin), rediseño profesional con un sistema de diseño propio y tema claro/oscuro sincronizado; validación integral | En curso |
-| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Pendiente; requiere la 6 |
+| 8 | Frontend: verificación en el navegador (tienda y admin), rediseño profesional con un sistema de diseño propio y tema claro/oscuro sincronizado; validación integral | Completada (2026-12-13) |
+| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Siguiente |
 
 Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de GitHub · §5 decisiones · §6 hoja de ruta ·
 §7 riesgos vigentes · §8 pruebas · §9 commits · §10 lecciones.
@@ -98,9 +98,9 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 8g | Detalles del barrido en el navegador: un solo botón de borrar en los buscadores, errores de la API con el nombre del campo en español, `/register` con sesión iniciada lleva al inicio, el carrito indica líneas y unidades, modales de quitar y vaciar con textos claros, la paginación vuelve arriba, rol «Superusuario» en el perfil, título de pestaña en cada página del panel y 404 en rutas desconocidas del panel | Completada (2026-12-13), con tests de `getErrorMessage` | ver `git log --grep=8g` |
 | 8h | Borrar un producto ya vendido borraba sus líneas de pedido (`OrderItem.product` con `on_delete=CASCADE`): el pedido conservaba el total pero perdía qué se compró. Ahora `PROTECT` (migración `pedidos.0006`, sin cambios en las tablas) y el panel responde 409 con «desactívalo en lugar de borrarlo» | Completada (2026-12-13), aprobada por el propietario, con pruebas; verificada en el navegador. Al desplegar: aplicar la migración (Fase 9) | ver `git log --grep=8h` |
 | 8i | Flujos de cuenta probados en el navegador (registro, fusión del carrito de invitado, login y logout, cambio de contraseña, pago con 3D Secure): el login fallido recargaba la página y borraba el usuario escrito; el checkout no rellenaba el email de la cuenta; el aria del carrito decía «1 productos» | Completada (2026-12-13) | ver `git log --grep=8i` |
-| 8k | Borrar una cuenta (el cliente desde su perfil o el admin) borraba en cascada sus pedidos e intentos de pago, incluido un pago cobrado cuyo webhook aún no había llegado. Decisión del propietario: anonimizar. `UserService.anonymize_account` desactiva la cuenta, cambia usuario y email por `borrado-<id>`, vacía nombre y apellidos, quita staff, superusuario y VIP, invalida la contraseña y las sesiones, y borra carrito, reseñas e historial de actividad (guarda IPs); pedidos e intentos se conservan con sus datos de envío como registro de la venta. `Order.user`, `PaymentAttempt.user` y `PaymentIncident.user` pasan a `PROTECT` (migración `pedidos.0007`, sin cambios en las tablas). Textos del perfil y del panel actualizados | Completada (2026-12-13) con pruebas y mutaciones (`usuarios/test/test_account_anonymization.py`); verificada en el navegador (cuenta de prueba `qa_fase8` anonimizada, su pedido se conserva). Al desplegar: aplicar la migración (Fase 9) | ver `git log --grep=8k` |
 | 8j | Pagos de prueba sin pedido en local: el webhook respondía 400 sin decir por qué. Causas del entorno, no del código: el contenedor del API tenía `STRIPE_WEBHOOK_SECRET` fijado como variable propia (con prioridad sobre el `.env`) y el reloj del equipo iba una hora adelantado, así que la firma de Stripe quedaba fuera de la tolerancia de 300 s. El secreto del listener no cambia al reiniciarlo (comprobado por huella). Ahora el rechazo queda en el log con su motivo, sin cuerpo ni cabecera de firma | Completada (2026-12-13) con pruebas (`pedidos/test_webhook_rejections.py`); los dos pagos de prueba pendientes crearon sus pedidos al reenviar los eventos, sin duplicados | ver `git log --grep=8j` |
-| Fases 8–9 | Frontend (verificación y rediseño), publicación | Fase 8 en curso; la 9, bloqueada por el incidente | — |
+| 8k | Borrar una cuenta (el cliente desde su perfil o el admin) borraba en cascada sus pedidos e intentos de pago, incluido un pago cobrado cuyo webhook aún no había llegado. Decisión del propietario: anonimizar. `UserService.anonymize_account` desactiva la cuenta, cambia usuario y email por `borrado-<id>`, vacía nombre y apellidos, quita staff, superusuario y VIP, invalida la contraseña y las sesiones, y borra carrito, reseñas e historial de actividad (guarda IPs); pedidos e intentos se conservan con sus datos de envío como registro de la venta. `Order.user`, `PaymentAttempt.user` y `PaymentIncident.user` pasan a `PROTECT` (migración `pedidos.0007`, sin cambios en las tablas). Textos del perfil y del panel actualizados | Completada (2026-12-13) con pruebas y mutaciones (`usuarios/test/test_account_anonymization.py`); verificada en el navegador (cuenta de prueba `qa_fase8` anonimizada, su pedido se conserva). Al desplegar: aplicar la migración (Fase 9) | ver `git log --grep=8k` |
+| Fase 9 | Publicación | Pendiente; requiere limpiar el remoto (§4) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -366,14 +366,16 @@ Tareas manuales del propietario (fuera del alcance del asistente):
   `backend.settings.prod`.
 - Mejora posterior a la auditoría: un `docker-compose.yml` de desarrollo (PostgreSQL y API) para que un clon arranque con
   `docker compose up` y la base de datos no dependa del `.env`.
+- Al publicar (Fase 9): aplicar las migraciones `pedidos.0006` y `pedidos.0007` (solo cambian el comportamiento al
+  borrar; no alteran las tablas).
 - Al publicar (Fase 9): definir `MAINTENANCE_TOKEN` en Render y, en GitHub, el secreto `MAINTENANCE_TOKEN` y la variable
   `MAINTENANCE_URL` para activar `.github/workflows/maintenance.yml` (gratis; sin Cron Job de pago). Añadir
   `MAINTENANCE_TOKEN` a `.env.production.example`. **No crear el secreto en GitHub hasta limpiar el remoto** (las
   ramas comprometidas contienen workflows que vuelcan los secretos).
 
 Frontend (Fase 8): desde la Fase 7 el build comprueba los tipos, ESLint cubre `.ts`/`.tsx` y hay tests de Vitest
-(el `expected_stock` de A-05 y el refresco único de V6 están cubiertos). Falta verificar en el navegador el panel
-completo y los campos de contraseña actual del perfil (V8 y P8). La Fase 8 añade un rediseño profesional
+(el `expected_stock` de A-05 y el refresco único de V6 están cubiertos). La Fase 8 (cerrada el 2026-12-13) verificó en
+el navegador la tienda, el panel y los flujos de cuenta y pago (8a–8k) y añadió un rediseño profesional
 (`tienda-veterinaria-frontend/PRODUCT.md`): sistema de diseño con tokens, tema claro/oscuro con una sola transición
 y pulido de cada pantalla, conservando funciones y contratos de la API. La subida de imágenes en local falla sin
 credenciales de Cloudinary (`Must supply api_key`); su prueba real queda para la Fase 9. Las cabeceras de seguridad y la CSP (B3) ya están en
@@ -421,7 +423,8 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual (2026-12-10, tras la 5c): SQLite 684 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas. Anterior: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
+- Estado actual (2026-12-13, cierre de la Fase 8): SQLite 731 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas;
+  frontend: 18 tests de Vitest y build correctos. Anterior (2026-12-10, tras la 5c): SQLite 684 passed y 92 skipped. Más antiguo: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
   definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
   entonces).
 - **Criterio de cierre de una tarea:** suite SQLite y PostgreSQL en verde, `manage.py check` en test, dev y prod,
@@ -462,6 +465,18 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+a637b06 8k     feat(usuarios): deleting an account anonymizes it and keeps its orders
+6a2de3b 8j     fix(pedidos): log why a Stripe webhook is rejected
+710904e 8i     fix(frontend): keep the username after a failed login and prefill the checkout email
+f60d359 8h     fix(pedidos): never delete the order lines of a sold product
+c30c9ff 8g     fix(frontend): small issues found in the browser sweep
+4f4ed68 8f     fix(productos): an offer price must be lower than the price
+d99c95e 8e     style(ui): livelier category colours and accents
+b671e0f 8d     fix(frontend): send expired sessions and Stripe returns to the right page
+8db00f6 8c     feat(usuarios): editable account page and permission-aware actions
+304083c 8b     fix(pedidos): correct the admin dashboard figures
+7257f77 8a     feat(ui): redesign the store and admin panel
+59e686c Cierre 7  docs: close phase 7 and open the frontend redesign (phase 8)
 95e0fad 7f     perf(frontend): load the admin panel on demand
 f123f89 I2     feat(usuarios): record staff edits of customer accounts
 6ffe427 P2     fix(logging): log unexpected errors and stop leaking upload errors
@@ -519,7 +534,9 @@ difieren por finales de línea (CRLF en disco, LF en el índice); no se normaliz
 - Aserciones sobre objetos en memoria sin `refresh_from_db()` no prueban el estado persistido.
 - `ModelAdmin.changeform_view` envuelve todo POST en `transaction.atomic`: nada externo en `save_model`.
 - Un reloj desajustado (sin NTP) invalida las firmas de webhook de Stripe por la tolerancia de 300 s: ante un 400 en el
-  webhook, comprobar primero `timedatectl` antes de sospechar de la clave.
+  webhook, comprobar primero `timedatectl` antes de sospechar de la clave. Volvió a pasar el 2026-12-13 (reloj una hora
+  adelantado), junto con un `STRIPE_WEBHOOK_SECRET` fijado como variable del contenedor que tapaba el `.env`; desde 8j el
+  log dice el motivo del rechazo.
 - `docker run -v <ruta inexistente>` crea un directorio vacío en el host con ese nombre (llegó a crear uno en lugar de
   un `.env.local`): comprobar que el archivo existe antes de montarlo.
 - El `.env` real no se enmascara si solo contiene valores locales; los secretos de producción viven solo en los paneles
