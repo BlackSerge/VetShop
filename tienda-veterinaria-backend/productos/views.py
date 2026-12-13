@@ -1,4 +1,6 @@
 import logging
+
+from django.db.models import ProtectedError
 from typing import Optional
 from rest_framework import generics, filters, permissions, serializers, status
 from rest_framework.pagination import PageNumberPagination
@@ -244,6 +246,15 @@ class ProductoAdminRetrieveUpdateDestroyAPIView(
     queryset = Producto.objects.all()
     permission_classes = [permissions.IsAdminUser]
     lookup_field = "slug"
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Este producto ya tiene ventas: desactívalo en lugar de borrarlo."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
     def get_serializer_class(self):
         if self.request.method == "GET":

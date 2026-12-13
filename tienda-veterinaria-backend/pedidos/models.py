@@ -34,7 +34,8 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, related_name='items', on_delete=models.CASCADE)
-    product = models.ForeignKey(Producto, related_name='order_items', on_delete=models.CASCADE)
+    # PROTECT: las líneas de pedido son el historial de compras; un producto vendido se desactiva, no se borra.
+    product = models.ForeignKey(Producto, related_name='order_items', on_delete=models.PROTECT)
     price = models.DecimalField(max_digits=10, decimal_places=2) 
     quantity = models.PositiveIntegerField(default=1)
 

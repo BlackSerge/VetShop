@@ -423,7 +423,7 @@ def test_status_for_staff(admin_client):
     assert data["advisory_lock"]["supported"] is False  # SQLite
     assert data["external_payment_calls"]["open"] == 1
     assert data["migrations"]["operaciones"] == "0002_cache_table"
-    assert data["migrations"]["pedidos"] == "0005_payment_attempt_resolution_coherent"
+    assert data["migrations"]["pedidos"] == "0006_order_item_product_protect"
 
 
 def test_status_not_published_in_api_schema():

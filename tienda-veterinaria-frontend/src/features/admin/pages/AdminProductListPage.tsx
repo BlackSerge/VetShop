@@ -9,6 +9,7 @@ import AdminPagination from '../components/AdminPagination';
 import RowAction from '../components/RowAction';
 import { fieldClass } from '../components/fieldStyles';
 import { formatPrice } from '@/utils/format';
+import { getErrorMessage } from '@/utils/errorHandler';
 import { plateFor } from '@/features/products/plates';
 import { ConfirmModal } from '@/shared';
 import type { ProductoCreateUpdate, SelectOption, Categoria } from '../types';
@@ -105,7 +106,7 @@ export default function AdminProductListPage(): React.JSX.Element {
       fetchProducts();
     } catch (err) {
       console.error("Error deleting product:", err);
-      toast.error("Error al eliminar el producto.");
+      toast.error(getErrorMessage(err));
     } finally {
       setIsModalOpen(false);
       setProductToDelete(null);
