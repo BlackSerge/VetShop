@@ -116,8 +116,8 @@ api.interceptors.response.use(
           
           if (!toast.isActive(TOAST_ID_AUTH)) {
              toast.info("Sesión caducada.", { toastId: TOAST_ID_AUTH });
-             if (!window.location.hash.includes('login')) {
-                 window.location.href = '/#/login';
+             if (window.location.pathname !== '/login') {
+                 window.location.href = '/login';
              }
           }
           return Promise.reject(refreshError);

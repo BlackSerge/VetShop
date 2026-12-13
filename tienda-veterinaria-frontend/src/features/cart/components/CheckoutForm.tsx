@@ -43,7 +43,7 @@ export default function CheckoutForm() {
         const { error, paymentIntent } = await stripe.confirmPayment({
           elements,
           confirmParams: {
-            return_url: `${window.location.origin}/#/success`, 
+            return_url: `${window.location.origin}/success`, 
           },
           redirect: "if_required",
         });
