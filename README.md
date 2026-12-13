@@ -23,6 +23,8 @@ El proyecto se está reconstruyendo a partir de una auditoría de seguridad comp
 - [`docs/AUDITORIA.md`](docs/AUDITORIA.md): hallazgos, estado de cada tarea, decisiones, riesgos y hoja de ruta.
 - [`docs/arquitectura/pagos.md`](docs/arquitectura/pagos.md): diseño del flujo de pagos (instantánea, idempotencia, bloqueos, webhook, congelación).
 
+Desde `v1.0.0` (la reestructuración del proyecto) los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) (`feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `build`, `chore`, `style`); la relación entre commits y tareas de la auditoría está en [`docs/AUDITORIA.md`](docs/AUDITORIA.md) §9. Los commits anteriores conservan sus mensajes originales.
+
 ---
 
 ## 🧰 Stack Tecnológico
