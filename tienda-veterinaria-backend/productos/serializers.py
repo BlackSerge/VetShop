@@ -164,6 +164,17 @@ class ProductoCreateUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El precio debe ser un valor positivo.")
         return value
 
+    def validate(self, attrs):
+        # La oferta es el precio que se cobra (get_precio_actual): si no es menor que el precio, la tienda cobraría
+        # lo mismo o más de lo que anuncia como precio normal.
+        precio = attrs.get('precio', getattr(self.instance, 'precio', None))
+        oferta = attrs.get('precio_oferta', getattr(self.instance, 'precio_oferta', None))
+        if precio is not None and oferta is not None and oferta >= precio:
+            raise serializers.ValidationError(
+                {'precio_oferta': ["El precio de oferta debe ser menor que el precio."]}
+            )
+        return attrs
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 ALLOWED_IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
 ALLOWED_IMAGE_TYPES = ('image/jpeg', 'image/png', 'image/webp', 'image/gif')
