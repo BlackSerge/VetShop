@@ -46,7 +46,7 @@ cp .env.example .env
 | `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |
 | `STRIPE_WEBHOOK_SECRET` | Sí | Verificación de la firma del webhook `/api/pedidos/webhook/` |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca. En local no hacen falta: los correos se imprimen en la consola del servidor |
-| `FRONTEND_URL` | Sí en producción | Enlaces de recuperación de contraseña (por defecto `http://localhost:5173`); en producción debe empezar por `https://` o el servicio no arranca |
+| `FRONTEND_URL` | Sí en producción | Origen del frontend: base de los enlaces de recuperación de contraseña y único origen admitido por CORS y CSRF en producción (por defecto `http://localhost:5173`); en producción debe ser un origen `https://` sin ruta ni `/` final (p. ej. `https://vetshop-fullstack.vercel.app`) o el servicio no arranca |
 | `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
 | `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
 | `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |

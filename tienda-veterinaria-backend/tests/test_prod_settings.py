@@ -111,10 +111,16 @@ def test_the_applications_have_a_console_logger():
         assert logging_config["loggers"][name]["handlers"] == ["console"]
 
 
-@pytest.mark.parametrize("value", [None, "http://vetshop.example", "localhost:5173"])
-def test_production_requires_an_https_frontend_url(value):
+@pytest.mark.parametrize("value", [
+    None, "http://vetshop.example", "localhost:5173", "https://vetshop.example/", "https://vetshop.example/tienda",
+])
+def test_production_requires_an_https_frontend_origin(value):
     with pytest.raises(AssertionError, match="RuntimeError.*FRONTEND_URL"):
         load_prod("FRONTEND_URL", FRONTEND_URL=value)
+
+
+def test_cors_and_csrf_only_trust_the_frontend_url():
+    assert load_prod("CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS") == [["https://vetshop.example"]] * 2
 
 
 @pytest.mark.parametrize("value", [None, "admin/", "/admin/", "panel"])

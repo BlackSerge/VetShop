@@ -2,6 +2,7 @@ from .base import *
 import dj_database_url
 import cloudinary
 import os
+import re
 
 DEBUG = False
 
@@ -12,12 +13,9 @@ DATABASES = {
     'default': dj_database_url.config(conn_max_age=600, ssl_require=True)
 }
 
-CORS_ALLOWED_ORIGINS = [
-    "https://vetshop-fullstack.vercel.app",
-]
-CSRF_TRUSTED_ORIGINS = [
-    "https://vetshop-fullstack.vercel.app",
-]
+# El dominio del frontend se define una sola vez, en FRONTEND_URL (validada abajo como origen https sin ruta).
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
+CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 
 cloudinary.config(
     cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
@@ -90,8 +88,9 @@ _require(
 )
 _require(
     "FRONTEND_URL", FRONTEND_URL,
-    valid=lambda v: v.startswith("https://"),
-    hint="debe empezar por https://; los enlaces de restablecimiento de contraseña la usan",
+    valid=lambda v: re.fullmatch(r"https://[^/?#\s]+", v) is not None,
+    hint="origen https sin ruta ni / final, p. ej. https://vetshop.vercel.app; es el origen permitido por CORS "
+    "y la base de los enlaces de restablecimiento de contraseña",
 )
 _require(
     "ADMIN_URL", ADMIN_URL,
