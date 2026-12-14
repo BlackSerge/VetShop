@@ -9,7 +9,7 @@ Vercel ni Cloudinary: solo Stripe en modo test si quieres probar pagos.
 |---|---|---|
 | Base de datos | PostgreSQL local (`DATABASE_URL`) | Neon |
 | Imágenes de productos | Archivos de ejemplo servidos por Django (`/media/seed/`) | Cloudinary |
-| Correo | Se imprime en la consola del servidor | SMTP (Gmail con contraseña de aplicación) |
+| Correo | Se imprime en la consola del servidor | SMTP (ver [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md#correo)) |
 | Stripe | Claves `sk_test_…` y webhook con Stripe CLI | Claves del entorno de Render |
 | Ajustes | `backend.settings.dev` (`DEBUG=True`) | `backend.settings.prod` |
 
@@ -126,7 +126,7 @@ las credenciales de producción.
 
 ## Producción
 
-Las plantillas `.env.production.example` del backend (Render) y del frontend (Vercel) listan todas las variables
+Guía paso a paso: [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md). Las plantillas `.env.production.example` del backend (Render) y del frontend (Vercel) listan todas las variables
 con `<placeholders>`. Pega su contenido en el panel de cada servicio (Render: Environment > Add from .env; Vercel:
 Settings > Environment Variables, pegando el bloque en el primer campo) y sustituye cada valor allí. No rellenes
 los archivos del repositorio con valores reales. Render define `RENDER_EXTERNAL_HOSTNAME` y `PORT`: no las pegues.
@@ -148,4 +148,5 @@ Usan SQLite en memoria y credenciales ficticias; no tocan tu base de datos. Más
 | El catálogo no muestra imágenes | Ejecuta `migrate_products_from_json` con el servidor en `http://localhost:8000`, o pasa `--media-base-url`. |
 | Los enlaces del correo apuntan a otro puerto | Ajusta `FRONTEND_URL` y reinicia el servidor. |
 | `Stripe webhook signature invalid` | `STRIPE_WEBHOOK_SECRET` no es el `whsec_…` que imprime `stripe listen` en esta sesión. |
+| Todos los webhooks dan 400 aunque el secreto es correcto | El reloj del equipo está desfasado: Stripe rechaza firmas con más de 5 minutos de diferencia. Sincroniza la hora. |
 | Demasiados intentos al iniciar sesión o pedir un restablecimiento | Los límites de peticiones se aplican también en local; espera un minuto. |

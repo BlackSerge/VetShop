@@ -1,11 +1,11 @@
 # VetShop — Auditoría de seguridad y plan de remediación
 
-Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-13**.
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-14**.
 Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
 
 ## Dónde estamos
 
-**Fase actual: 9 (publicación y limpieza del repositorio remoto), pendiente de empezar.** La Fase 8 (frontend) se cerró el 2026-12-13. Las secciones del documento (§1…§11) y las fases del trabajo
+**Fase actual: 9 (publicación), en curso.** El repositorio se recreó limpio como `BlackSerge/VetShop` y la aplicación está desplegada en Render y Vercel (2026-12-13); quedan las comprobaciones de producción y la configuración del mantenimiento (§6). Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -19,7 +19,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 6 | Recuperación del historial de Git | Completada (2026-12-11) |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend, logging, carga diferida del admin) | Completada (2026-12-11) |
 | 8 | Frontend: verificación en el navegador (tienda y admin), rediseño profesional con un sistema de diseño propio y tema claro/oscuro sincronizado; validación integral | Completada (2026-12-13) |
-| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Siguiente |
+| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | En curso: publicado y desplegado (2026-12-13) |
 
 Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de GitHub · §5 decisiones · §6 hoja de ruta ·
 §7 riesgos vigentes · §8 pruebas · §9 commits · §10 lecciones.
@@ -27,23 +27,25 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 ## 1. Resumen
 
 - **Qué se hizo:** una auditoría completa (código, dependencias, Git, despliegue) y una remediación por fases,
-  cada tarea en su propio commit local con pruebas. Todo el trabajo está en `main` y es **local**: nada se ha
-  publicado ni desplegado (`origin/main` sigue en `964b6c0`, la raíz huérfana; en local la historia se reescribió en la
-  Fase 6, §4.3).
+  cada tarea en su propio commit con pruebas. El 2026-12-13 se borró el repositorio comprometido, se creó
+  `BlackSerge/VetShop` con solo `main` y el tag `v1.0.0`, y se desplegó en Render (API) y Vercel (frontend).
 - **Corregido:** despliegue y compatibilidad (Fase 1), tests y contraseñas (Fase 2), congelación operativa para
   desplegar sin pagos en vuelo, y el núcleo de pagos: IDOR del pago (V1), importe pagado frente al pedido (V2),
   PaymentIntents idempotentes, pagos tardíos y múltiples, inventario atómico en pagos, correo por Outbox,
   administración de pagos fuera de la transacción del admin y fusión atómica del carrito.
   Autenticación y configuración (Fase 3): límites de peticiones, JWT con blacklist, permisos de cuentas, secretos y HSTS
   en producción, login y perfil endurecidos y entradas validadas.
-- **Pendiente:** el resto de defectos de la revisión de pagos (el barrido de A-03, aplazado), dependencias (Fase 4), Stripe/reembolsos (Fase 5), recuperación del
-  historial Git (Fase 6), calidad (Fase 7), verificación y rediseño del frontend (Fase 8) y publicación (Fase 9).
+- **Después:** dependencias (Fase 4), Stripe y reembolsos (Fase 5), recuperación del historial Git (Fase 6), calidad
+  (Fase 7) y verificación y rediseño del frontend (Fase 8), todas completadas. **Pendiente:** cerrar la Fase 9 con las
+  comprobaciones de producción (§6) y el barrido de A-03, aplazado.
 - **Incidente:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia y el propietario
-  confirmó la rotación de secretos y la revisión de cuentas (2026-12-03); queda limpiar el repositorio remoto (Fase 9).
+  confirmó la rotación de secretos y la revisión de cuentas (2026-12-03). El repositorio remoto se borró y se creó de
+  nuevo limpio el 2026-12-13 (§4.2).
 - **Entorno local (2026-12-09):** la aplicación corre en local con Docker (PostgreSQL 18 desechable, API en `dev`, Stripe CLI
   para el webhook) y el backend está verificado con Stripe en modo test (§8.1). Falta confirmar el pago desde la interfaz
   de React (pago completo de 115,00 USD con webhook entregado por el CLI, pedido `PAID` y stock descontado).
-- **Riesgo global actual: medio**, a la espera de la prueba de producción y de las Fases 4–9.
+- **Riesgo global actual: bajo**, a falta de las comprobaciones de producción de §6 (`TRUSTED_PROXY_COUNT`, webhook,
+  pago, correo y subida de imágenes).
 
 ## 2. Estado de las tareas
 
@@ -105,6 +107,7 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 9b | Primer despliegue en Vercel. La CSP de `vercel.json` se cambió a `https://vetshop.onrender.com` porque el navegador bloqueaba las llamadas a ese dominio, pero era un error: ese dominio salía de una `VITE_API_BASE_URL` mal puesta y el servicio real es `https://vetshop-api.onrender.com` (lo corrige 9d). En Vercel, el comando de instalación heredado del proyecto anterior (`npm install --legacy-peer-deps`) no instalaba `@testing-library/dom` y rompía `tsc`; el propietario lo cambió a pnpm con el lockfile | Completada (2026-12-13) | ver `git log --grep=9b` |
 | 9c | El dominio del frontend estaba escrito a mano en `CORS_ALLOWED_ORIGINS` y `CSRF_TRUSTED_ORIGINS` de `prod.py`, repetido respecto a `FRONTEND_URL`. Ahora ambos salen de `FRONTEND_URL`, que en producción debe ser un origen `https://` sin ruta ni `/` final (así los enlaces de recuperación tampoco quedan con `//`). La CSP de `vercel.json` mantiene el dominio de la API escrito: Vercel no admite variables en ese archivo y una CSP debe ser explícita. No se admiten las URLs de cada despliegue de Vercel ni comodines `*.vercel.app` | Completada (2026-12-13), aprobada por el propietario, con pruebas y mutaciones (`tests/test_prod_settings.py`) | ver `git log --grep=9c` |
 | 9d | Corrección de 9b: la CSP de `vercel.json` vuelve a permitir `connect-src` hacia `https://vetshop-api.onrender.com`, la URL real de la API (comprobada en el log de despliegue de Render y con `GET /api/productos/categorias/`, que responde 200). Causa del error: se dedujo el dominio de un mensaje del navegador sin comprobarlo en Render. En Vercel, `VITE_API_BASE_URL` debe ser `https://vetshop-api.onrender.com/api` (con `https://` y terminada en `/api`): sin `/api` las rutas dan 404 y sin `https://` el navegador pide a la propia web y recibe su HTML | Completada (2026-12-14) | ver `git log --grep=9d` |
+| 9e | Documentación final: README principal reescrito (demo en vivo, capturas nuevas de la tienda, el panel y el móvil en `docs/screenshots/`, funcionalidades, aspectos técnicos, arquitectura y puesta en marcha), guía de producción `docs/DESPLIEGUE.md` con los problemas encontrados en el primer despliegue, archivo `LICENSE` (MIT, ya anunciada en el README), y READMEs del backend y del frontend al día (Swagger ya publicado, SMTP en el plan gratuito de Render, mantenimiento, Vercel). Se retiran las capturas antiguas (`docs/*.PNG`) | Completada (2026-12-14) | ver `git log --grep=9e` |
 | Fase 9 | Publicación: recrear el repositorio, subir `main` y `v1.0.0`, reconectar Render y Vercel, desplegar y comprobar | En curso | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
@@ -297,7 +300,7 @@ llega a Render, la visibilidad de los logs de Actions y dos llamadas válidas si
 | Rotar `SECRET_KEY`, Stripe (secreta y webhook), Cloudinary, contraseña de aplicación de Gmail y los secretos de los environments de GitHub | Confirmado por el propietario (2026-12-03) |
 | Regenerar la CA y el certificado de mkcert | Confirmado por el propietario (2026-12-03) |
 | Revisar Render y Vercel por variables, deployments o integraciones ajenos | Confirmado por el propietario (2026-12-03) |
-| Limpiar el repositorio remoto (ramas y workflows maliciosos, secretos del historial) | Pendiente (Fase 9) |
+| Limpiar el repositorio remoto (ramas y workflows maliciosos, secretos del historial) | Hecho (2026-12-13): el propietario borró `BlackSerge/vetshop-fullstack` (sin forks) y creó `BlackSerge/VetShop`; solo se publicaron `main` y `v1.0.0`, comprobado con `git ls-remote` |
 
 ### 4.3. Restricciones
 
@@ -358,7 +361,8 @@ Definición de lo pendiente (detalle del diseño de pagos en [arquitectura/pagos
 
 Dependencias: V4 (límites de peticiones) cubre la repetición de reconciliaciones y R-01; la Fase 9 depende de la 6 y del incidente.
 
-Tareas manuales del propietario (fuera del alcance del asistente):
+Tareas manuales del propietario (fuera del alcance del asistente). El procedimiento de producción completo está en
+[`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 - Comprobar en Neon antes de añadir `CHECK (stock >= 0)`: `SELECT count(*) FROM productos_producto WHERE stock < 0;` (debe dar 0).
 - Cancelar en Stripe los PaymentIntents del flujo anterior antes de desplegar la Etapa 1.
@@ -372,11 +376,12 @@ Tareas manuales del propietario (fuera del alcance del asistente):
 - Mejora posterior a la auditoría: un `docker-compose.yml` de desarrollo (PostgreSQL y API) para que un clon arranque con
   `docker compose up` y la base de datos no dependa del `.env`.
 - Al publicar (Fase 9): aplicar las migraciones `pedidos.0006` y `pedidos.0007` (solo cambian el comportamiento al
-  borrar; no alteran las tablas).
+  borrar; no alteran las tablas). **Hecho:** el contenedor las aplica al arrancar; el log del despliegue de `221287a`
+  (2026-12-14) muestra «No migrations to apply».
 - Al publicar (Fase 9): definir `MAINTENANCE_TOKEN` en Render y, en GitHub, el secreto `MAINTENANCE_TOKEN` y la variable
   `MAINTENANCE_URL` para activar `.github/workflows/maintenance.yml` (gratis; sin Cron Job de pago). Añadir
-  `MAINTENANCE_TOKEN` a `.env.production.example`. **No crear el secreto en GitHub hasta limpiar el remoto** (las
-  ramas comprometidas contienen workflows que vuelcan los secretos).
+  `MAINTENANCE_TOKEN` a `.env.production.example`. El remoto ya está limpio (2026-12-13), así que el secreto puede
+  crearse; GitHub Actions tiene que estar habilitado en el repositorio nuevo.
 
 Frontend (Fase 8): desde la Fase 7 el build comprueba los tipos, ESLint cubre `.ts`/`.tsx` y hay tests de Vitest
 (el `expected_stock` de A-05 y el refresco único de V6 están cubiertos). La Fase 8 (cerrada el 2026-12-13) verificó en
@@ -470,6 +475,12 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+3f442d3 9d     fix(frontend): point the CSP back to the real API URL
+221287a 9c     fix(settings): derive the CORS and CSRF origins from FRONTEND_URL
+7cb4e3d 9b     fix(frontend): allow the new Render API URL in the CSP
+0fa979a 9a     docs: note the commit convention and prepare the publication
+fb269ae 8l     feat(ui): bring back the featured products carousel
+baffe0c Cierre 8  docs: close phase 8 (frontend verification and redesign)
 a637b06 8k     feat(usuarios): deleting an account anonymizes it and keeps its orders
 6a2de3b 8j     fix(pedidos): log why a Stripe webhook is rejected
 710904e 8i     fix(frontend): keep the username after a failed login and prefill the checkout email

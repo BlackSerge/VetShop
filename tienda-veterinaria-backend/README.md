@@ -1,6 +1,8 @@
-# Tienda Veterinaria Backend
+# VetShop · Backend
 
-API backend para e-commerce veterinario construida con **Django + Django REST Framework**, con arquitectura modular por features y capa de servicios para la lógica de negocio.
+API de la tienda construida con **Django + Django REST Framework**, organizada por dominios con una capa de servicios
+para la lógica de negocio. En producción: `https://vetshop-api.onrender.com` (documentación en `/api/docs/`).
+Visión general del proyecto en el [README principal](../README.md); despliegue en [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md).
 
 ## Stack tecnológico
 
@@ -21,6 +23,7 @@ usuarios/                # Autenticación, perfil, administración de usuarios
 productos/               # Catálogo, categorías, reseñas, imágenes
 carrito/                 # Carrito anónimo/autenticado
 pedidos/                 # Checkout, órdenes, Stripe webhook
+operaciones/             # Congelación de operaciones, estado y mantenimiento periódico
 tests/                   # Pruebas de integración
 templates/               # Plantillas de correo/HTML
 ```
@@ -45,12 +48,12 @@ cp .env.example .env
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Sí en producción | Imágenes de productos. En local no hacen falta (el catálogo usa imágenes de ejemplo); solo la subida de imágenes desde el panel de administración las necesita |
 | `STRIPE_SECRET_KEY` | Sí | Creación de PaymentIntents |
 | `STRIPE_WEBHOOK_SECRET` | Sí | Verificación de la firma del webhook `/api/pedidos/webhook/` |
-| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | SMTP (Gmail con contraseña de aplicación). Sin ellas el contenedor no arranca. En local no hacen falta: los correos se imprimen en la consola del servidor |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Sí en producción | Credenciales SMTP. Sin ellas el contenedor no arranca. El plan gratuito de Render bloquea los puertos 25, 465 y 587: allí hace falta un proveedor con el puerto 2525, como Brevo (ver [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md#correo)). En local no hacen falta: los correos se imprimen en la consola del servidor |
 | `FRONTEND_URL` | Sí en producción | Origen del frontend: base de los enlaces de recuperación de contraseña y único origen admitido por CORS y CSRF en producción (por defecto `http://localhost:5173`); en producción debe ser un origen `https://` sin ruta ni `/` final (p. ej. `https://vetshop-fullstack.vercel.app`) o el servicio no arranca |
 | `RENDER_EXTERNAL_HOSTNAME` | Sí en producción | `ALLOWED_HOSTS`. Render la define automáticamente |
-| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Valores por defecto de Gmail |
+| `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | No | Por defecto, Gmail (`smtp.gmail.com`, 587, TLS) y el remitente `VetShop <EMAIL_HOST_USER>`. `DEFAULT_FROM_EMAIL` es obligatoria si `EMAIL_HOST_USER` no es una dirección de envío (p. ej. el login de Brevo) |
 | `PORT`, `WEB_CONCURRENCY` | No | Puerto y workers de Gunicorn en Docker (Render define `PORT`) |
-| `TRUSTED_PROXY_COUNT` | **Sí, antes de desplegar** | Proxies de confianza delante de Django para identificar al cliente en los límites de peticiones (0 por defecto: con 0 detrás de Render todos los clientes compartirían un único límite). Ver `docs/AUDITORIA.md` §6 |
+| `TRUSTED_PROXY_COUNT` | **Sí en producción** | Proxies de confianza delante de Django para identificar al cliente en los límites de peticiones (0 por defecto: con 0 detrás de Render todos los clientes compartirían un único límite). Cómo medirlo: [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md#4-trusted_proxy_count) |
 | `ADMIN_URL` | **Sí en producción** | Ruta del admin de Django terminada en `/` y distinta de `admin/` (p. ej. una ruta difícil de adivinar); en local, `admin/` |
 | `MAINTENANCE_TOKEN` | No | Token del disparador del mantenimiento periódico (`/api/ops/maintenance/`, ver «Mantenimiento periódico»); vacío lo desactiva |
 | `HSTS_SECONDS` | No | Duración de HSTS en segundos (3600 por defecto; subir, p. ej. a 31536000, cuando todo funcione bien por HTTPS) |
@@ -117,14 +120,17 @@ Backend local:
 - `/api/productos/` → catálogo
 - `/api/carrito/` → carrito
 - `/api/pedidos/` → checkout, órdenes, webhook
+- `/api/ops/` → estado de la congelación (staff) y disparador del mantenimiento (token propio)
 
 ## Documentación API (Swagger / OpenAPI)
 
-Actualmente **no hay un endpoint Swagger/OpenAPI expuesto** en `backend/urls.py`.
+`drf-spectacular` genera el contrato OpenAPI 3:
 
-Si quieres habilitar documentación automática, recomendación:
-- `drf-spectacular` o `drf-yasg`
-- publicar en `/api/docs/` y `/api/schema/`
+- Esquema: `/api/schema/`
+- Swagger UI: `/api/docs/` (en producción, `https://vetshop-api.onrender.com/api/docs/`)
+
+Para guardar el contrato en un archivo: `python manage.py spectacular --file schema.yml`. El frontend tiene sus tipos
+generados a partir de él en `src/shared/types/api-generated.d.ts`.
 
 ## Calidad y pruebas
 
@@ -181,9 +187,8 @@ duplicado). Los envíos fallidos se reintentan con backoff mediante el comando
 python manage.py process_order_notifications [--limit 20] [--requeue-failed]
 ```
 
-**No hay ningún scheduler configurado en el repositorio**: el comando necesita una ejecución periódica
-externa (p. ej. un Cron Job de Render) para garantizar los reintentos. Detalle:
-`docs/arquitectura/pagos.md` (§7).
+En producción lo ejecuta el mantenimiento periódico (ver «Mantenimiento periódico» más abajo), que también procesa
+esta cola. Detalle: `docs/arquitectura/pagos.md` (§7).
 
 ## Congelación de operaciones (mantenimiento)
 
@@ -215,6 +220,8 @@ pytest --ds=backend.settings.pg_concurrency -m postgres
 ```
 
 ## Despliegue con Docker (Render)
+
+Pasos de producción completos (Render, Vercel, Stripe, correo y mantenimiento): [`docs/DESPLIEGUE.md`](../docs/DESPLIEGUE.md).
 
 El `Dockerfile` usa `python:3.12-slim` e instala únicamente `requirements.txt`, donde todas las
 dependencias (también las transitivas) están fijadas y se instalan desde wheels, sin compilador.
@@ -273,5 +280,6 @@ llamando a `POST /api/ops/maintenance/`:
   servicios web gratuitos, comparten esas horas. GitHub desactiva los workflows programados tras 60 días sin
   actividad en el repositorio.
 
-`python manage.py check --deploy` solo deja la advertencia `security.W004` (HSTS sin configurar) y
-avisos de esquema de drf-spectacular.
+`python manage.py check --deploy` solo deja `security.W005` y `security.W021` (HSTS sin `includeSubDomains` ni
+`preload`, a propósito: el dominio es un subdominio compartido de `onrender.com`) y avisos de esquema de
+drf-spectacular.
