@@ -418,7 +418,7 @@ def test_status_for_staff(admin_client):
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-store"
     data = response.json()
-    assert data["release"] == "phase3-stage1"
+    assert data["release"] == "2.0.0"
     assert data["freeze"]["state"] == State.DRAINING and data["freeze"]["row_present"] is True
     assert data["advisory_lock"]["supported"] is False  # SQLite
     assert data["external_payment_calls"]["open"] == 1

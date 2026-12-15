@@ -1,11 +1,11 @@
 # VetShop — Auditoría de seguridad y plan de remediación
 
-Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-14**.
+Fuente única de verdad sobre el estado del proyecto. Última actualización: **2026-12-15**.
 Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.md).
 
 ## Dónde estamos
 
-**Fase actual: 9 (publicación), en curso.** El repositorio se recreó limpio como `BlackSerge/VetShop` y la aplicación está desplegada en Render y Vercel (2026-12-13); quedan las comprobaciones de producción y la configuración del mantenimiento (§6). Las secciones del documento (§1…§11) y las fases del trabajo
+**Auditoría terminada (2026-12-15), versión `v2.0.0`.** El repositorio se recreó limpio como `BlackSerge/VetShop` y la aplicación está desplegada y comprobada en Render y Vercel. Queda un pendiente externo: el envío de correo, a la espera de que Brevo active la cuenta (§7). Las secciones del documento (§1…§11) y las fases del trabajo
 (0…9) son numeraciones distintas: por ejemplo, §4 describe el incidente de GitHub y la Fase 4 son las dependencias.
 
 | Fase | Contenido | Estado |
@@ -19,7 +19,7 @@ Diseño técnico del flujo de pagos: [arquitectura/pagos.md](arquitectura/pagos.
 | 6 | Recuperación del historial de Git | Completada (2026-12-11) |
 | 7 | Calidad y mantenibilidad (TS/ESLint, tests de frontend, logging, carga diferida del admin) | Completada (2026-12-11) |
 | 8 | Frontend: verificación en el navegador (tienda y admin), rediseño profesional con un sistema de diseño propio y tema claro/oscuro sincronizado; validación integral | Completada (2026-12-13) |
-| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | En curso: publicado y desplegado (2026-12-13) |
+| 9 | Publicación y limpieza del repositorio de GitHub comprometido (§4) | Completada (2026-12-15) |
 
 Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de GitHub · §5 decisiones · §6 hoja de ruta ·
 §7 riesgos vigentes · §8 pruebas · §9 commits · §10 lecciones.
@@ -37,15 +37,15 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
   en producción, login y perfil endurecidos y entradas validadas.
 - **Después:** dependencias (Fase 4), Stripe y reembolsos (Fase 5), recuperación del historial Git (Fase 6), calidad
   (Fase 7) y verificación y rediseño del frontend (Fase 8), todas completadas. **Pendiente:** cerrar la Fase 9 con las
-  comprobaciones de producción (§6) y el barrido de A-03, aplazado.
+  comprobaciones de producción (§6) y el barrido de A-03, aplazado. **Hecho el 2026-12-15**, salvo el barrido de A-03 (sigue aplazado) y el correo (§7).
 - **Incidente:** el repositorio público de GitHub fue comprometido (§4). La copia local está limpia y el propietario
   confirmó la rotación de secretos y la revisión de cuentas (2026-12-03). El repositorio remoto se borró y se creó de
   nuevo limpio el 2026-12-13 (§4.2).
 - **Entorno local (2026-12-09):** la aplicación corre en local con Docker (PostgreSQL 18 desechable, API en `dev`, Stripe CLI
   para el webhook) y el backend está verificado con Stripe en modo test (§8.1). Falta confirmar el pago desde la interfaz
   de React (pago completo de 115,00 USD con webhook entregado por el CLI, pedido `PAID` y stock descontado).
-- **Riesgo global actual: bajo**, a falta de las comprobaciones de producción de §6 (`TRUSTED_PROXY_COUNT`, webhook,
-  pago, correo y subida de imágenes).
+- **Riesgo global actual: bajo.** Producción comprobada el 2026-12-15 (pago con webhook, mantenimiento,
+  `TRUSTED_PROXY_COUNT`); el correo está bloqueado por el proveedor, no por el código (§7).
 
 ## 2. Estado de las tareas
 
@@ -109,7 +109,8 @@ Mapa: §1 resumen · §2 estado detallado · §3 hallazgos · §4 incidente de G
 | 9d | Corrección de 9b: la CSP de `vercel.json` vuelve a permitir `connect-src` hacia `https://vetshop-api.onrender.com`, la URL real de la API (comprobada en el log de despliegue de Render y con `GET /api/productos/categorias/`, que responde 200). Causa del error: se dedujo el dominio de un mensaje del navegador sin comprobarlo en Render. En Vercel, `VITE_API_BASE_URL` debe ser `https://vetshop-api.onrender.com/api` (con `https://` y terminada en `/api`): sin `/api` las rutas dan 404 y sin `https://` el navegador pide a la propia web y recibe su HTML | Completada (2026-12-14) | ver `git log --grep=9d` |
 | 9e | Documentación final: README principal reescrito (demo en vivo, capturas nuevas de la tienda, el panel y el móvil en `docs/screenshots/`, funcionalidades, aspectos técnicos, arquitectura y puesta en marcha), guía de producción `docs/DESPLIEGUE.md` con los problemas encontrados en el primer despliegue, archivo `LICENSE` (MIT, ya anunciada en el README), y READMEs del backend y del frontend al día (Swagger ya publicado, SMTP en el plan gratuito de Render, mantenimiento, Vercel). Se retiran las capturas antiguas (`docs/*.PNG`) | Completada (2026-12-14) | ver `git log --grep=9e` |
 | 9f | El workflow de mantenimiento fallaba con `curl: (3) URL rejected: Malformed input to a URL function` aunque `MAINTENANCE_URL` parecía correcta. Ahora quita espacios y saltos de línea de la variable y del token, comprueba que la URL tenga la forma `https://<servicio>/api/ops/maintenance/` y, si no, muestra en el log lo recibido (la URL no es secreta; el token nunca se muestra) | Completada (2026-12-15); simulado el paso con valores correctos, con salto de línea final, con `MAINTENANCE_URL=` delante y con comillas | ver `git log --grep=9f` |
-| Fase 9 | Publicación: recrear el repositorio, subir `main` y `v1.0.0`, reconectar Render y Vercel, desplegar y comprobar | En curso | — |
+| 9g | Comprobaciones de producción y cierre. **Webhook:** el endpoint de Stripe apuntaba a otra URL (404 sin rastro en Render), así que cada pedido solo se creaba al empezar la compra siguiente (la protección de pagos tardíos respondía 409 y recuperaba el pago); corregido a `https://vetshop-api.onrender.com/api/pedidos/webhook/` y comprobado con 200 en Stripe. **`TRUSTED_PROXY_COUNT` = 3**, medido con el formato de log de Gunicorn: la cadena es `<falsa>, <cliente>, <Cloudflare>, <balanceador de Render>`. **Mantenimiento:** el workflow termina en verde (tras 9f y quitar un espacio final del token en Render). **Correo:** Brevo rechazó sucesivamente la IP de Render (`525 Unauthorized IP`, autorizada), el remitente y por último la cuenta (`502 Your SMTP account is not yet activated`); pendiente de que Brevo la active. Versión `2.0.0` en `backend/release.py`, el esquema OpenAPI y `package.json`; `CHANGELOG.md` nuevo | Completada (2026-12-15), salvo el correo | ver `git log --grep=9g` |
+| Fase 9 | Publicación: recrear el repositorio, subir `main` y `v1.0.0`, reconectar Render y Vercel, desplegar y comprobar | Completada (2026-12-15) | — |
 
 **Fase 3 cerrada por el propietario el 2026-12-09**, tras la prueba local de extremo a extremo (§8.1). El barrido de A-03
 queda aplazado (no hay presupuesto de tiempo que lo justifique). B3 (cabeceras de seguridad y CSP) se completó el
@@ -370,7 +371,7 @@ Tareas manuales del propietario (fuera del alcance del asistente). El procedimie
 - Prueba manual de la topología de proxies de Render y fijar `TRUSTED_PROXY_COUNT` **antes de desplegar V4**: añadir
   temporalmente `GUNICORN_CMD_ARGS=--access-logformat '%(h)s xff="%({x-forwarded-for}i)s" %(r)s %(s)s'`, hacer una
   petición normal y otra con un `X-Forwarded-For` falso, y contar cuántas entradas añade la infraestructura de Render
-  (la de más a la derecha la pone el último proxy). Retirar la variable después.
+  (la de más a la derecha la pone el último proxy). Retirar la variable después. **Hecho (2026-12-15): valor 3.**
 - Confirmar las variables de Render (`SECRET_KEY` con ese nombre, de 50 caracteres o más, y las claves de Stripe) **antes
   de desplegar V5**: producción ya no arranca sin ellas. Confirmar también que arranca con
   `backend.settings.prod`.
@@ -401,24 +402,28 @@ aprobada.
 
 ## 7. Riesgos residuales vigentes
 
-- Incidente de GitHub: rotaciones y revisión de cuentas confirmadas; el historial público sigue conteniendo los secretos
-  antiguos (ya rotados) y el código malicioso hasta la limpieza del repositorio remoto (Fase 9).
+- Incidente de GitHub: cerrado. Secretos rotados (2026-12-03) y repositorio comprometido borrado; el nuevo solo
+  contiene `main` y los tags revisados (2026-12-13).
+- **Correo (2026-12-15):** la recuperación de contraseña y las confirmaciones de pedido no se envían hasta que Brevo
+  active la cuenta SMTP. El código responde igual (no revela qué emails existen) y las confirmaciones se reintentan
+  desde la Outbox hasta 10 veces (unas 14 h); las que se agoten quedan `FAILED` y se reencolan con
+  `process_order_notifications --requeue-failed`. El plan gratuito de Render bloquea los puertos 25, 465 y 587.
 - Límites de peticiones (V4): protección básica por IP, no frente a ataques distribuidos; los throttles de DRF no
-  son atómicos y bajo concurrencia dejan pasar alguna petición de más. **Con `TRUSTED_PROXY_COUNT = 0` detrás del proxy
-  de Render todos los clientes comparten la IP del proxy y los límites serían globales** (5 inicios de sesión por minuto
-  para todo el sitio): hay que fijar el valor tras la prueba manual antes de desplegar.
+  son atómicos y bajo concurrencia dejan pasar alguna petición de más. `TRUSTED_PROXY_COUNT = 3` (medido el
+  2026-12-15) depende de la cadena de proxies de Render (Cloudflare y su balanceador): si Render la cambia, los límites
+  pasarían a identificar mal al cliente y hay que repetir la prueba de `DESPLIEGUE.md` §4.
 - La regla de V3 cubre la API. En el admin de Django (`/admin/`) un staff solo gestiona usuarios si se le conceden
   permisos de modelo explícitos; no concederlos a cuentas que no sean de superusuario.
 - Sin reserva de stock (5d, descartada): un PaymentIntent pagado con el stock agotado termina en `PAID_UNFULFILLED`;
   el superusuario lo reembolsa desde el admin (5b). Los reembolsos parciales siguen siendo manuales en Stripe.
-- Hasta activar el workflow de mantenimiento (5e, Fase 9), `CANCELLING` y `RECONCILING` avanzan solo con una petición
-  del usuario o una acción del admin, y la Outbox y los tokens caducados no se procesan solos. Después, con un
-  retraso de hasta una hora; GitHub desactiva el workflow tras 60 días sin actividad en el repositorio.
+- Mantenimiento (5e): activo desde el 2026-12-15; `CANCELLING`, `RECONCILING`, la Outbox y los tokens caducados avanzan
+  con un retraso de hasta una hora. GitHub desactiva el workflow tras 60 días sin actividad en el repositorio.
 - Correo de pedido al menos una vez: puede duplicarse si el proceso muere tras aceptar SMTP.
-- R-01 a R-06 (§3.2). Nada se ha probado contra Neon, Stripe real ni el contenedor de producción en Render.
+- R-01 a R-06 (§3.2). Producción solo se ha probado con Stripe en modo test; no hay pagos reales (`sk_live_`).
 - `VETSHOP_ALLOW_GATE_IN_ATOMIC` (desactiva las guardas contra transacciones abiertas) solo vale `True` en
   `backend.settings.test`; en prod, dev y `pg_concurrency` no está definido o es `False`. Verificado leyendo los
-  settings; **no** se ha comprobado que Render arranque con `backend.settings.prod`.
+  settings; Render arranca con `backend.settings.prod` (lo fija el `Dockerfile` y lo confirman sus validaciones, que
+  detuvieron el primer despliegue por un `ADMIN_URL` mal formado).
 - Tokens JWT en `localStorage`; vulnerabilidades de dependencias sin evaluar.
 - V6: la tabla de tokens emitidos crece con cada inicio de sesión; `python manage.py flushexpiredtokens` la limpia
   (sin scheduler, como el Outbox). Si el access caduca justo al cerrar sesión, el reintento tras el refresco envía el
@@ -434,7 +439,7 @@ aprobada.
   Docker `--internal` (host `vetshop-concurrency-pg`, `localhost` o `127.0.0.1`; base `vetshop_concurrency*`). SQLite
   no sustituye a PostgreSQL para `FOR UPDATE`, `SKIP LOCKED`, cerrojos consultivos ni `lock_timeout`. Las carreras se
   fuerzan con `pause_at`, `pause_after`, `Worker` y `wait_for_lock_waiters()` (`pedidos/test_support.py`).
-- Estado actual (2026-12-13, cierre de la Fase 8): SQLite 731 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas;
+- Estado actual (2026-12-15, cierre de la Fase 9): SQLite 734 passed y 92 skipped. Anterior (2026-12-13, cierre de la Fase 8): SQLite 731 passed y 92 skipped; PostgreSQL 18: 92 passed en 3 rondas;
   frontend: 18 tests de Vitest y build correctos. Anterior (2026-12-10, tras la 5c): SQLite 684 passed y 92 skipped. Más antiguo: SQLite 651 passed y 89 skipped (los de PostgreSQL; 2026-12-09), con `DJANGO_SETTINGS_MODULE` sin
   definir; con `prod` 640 en la última comprobación; PostgreSQL 18: 89 passed en 3 rondas (sin cambios en pagos desde
   entonces).
@@ -476,6 +481,8 @@ API: inicio de sesión, carrito, `create-payment-intent`, confirmación con el m
 ## 9. Historial de commits
 
 ```text
+25b8b23 9f     fix(ci): trim and check the maintenance URL before calling it
+ef273d2 9e     docs: rewrite the README with screenshots and add the deployment guide
 3f442d3 9d     fix(frontend): point the CSP back to the real API URL
 221287a 9c     fix(settings): derive the CORS and CSRF origins from FRONTEND_URL
 7cb4e3d 9b     fix(frontend): allow the new Render API URL in the CSP

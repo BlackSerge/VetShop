@@ -169,6 +169,7 @@ Las pruebas de concurrencia necesitan un PostgreSQL desechable; cómo lanzarlas,
 | [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) | Producción: Render, Vercel, Stripe, correo y mantenimiento |
 | [`docs/AUDITORIA.md`](docs/AUDITORIA.md) | Auditoría, decisiones, riesgos, pruebas y lecciones |
 | [`docs/arquitectura/pagos.md`](docs/arquitectura/pagos.md) | Diseño del flujo de pagos |
+| [`CHANGELOG.md`](CHANGELOG.md) | Versiones y cambios (actual: `v2.0.0`) |
 
 ## Historia del proyecto
 

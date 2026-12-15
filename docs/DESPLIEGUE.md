@@ -104,6 +104,11 @@ límite.
    Por ejemplo, `xff="1.2.3.4, <tu IP>"` da `TRUSTED_PROXY_COUNT=1`.
 4. Fija `TRUSTED_PROXY_COUNT` y elimina `GUNICORN_CMD_ARGS`.
 
+En `GUNICORN_CMD_ARGS`, el nombre va en el campo *Key* y solo lo que sigue al `=` en *Value*: si se pega la línea
+entera en otra variable, producción no arranca. Medido el 2026-12-15: la cadena era
+`1.2.3.4, <cliente>, <Cloudflare>, <balanceador de Render>`, así que el valor es **3**. Si Render cambia su red,
+hay que repetir la prueba.
+
 ## 5. Mantenimiento periódico
 
 El workflow `.github/workflows/maintenance.yml` llama cada hora a `POST /api/ops/maintenance/`, que reconcilia pagos
@@ -142,3 +147,10 @@ pestaña Actions.
 | La compilación de Vercel falla en archivos `*.test.tsx` | Comando de instalación con npm en lugar de pnpm |
 | Todos los webhooks devuelven 400 | `STRIPE_WEBHOOK_SECRET` no es el del endpoint, o el reloj de la máquina está desfasado (Stripe solo acepta 5 minutos de diferencia; afecta sobre todo en local) |
 | El correo no se envía en Render gratuito | Puertos SMTP bloqueados: usar un proveedor con el puerto 2525 |
+| `SMTPAuthenticationError: (525, … Unauthorized IP address)` con Brevo | Brevo solo acepta IP autorizadas: añadir las IP de salida de Render (Connect → Outbound) en Security → Authorised IPs |
+| `SMTPSenderRefused` | `DEFAULT_FROM_EMAIL` falta o no es un remitente verificado en Brevo → Senders |
+| `SMTPDataError: (502, … Your SMTP account is not yet activated …)` | Cuenta de Brevo nueva sin SMTP activado: completar el perfil o pedir la activación a su soporte |
+| Los pedidos solo aparecen al empezar la compra siguiente (respuesta 409) | El webhook no llega: en Stripe sale 404 y en Render no hay `POST /api/pedidos/webhook/`. La URL del endpoint apunta a otro servidor |
+| El workflow de mantenimiento sale en gris (*skipped*) | `MAINTENANCE_URL` se creó como *secret* en lugar de *variable* |
+| El workflow responde `HTTP 404` | `MAINTENANCE_TOKEN` distinto en Render y GitHub, de menos de 32 caracteres o con un espacio al final en Render |
+| El workflow falla con `curl: (3)` | `MAINTENANCE_URL` mal escrita: el log muestra el valor recibido |

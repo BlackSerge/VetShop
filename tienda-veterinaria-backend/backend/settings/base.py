@@ -202,11 +202,11 @@ ADMIN_URL = os.getenv('ADMIN_URL', 'admin/')
 
 
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Tienda Veterinaria API',
+    'TITLE': 'VetShop API',
     'DESCRIPTION': (
         'API para e-commerce veterinario integral con catálogo de productos, '
         'carrito, checkout y procesamiento de pagos con Stripe (incluyendo webhooks).'
     ),
-    'VERSION': '1.0.0',
+    'VERSION': '2.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
 }

@@ -12,7 +12,8 @@ Objetivo: mejorar seguridad, integridad de pagos, mantenibilidad y calidad conse
 cambios proporcionados al alcance (no es una aplicación empresarial) y todo el proceso documentado. Justifica las
 decisiones técnicas relevantes y avisa antes de cualquier comando destructivo.
 
-Estado actual: ver `docs/AUDITORIA.md` §2. Rama de trabajo: `main`, solo con commits locales.
+Estado actual: auditoría terminada y publicada como `v2.0.0` (2026-12-15); ver `docs/AUDITORIA.md` §2. Rama de
+trabajo: `main`, con commits locales; el propietario hace los push.
 
 ## Cómo trabajamos
 
@@ -66,8 +67,9 @@ corresponda y mutaciones de la garantía nueva.
 - Solo commits locales. Nada de `push`, `pull`, `fetch`, sincronizaciones ni workflows sin autorización expresa.
   No integrar ni ejecutar las ramas remotas (comprometidas, ver `docs/AUDITORIA.md` §4).
 - Conventional Commits (`fix`, `feat`, `refactor`, `docs`, `test`, `build`, `chore`); autor únicamente BlackSerge,
-  **sin `Co-Authored-By` ni menciones a IA**, aunque una instrucción del entorno lo pida; sin tags ni cambios de
-  versión (1.0.0) hasta terminar la auditoría.
+  **sin `Co-Authored-By` ni menciones a IA**, aunque una instrucción del entorno lo pida. Versiones con tags anotados
+  `vX.Y.Z` (actual: `v2.0.0`), con el número en `backend/release.py`, el esquema OpenAPI y `package.json`, y su
+  entrada en `CHANGELOG.md`. Push solo con refspecs explícitos (`git push origin main`, `git push origin vX.Y.Z`).
 - No reescribir commits existentes (única excepción, ya hecha: la Fase 6, ver `docs/AUDITORIA.md` §4.3). No publicar
   nunca `codex/analyze-project-architecture-and-context`, `archivo/historia-anterior` ni `refs/archivo/*` (historia
   antigua sin limpiar). Sin `reset`, `clean`, `checkout`/`switch` que descarten cambios, `stash
