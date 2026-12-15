@@ -26,7 +26,15 @@ jobs:
           MAINTENANCE_URL: ${{ vars.MAINTENANCE_URL }}
           MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
         run: |
+          # Un espacio o salto de línea pegado en el panel de GitHub hace que curl rechace la URL o la cabecera.
+          url="$(printf '%s' "$MAINTENANCE_URL" | tr -d '[:space:]')"
+          token="$(printf '%s' "$MAINTENANCE_TOKEN" | tr -d '[:space:]')"
+          case "$url" in
+            https://*/api/ops/maintenance/) echo "URL: $url" ;;
+            *) echo "MAINTENANCE_URL no tiene la forma https://<servicio>/api/ops/maintenance/ (recibido: '$MAINTENANCE_URL')"; exit 1 ;;
+          esac
+          if [ -z "$token" ]; then echo "Falta el secreto MAINTENANCE_TOKEN"; exit 1; fi
           # El cuerpo de la respuesta no se escribe en el log (repositorio público): solo el código HTTP.
           curl --fail --silent --show-error --proto '=https' --max-time 120 --retry 2 --retry-delay 30 \
             --output /dev/null --write-out 'HTTP %{http_code}\n' \
-            -X POST -H "X-Maintenance-Token: ${MAINTENANCE_TOKEN}" "${MAINTENANCE_URL}"
+            -X POST -H "X-Maintenance-Token: ${token}" "${url}"
