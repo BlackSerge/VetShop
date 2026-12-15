@@ -27,7 +27,7 @@ inflection==0.5.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 packaging==26.0
-psycopg2-binary==2.9.11
+psycopg2-binary==2.9.13
 PyJWT==2.15.1
 python-dotenv==1.2.2
 PyYAML==6.0.4
