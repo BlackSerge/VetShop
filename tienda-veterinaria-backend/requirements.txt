@@ -11,7 +11,7 @@
 # Solo producción: las herramientas de test están en requirements-dev.txt.
 # packaging se queda aquí porque también lo requiere gunicorn.
 asgiref==3.11.1
-attrs==25.4.0
+attrs==26.1.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
 cloudinary==1.44.1
