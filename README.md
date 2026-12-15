@@ -1,5 +1,8 @@
 # VetShop
 
+[![CI](https://github.com/BlackSerge/VetShop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackSerge/VetShop/actions/workflows/ci.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+
 Tienda online de productos veterinarios, full-stack: catálogo, carrito, pagos con Stripe y panel de administración.
 Backend en **Django + DRF + PostgreSQL**, frontend en **React + TypeScript**, desplegado en **Render** y **Vercel**.
 
@@ -115,7 +118,7 @@ docs/
   arquitectura/pagos.md        diseño del flujo de pagos
   DESPLIEGUE.md                guía de producción (Render, Vercel, Stripe, mantenimiento)
   screenshots/                 capturas de este README
-.github/workflows/             mantenimiento periódico
+.github/                      CI, mantenimiento periódico y Dependabot
 ```
 
 ## Puesta en marcha en local
@@ -170,6 +173,7 @@ Las pruebas de concurrencia necesitan un PostgreSQL desechable; cómo lanzarlas,
 | [`docs/AUDITORIA.md`](docs/AUDITORIA.md) | Auditoría, decisiones, riesgos, pruebas y lecciones |
 | [`docs/arquitectura/pagos.md`](docs/arquitectura/pagos.md) | Diseño del flujo de pagos |
 | [`CHANGELOG.md`](CHANGELOG.md) | Versiones y cambios (actual: `v2.0.0`) |
+| [`SECURITY.md`](SECURITY.md) | Cómo reportar una vulnerabilidad |
 
 ## Historia del proyecto
 

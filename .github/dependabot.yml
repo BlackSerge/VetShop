@@ -1,0 +1,23 @@
+# Avisos y pull requests semanales de dependencias. Las actualizaciones de pagos y autenticación se revisan a mano
+# antes de integrarlas: cada pull request pasa por el CI.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /tienda-veterinaria-backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /tienda-veterinaria-frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
